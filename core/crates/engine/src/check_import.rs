@@ -3,6 +3,7 @@
 //! first-start step will do, on a thread of its own: scan (Apple Mail is looked for under `<folder>/Library/Mail`), start the import into
 //! Imported, wait for its result, scan again (so `import/sources` shows what the run stored). The check then reads the list and
 //! `core state import/sources`. The owner's copy never reads the variable.
+#![cfg_attr(not(feature = "test-hooks"), allow(dead_code, unused_imports))]   // root round 15e (A204): a hidden check's seed, unused without the test hooks
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};

@@ -57,10 +57,11 @@
     },
     {
       "file": "checks/palettephone-check.py",
-      "find": "\"palette-result\": (\"substituted\", \"type-and-match\",",
-      "replace": "\"palette-resultx\": (\"substituted\", \"type-and-match\",",
+      "find": "\"palette-result\": (\"same\", \"move-account\",",
+      "replace": "\"palette-resultx\": (\"same\", \"move-account\",",
       "proof": 2,
-      "red": "FAIL J1\\.9/palette-result"
+      "red": "FAIL J1\\.9/palette-result",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was checks/palettephone-check.py | '\"palette-result\": (\"substituted\", \"type-and-match\",' -> '\"palette-resultx\": (\"substituted\", \"type-and-match\",'"
     },
     {
       "file": "checks/palettephone-check.py",

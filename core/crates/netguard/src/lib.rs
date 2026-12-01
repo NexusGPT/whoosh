@@ -1,4 +1,4 @@
-//! The outbound guard of a hidden test copy. The owner's rule: "nothing leaves this Mac except the relay". A rig core (the test copy
+//! The outbound guard of a hidden test copy. The owner's rule: [words not kept]. A rig core (the test copy
 //! `RustCore::open_production(.., rig: true)` opens) closes this process to every host but this Mac's own, ONCE, at open
 //! (`close_to_this_mac`); nothing reopens it, and no command, state path or environment variable reaches the setter. Every dialer and
 //! resolver of the core (IMAP, SMTP, the account detector's HTTP, DNS and TLS probe, the sign-in authority, the one-click unsubscribe)

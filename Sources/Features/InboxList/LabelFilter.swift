@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// What a click on a label in the sidebar does to the list (owner 2026-11-10, docs/PRD.md A107): "when clicking on a label I should
-/// have the 2 other window adjusting (right filter on window 2 and right messages)".
+/// What a click on a label in the sidebar does to the list (owner 2026-11-10, docs/PRD.md A107): [words not kept].
 ///  - a PINNED label is a tab of the strip (D1 "Labels are the tabs"): the click selects that tab, the list shows its rows;
 ///  - an UNPINNED label filters the list: the rows that carry it, read from the core (`InboxQuery.labelId`) on the All view;
 ///  - either way the focus lands on the first row of the new list, so the reader shows that message (the focus is what it follows).

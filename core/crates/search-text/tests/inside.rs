@@ -65,11 +65,11 @@ fn b_consultancy_is_not_a_match_for_consultant() {
     assert!(index.search_ranked("consultant", rows()).unwrap().is_empty(), "neither mail holds the letters");
 }
 
-/// The order: the word itself, a word that starts with it, a word that holds it; in each, the subject or sender before the text.
-/// Broken copy (red): in `docs_of`, `let place = if field == fields.subject || field == fields.from { HEAD } else { TEXT };` ->
-/// `let place = TEXT;` (the subject no longer comes before the text).
+/// The order: the word itself, a word that starts with it, a word that holds it (SR7a: inside one form, the score's order).
+/// Broken copy (red), since SR7b: in rank_score.rs `rank_pool`, `SEARCH_SCORE_FORM_STEP * f64::from(3 - form) + s` -> `s` (one typed
+/// word's forms are no longer kept apart: a start in a short subject may pass a whole word in a long text).
 #[test]
-fn c_the_order_is_whole_then_start_then_inside_and_the_subject_before_the_text() {
+fn c_the_order_is_whole_then_start_then_inside() {
     let dir = TempDir::new("inside-order");
     let store = open_store(&dir);
     insert(&store, vec![
@@ -82,9 +82,15 @@ fn c_the_order_is_whole_then_start_then_inside_and_the_subject_before_the_text()
     ]);
     let index = TextIndex::open(&store, &dir.index()).unwrap();
     let hits = index.search_ranked("consultant", rows()).unwrap();
-    let want = ["whole-head", "whole-text", "start-head", "start-text", "inside-head", "inside-text"];
-    assert_eq!(ids(&hits), want.iter().map(|s| s.to_string()).collect::<Vec<_>>(), "the order of SPEC A149");
-    assert!(hits.windows(2).all(|p| p[0].score > p[1].score), "the score says the rank: {:?}", hits.iter().map(|h| h.score).collect::<Vec<_>>());
+    // SR7a (the lead's ruling 1 of 30 Nov): the form order stays strict (whole, then start, then inside); inside one form the order is
+    // the score's (the subject before the text is no longer pinned: the field weights decide); the scores fall with the order (ruling 4).
+    // Before SR7a: the six ids in one order, the subject before the text in each form, every score strictly under the one before.
+    let got = ids(&hits);
+    let form = |id: &str| if id.starts_with("whole") { 0 } else if id.starts_with("start") { 1 } else { 2 };
+    assert_eq!(got.len(), 6, "the six mails: {got:?}");
+    assert!(got.windows(2).all(|p| form(&p[0]) <= form(&p[1])), "whole, then start, then inside: {got:?}");
+    assert!(hits.windows(2).all(|p| p[0].score >= p[1].score), "the scores fall with the order: {:?}", hits.iter().map(|h| h.score).collect::<Vec<_>>());
+    assert!(hits.windows(2).filter(|p| form(&p[0].message_id) < form(&p[1].message_id)).all(|p| p[0].score > p[1].score), "each form strictly above the next");
 }
 
 /// The rank of a word that starts with the typed word is under the word itself and over a word that holds it.
@@ -233,7 +239,7 @@ pub fn mailbox(n: usize) -> Vec<store::NewMessage> {
     }).collect()
 }
 
-/// The word part of the first list stays inside the owner's 50 ms ("The objective is <50ms for any operation") on 2000 mails, for a
+/// The word part of the first list stays inside the owner's 50 ms on 2000 mails, for a
 /// 3-letter and a 10-letter word. Prints each time (never the word).
 /// Broken copy (red): in `run_ranked`, after `let searcher = reader.searcher();` add
 /// `std::thread::sleep(std::time::Duration::from_millis(60));`.

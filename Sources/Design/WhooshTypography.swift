@@ -44,7 +44,7 @@ public enum WhooshTypography {
     /// Times, counts, meta line, sidebar section headers (600), sync line, key caps (600): 11 / 16.
     public static let caption = TextStyleToken(size: 11, lineHeight: 16, weight: .regular, emphasis: .semibold,
                                                tracking: 0, monospaced: false)
-    /// Overflow counts inside a mark-sized capsule ("+25" in the sidebar's account strip): 9 / 12; owner 2026-11-08 "should be smaller font".
+    /// Overflow counts inside a mark-sized capsule ("+25" in the sidebar's account strip): 9 / 12; owner 2026-11-08.
     public static let caption2 = TextStyleToken(size: 9, lineHeight: 12, weight: .regular, emphasis: .semibold,
                                                 tracking: 0, monospaced: false)
     /// The API-key field in Settings: SF Mono 12 on a 26 pt field.

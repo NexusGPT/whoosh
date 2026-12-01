@@ -9,8 +9,9 @@ import Observation
 public final class Spine {
     public let core: WhooshCore
     public let counts: CountsStore
-    public let sync = SyncStatusStore()
-    public let outbox = OutboxStore()
+    // Root round 16p (grant 21): `var` so the phone's test reset can put fresh stores in place (`fixtureReset`, below); nothing else assigns them.
+    public private(set) var sync = SyncStatusStore()
+    public private(set) var outbox = OutboxStore()
     /// the last command failure, in words; cleared by the next success
     public private(set) var lastFailure: ActionFailed?
 
@@ -18,6 +19,7 @@ public final class Spine {
     @ObservationIgnored private var threads: [String: ThreadStore] = [:]
     @ObservationIgnored private var subscriptions: [UInt64] = []
     @ObservationIgnored private let sink = SpineSink()
+    @ObservationIgnored private var resetToken: NSObjectProtocol?
 
     public init(core: WhooshCore) {
         self.core = core
@@ -26,7 +28,29 @@ public final class Spine {
         for kind in [StreamKind.inbox, .counts, .thread, .syncStatus, .outbox] {
             subscriptions.append(core.subscribe(stream: kind, sink: sink))
         }
+        #if os(iOS)
+        // fixture-reset: the phone's test reset clears what the test engine itself resets (R10, checks/iphone/lib/partreset.py). queue nil: at once, on the
+        // posting thread (the main actor), before the next socket command, as PhoneRouter's observer. The Mac compiles none of it.
+        resetToken = NotificationCenter.default.addObserver(forName: FixtureEvents.name("reset"), object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { Spine.shared.fixtureReset() }
+        }
+        #endif
     }
+
+    #if os(iOS)
+    /// `fixture reset` on the phone's test copy: the test engine dropped its outbox entries and numbers their ids from 1 again (FixtureReset.swift),
+    /// put its accounts' sync states back (acc-18 failing, every other healthy) and its mail. So: an empty outbox mirror (a thread's cards read no
+    /// send made before the reset), the sync states read again from the engine, no command failure from before, and every live list, thread and
+    /// count read again (`refetchAll`; their rows stay until each read lands). Nothing else of the spine is reset.
+    func fixtureReset() {
+        outbox = OutboxStore()
+        let fresh = SyncStatusStore()
+        for state in core.syncStates() { fresh.adopt(state) }
+        sync = fresh
+        lastFailure = nil
+        Task { await refetchAll() }
+    }
+    #endif
 
     /// The app's spine over the core chosen at launch (`--fixture-core` or the Rust core).
     public static let shared = Spine(core: CoreHost.shared.core)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The iPhone Settings' registrations: rows, clicks and the screen's slot register here, never in a hub.
-/// ax ids follow `<surface>.<region>[.<element>...][.<index>]` (checks/settingsphone-check.py).
+/// ax ids follow `<surface>.<region>[.<element>...][.<index>]` (checks/settingsphone-check.py). Every drawn control carries the id of its act.
 /// Reached from the Mailboxes screen's foot (`overlay = "iphone-settings"`); the host draws `view(for: SurfaceSlot("iphone-settings"))`.
 public enum SettingsPhoneFeature: FeatureModule {
     public static let id = "settingsphone"
@@ -14,34 +14,29 @@ public enum SettingsPhoneFeature: FeatureModule {
             "iphone-settings.nav": { m in SettingsPhoneProbe.nav(m) },
             "iphone-settings.title": { m in SettingsPhoneProbe.title(m) },
             "iphone-settings.pages": { m in SettingsPhoneProbe.pages(m) },
-            "iphone-settings.summary": { m in SettingsPhoneProbe.summary(m) },
+            "iphone-settings.find": { m in SettingsPhoneProbe.find(m) },
             "iphone-settings.sync": { m in SettingsPhoneProbe.sync(m) },
             "iphone-settings.accounts": { m in SettingsPhoneProbe.accounts(m) },
-            "iphone-settings.notifications": { m in SettingsPhoneProbe.notifications(m) },
+            "iphone-settings.account": { m in SettingsPhoneProbe.account(m) },
+            "iphone-settings.notices": { m in SettingsPhoneProbe.notices(m) },
+            "iphone-settings.swipes": { m in SettingsPhoneProbe.swipes(m) },
+            "iphone-settings.general": { m in SettingsPhoneProbe.general(m) },
+            "iphone-settings.about": { m in SettingsPhoneProbe.about(m) },
             "iphone-settings.language": { m in SettingsPhoneProbe.language(m) },
             "iphone-settings.appearance": { m in SettingsPhoneProbe.appearance(m) },
-            "iphone-settings.ai": { m in SettingsPhoneProbe.ai(m) },
+            "iphone-settings.outside": { m in SettingsPhoneProbe.outside(m) },
         ]
     }
 
-    public static func clickTargets() -> [String: (AppModel) -> Bool] {
-        var c: [String: (AppModel) -> Bool] = [
-            "iphone-settings.summary": { _ in state.open(.accounts); return true },
-            "iphone-settings.back": { _ in state.back() },
-            "iphone-settings.done": { m in state.close(m); return true },
-            "iphone-settings.sync.retry": { m in
-                guard SettingsPhoneSync.read(m).retry else { return false }
-                state.retry(m); return true
-            },
-        ]
-        for p in SettingsPhonePage.allCases { c["iphone-settings.row.\(p.rawValue)"] = { _ in state.open(p); return true } }
-        for choice in SettingsPhoneLanguagePage.choices {
-            c["iphone-settings.language.\(choice.code)"] = { _ in GeneralStore.shared.setLanguage(choice.code) }
-        }
-        for a in GeneralStore.Appearance.allCases {
-            c["iphone-settings.appearance.\(a.rawValue)"] = { _ in GeneralStore.shared.setAppearance(a) }
-        }
-        return c
+    public static func clickTargets() -> [String: (AppModel) -> Bool] { SettingsPhoneClicks.all() }
+
+    /// The finder's field takes the socket's `type` while it is open, as a real keyboard would: the text is added to what was typed.
+    public static func hasFocus(_ m: AppModel) -> Bool { m.surface == SettingsPhoneKeys.surface && (state.finding || signatureFocused) }
+    private static var signatureFocused: Bool { if case .signature? = AccountsSession.shared.fieldFocus { return state.current == .account }; return false }
+    public static func typeText(_ text: String, _ m: AppModel) -> Bool {
+        guard hasFocus(m) else { return false }
+        if state.finding { state.query += text; return true }
+        return AccountsSession.shared.typeIntoField(text)
     }
 
     public static func view(for slot: SurfaceSlot) -> AnyView? {

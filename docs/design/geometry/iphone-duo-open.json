@@ -1,0 +1,19 @@
+{
+  "surface": "iphone-duo-open",
+  "window": {
+    "w": 669,
+    "h": 951
+  },
+  "aspect": "669:951",
+  "density": 3,
+  "display": "LCD-1",
+  "pixels": {
+    "w": 2007,
+    "h": 2853
+  },
+  "sideways": {
+    "w": 951,
+    "h": 669
+  },
+  "source": "the iPhone Duo simulator profile, second built-in screen \"LCD-1\" (primary-1): 2007 x 2853 pixels at scale 3, turned by 270 degrees (docs/lanes/duo-skill-read.md \"The Duo simulator model\"); the space the opened Duo gives the app, upright 669x951 and sideways 951x669. The screen's size, not a rule for the layout: the app reads the space it gets. Used by the later parts duo-b-rig and duo-b-poses; screenshots of this screen need `simctl io <device> screenshot --display LCD-1`"
+}

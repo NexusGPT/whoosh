@@ -503,6 +503,11 @@ def steps_ai_run(s, loop):
     s.expect("ai-rings-show-on-the-pane-in-both-themes", lambda: stage_marks(s, "rings", [X + ".ai.ring.%s.mark" % n for n in ("writing", "decision", "meaning")]),
              {"light": [True, True, True], "dark": [True, True, True]})   # one ring filled (writing), two empty: both shapes are read
     s.expect("ai-rings-fill-as-each-need-is-met", lambda: card(s)["rings"], [True, False, False])   # the row lists the needs in AINeed order (writing, decision, meaning: AISetupStatus.swift:8, FirstStartAIRows.swift:42); staged above: writing ready, decision working, meaning missing
+    # 17 Nov 2026: the search model's line while it downloads (a drawn state): it offers Cancel and the Cancel is a live door. The stop of a real download is
+    # proven on the store by checks/settingsaimac-check.py J5.9/meaning-cancel-stops-the-download-and-offers-download-again.
+    ai_setup(s, ("meaning", "working"))
+    s.expect("ai-meaning-download-in-progress-offers-cancel", lambda: (ai_lines(s)["meaning"]["actions"], click(s, X + ".ai.meaning.cancel"), ai_lines(s)["meaning"]["actions"])[::2],
+             (["cancel"], ["cancel"]))
     ai_setup(s, ("decision", "clear"), ("writing", "clear"), ("meaning", "clear"))
     s.click("ai-setup.reset")
     s.raw("fixture", "provider-endpoint", "anthropic", loop.url)
@@ -712,7 +717,7 @@ QS_DOOR, QS_PALETTE = "mac-settings-general.quick-start.show", "mac-palette.resu
 
 
 def steps_again(j):
-    """J9.11 (owner, 16 Nov 2026: "we need to have the quickstart of whoosh live (I feel like it's not the case yet ?)"): a launch opens the flow only with no
+    """J9.11 (owner, 16 Nov 2026): a launch opens the flow only with no
     account, so an installation that has one never saw it. Settings, General (`Show again`) and the palette's line open it again from step 1, the seen flag
     keeps its value, and Skip at the account step goes on to the AI step (there is no empty inbox to open)."""
     s = j.step("J9.11", "The quick start again, on an installation with an account")
@@ -734,7 +739,7 @@ def steps_again(j):
     s.raw("fixture", "first-start", "off")
 
     # REAL key presses (`keyevent` builds the events the keyboard sends; the socket's `key` calls the app's own press and never meets a focused text).
-    # Owner, 16 Nov 2026 on main203: "shortcut don't work on quickstart, I cannot press enter": at step 2 the try field holds the keyboard and kept Return.
+    # Owner, 16 Nov 2026 on main203: at step 2 the try field holds the keyboard and kept Return.
     s = j.step("J9.12", "The quick start under real key presses")
     on(s)
     s.raw("keyevent", "Return")
@@ -910,6 +915,7 @@ def flag_scan():
 # J9.10/ai-cancel-stops-the-decision-download | Cancel leaves the decision download running
 # J9.10/ai-every-control-of-the-step-clicked-once | the Meaning line offers a Pause button no case clicks
 # J9.10/ai-meaning-download-starts | the meaning Download starts nothing
+# J9.10/ai-meaning-download-in-progress-offers-cancel | the search model line offers no Cancel while it downloads
 # J9.10/ai-continue-is-always-on | Continue at the AI step needs a need set
 # J9.10/ai-card-hides-the-mail-body-under-it | the reader's body stays drawn under the AI step's card
 # J9.10/ai-skip-leaves-the-marks-on | Skip at the AI step marks every need done
@@ -1023,7 +1029,8 @@ class Model:
             if x["state"] == "working": return [] if self.on("ai-in-progress-states-as-drawn") else ["cancel"]
             return {"key": ["jev-key"], "consent": ["jev-allow"]}.get(self.jev, ["use-jev", "download"] if not self.on("ai-three-lines-with-their-actions") else ["download"])
         if n == "writing": return [] if x["state"] == "ready" else ["key"]
-        return [] if x["state"] in ("ready", "working") else ["download"] + (["pause"] if self.on("ai-every-control-of-the-step-clicked-once") else [])
+        if x["state"] == "working": return [] if self.on("ai-meaning-download-in-progress-offers-cancel") else ["cancel"]
+        return [] if x["state"] == "ready" else ["download"] + (["pause"] if self.on("ai-every-control-of-the-step-clicked-once") else [])
 
     def apply_replies(self):
         """Continue's three writes (SetReplyUseEnabled, SetReplySourceEnabled for the Inbox and Sent folders, RunVoiceAnalysis)."""
@@ -1244,6 +1251,7 @@ class Model:
                 if not self.on("ai-use-jev-asks-the-key-then-the-consent-then-chooses"): self.jev = "chosen"
                 else: self.jev = "chosen"
             elif d == "meaning.download": self.ai_dl = True
+            elif d == "meaning.cancel": self.ai_dl = False
             return ok
         if ax.startswith(RP + "."):
             if not (self.active and self.step == 8): return {"ok": False, "error": "did nothing"}

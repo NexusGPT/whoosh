@@ -143,7 +143,7 @@ fn failure_words(e: &CoreError) -> String {
 
 /// One on-device model call at a time for the background askers (lane fix-junkgate): the label flow's worker (`Filing`'s jobs) and the junk
 /// filter's late opinion (`junk_filter::late_opinions`) take a turn here around the model call itself and nothing else, so a suspect arrival
-/// the label flow also asks about never has two calls in flight (one call's RAM and CPU, the owner's "beware of ram"). A reader-facing act
+/// the label flow also asks about never has two calls in flight (one call's RAM and CPU, the owner's words). A reader-facing act
 /// (`Filing::port`: the decision preview, `file_stored_messages`) takes no turn and never waits on it.
 pub(crate) struct ModelGate {
     busy: Mutex<bool>,

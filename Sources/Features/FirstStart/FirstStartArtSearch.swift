@@ -75,7 +75,7 @@ struct FirstStartSearchArt: View {
                 if !typed { loopText }
                 TextField("", text: Binding(get: { model.tryText }, set: { model.tryText = $0 }))
                     .textFieldStyle(.plain).font(.system(size: 13)).focused($focused)
-                    // Return in the field is the step's Continue (owner, 16 Nov 2026 on main203: "shortcut don't work on quickstart, I cannot press enter"):
+                    // Return in the field is the step's Continue (owner, 16 Nov 2026 on main203):
                     // the field holds the keyboard from the step's first frame, and a focused text keeps Return for itself, so the flow never saw the key.
                     .onSubmit { model.next() }
                     .opacity(typed ? 1 : 0.015)

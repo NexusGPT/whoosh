@@ -53,10 +53,11 @@
     },
     {
       "file": "core/crates/engine/src/sync.rs",
-      "find": "if !gone.is_empty() { d.store.delete_messages(gone).map_err(|e| e.to_string())?; }",
-      "replace": "if false { d.store.delete_messages(gone).map_err(|e| e.to_string())?; }",
+      "find": "if !gone.is_empty() { d.store.delete_messages(gone.clone())",
+      "replace": "if false { d.store.delete_messages(gone.clone())",
       "proof": 1,
-      "red": "FAIL\\s+a-mail-moved-away-on-the-server-leaves-the-apps-inbox"
+      "red": "FAIL\\s+a-mail-moved-away-on-the-server-leaves-the-apps-inbox",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was core/crates/engine/src/sync.rs | 'if !gone.is_empty() { d.store.delete_messages(gone).map_err(|e| e.to_string())?; }' -> 'if false { d.store.delete_messages(gone).map_err(|e| e.to_string())?; }'"
     },
     {
       "file": "core/crates/engine/src/state_headers.rs",

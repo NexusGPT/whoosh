@@ -1,0 +1,605 @@
+[
+ {
+  "screen": "iphone-composer",
+  "state": "new",
+  "drawing": "40",
+  "caption": "Screen 40 · New message: From (Nordlicht), To with its chip, Subject, the body, the grey signature, the foot row",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.from"
+   ],
+   [
+    "click",
+    "iphone-composer.from.3"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "Li"
+   ],
+   [
+    "click",
+    "iphone-composer.to.completions.0"
+   ],
+   [
+    "click",
+    "iphone-composer.subject"
+   ],
+   [
+    "type",
+    "Delivery in week 4"
+   ],
+   [
+    "click",
+    "iphone-composer.body"
+   ],
+   [
+    "type",
+    "Hi Karen,"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "New message",
+   "Subject",
+   "Hi Karen,",
+   "Best,",
+   "Assem Chammah · Nordlicht"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Search or type a command",
+   "Primary"
+  ],
+  "all": [
+   "New message",
+   "Subject"
+  ]
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "people",
+  "caption": "41 Two letters in To list people",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "Li"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "orders@linea-supply-example.com"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Search or type a command",
+   "Primary",
+   "Subject"
+  ]
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "add-sheet",
+  "drawing": "42",
+  "caption": "Screen 42 · The Add sheet: photo, library, scan, Files",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "Li"
+   ],
+   [
+    "click",
+    "iphone-composer.to.completions.0"
+   ],
+   [
+    "click",
+    "iphone-composer.subject"
+   ],
+   [
+    "type",
+    "Delivery in week 4"
+   ],
+   [
+    "click",
+    "iphone-composer.attach"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "Take a photo",
+   "Photo library",
+   "Scan a paper",
+   "Files"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Primary"
+  ],
+  "all": [
+   "Take a photo",
+   "Photo library",
+   "Scan a paper",
+   "Files"
+  ],
+  "duo": {
+   "steps": [
+    [
+     "click",
+     "iphone-inbox.key.field-key"
+    ],
+    [
+     "click",
+     "iphone-composer.to"
+    ],
+    [
+     "type",
+     "Li"
+    ],
+    [
+     "click",
+     "iphone-composer.to.completions.0"
+    ],
+    [
+     "click",
+     "iphone-composer.subject"
+    ],
+    [
+     "type",
+     "Delivery in week 4"
+    ],
+    [
+     "click",
+     "iphone-composer.key.tools.1"
+    ]
+   ]
+  }
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "camera-card",
+  "caption": "42 The camera card, before the system's question",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.attach"
+   ],
+   [
+    "click",
+    "iphone-composer.add.camera"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "Allow the camera",
+   "Not now"
+  ],
+  "absent": [
+   "A file from another mail",
+   "Choose photos",
+   "Primary"
+  ],
+  "all": [
+   "Allow the camera",
+   "Not now"
+  ],
+  "duo": {
+   "steps": [
+    [
+     "click",
+     "iphone-inbox.key.field-key"
+    ],
+    [
+     "click",
+     "iphone-composer.key.tools.1"
+    ],
+    [
+     "click",
+     "iphone-composer.add.camera"
+    ]
+   ]
+  }
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "send-options",
+  "drawing": "43",
+  "caption": "Screen 43 · Send later: now, tomorrow morning, a second time, a picker",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "Li"
+   ],
+   [
+    "click",
+    "iphone-composer.to.completions.0"
+   ],
+   [
+    "click",
+    "iphone-composer.subject"
+   ],
+   [
+    "type",
+    "Delivery in week 4"
+   ],
+   [
+    "click",
+    "iphone-composer.body"
+   ],
+   [
+    "type",
+    "Hi Karen,"
+   ],
+   [
+    "click",
+    "iphone-composer.send.options"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "Send now",
+   "Tomorrow morning"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Primary"
+  ],
+  "all": [
+   "Send now",
+   "Tomorrow morning"
+  ]
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "sent-undo-bar",
+  "caption": "40 After Send: the capsule Sending with Undo",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "Li"
+   ],
+   [
+    "click",
+    "iphone-composer.to.completions.0"
+   ],
+   [
+    "click",
+    "iphone-composer.body"
+   ],
+   [
+    "type",
+    "Thank you, that works for us."
+   ],
+   [
+    "click",
+    "iphone-composer.test-hold-done"
+   ],
+   [
+    "click",
+    "iphone-composer.send"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "Sending",
+   "Undo"
+  ],
+  "absent": [
+   "Scheduled for",
+   "Mailboxes",
+   "Primary"
+  ],
+  "drawing": "none",
+  "note": "no drawing of its own: the capsule after a step of frame 40 (Send) or 43 (Send options); read against those frames by hand",
+  "all": [
+   "Sending",
+   "Undo"
+  ],
+  "duo": {
+   "steps": [
+    [
+     "click",
+     "iphone-inbox.key.field-key"
+    ],
+    [
+     "click",
+     "iphone-composer.to"
+    ],
+    [
+     "type",
+     "Li"
+    ],
+    [
+     "click",
+     "iphone-composer.to.completions.0"
+    ],
+    [
+     "click",
+     "iphone-composer.body"
+    ],
+    [
+     "type",
+     "Thank you, that works for us."
+    ],
+    [
+     "click",
+     "iphone-composer.test-hold-done"
+    ],
+    [
+     "click",
+     "iphone-composer.key.act"
+    ]
+   ]
+  }
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "scheduled",
+  "caption": "43 After a pick: the capsule Scheduled for",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "Li"
+   ],
+   [
+    "click",
+    "iphone-composer.to.completions.0"
+   ],
+   [
+    "click",
+    "iphone-composer.body"
+   ],
+   [
+    "type",
+    "Thank you, that works for us."
+   ],
+   [
+    "click",
+    "iphone-composer.test-hold-done"
+   ],
+   [
+    "click",
+    "iphone-composer.send.options"
+   ],
+   [
+    "click",
+    "iphone-composer.send.time.0"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "Scheduled for"
+  ],
+  "absent": [
+   "Sending",
+   "Mailboxes",
+   "Primary"
+  ],
+  "drawing": "none",
+  "note": "no drawing of its own: the capsule after a step of frame 40 (Send) or 43 (Send options); read against those frames by hand"
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "forward",
+  "caption": "Forward, opened from the open mail",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.forward"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "Fwd",
+   "Subject",
+   "Write a draft"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ],
+  "all": [
+   "Fwd",
+   "Subject"
+  ]
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "people-ma",
+  "drawing": "41",
+  "caption": "Screen 41 · Choosing a recipient: two letters list people with their account emblem",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "ma"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "Marie Lefèvre",
+   "Sophie Chammah"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Search or type a command",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "ai-draft",
+  "drawing": "35",
+  "caption": "Screen 35 · An AI draft on a new message: the note, the draft, Change it, Discard draft, Write again",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-composer.test-fixture-writer"
+   ],
+   [
+    "click",
+    "iphone-composer.to"
+   ],
+   [
+    "type",
+    "Li"
+   ],
+   [
+    "click",
+    "iphone-composer.to.completions.0"
+   ],
+   [
+    "click",
+    "iphone-composer.ai.write"
+   ],
+   [
+    "type",
+    "Say yes to the quote"
+   ],
+   [
+    "click",
+    "iphone-composer.ai.instruction.write"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "AI draft",
+   "Discard draft",
+   "Write again"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Primary"
+  ],
+  "duo": {
+   "steps": [
+    [
+     "click",
+     "iphone-inbox.key.field-key"
+    ],
+    [
+     "click",
+     "iphone-composer.test-fixture-writer"
+    ],
+    [
+     "click",
+     "iphone-composer.to"
+    ],
+    [
+     "type",
+     "Li"
+    ],
+    [
+     "click",
+     "iphone-composer.to.completions.0"
+    ],
+    [
+     "click",
+     "iphone-composer.key.tools.0"
+    ],
+    [
+     "type",
+     "Say yes to the quote"
+    ],
+    [
+     "click",
+     "iphone-composer.ai.instruction.write"
+    ]
+   ]
+  }
+ },
+ {
+  "screen": "iphone-composer",
+  "state": "shared-file",
+  "drawing": "71",
+  "caption": "Screen 71 · Share to Whoosh: New message with the shared file as a tile",
+  "steps": [
+   [
+    "click",
+    "iphone-composer.test-share-file"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "New message",
+   "IMG_2041.jpg"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Search or type a command",
+   "Primary"
+  ]
+ }
+]

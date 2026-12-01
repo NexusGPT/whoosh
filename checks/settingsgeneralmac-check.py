@@ -204,7 +204,7 @@ def drive(j):
     s.expect("refused-says-why", lambda: [r["text"] for r in s.ctl.rows(P + ".notch.error")], [reason])
     s.click(P + ".notch.focus-filter")
     s.expect("next-save-works-again", lambda: s.ctl.core("notch_setting/follow_focus"), True)
-    # Round 11 (docs/PRD.md "A91 shape", owner 2026-11-09 16:30: "just don't make it a Label because it is confusing"): Primary and All are views,
+    # Round 11 (docs/PRD.md "A91 shape", owner 2026-11-09 16:30): Primary and All are views,
     # so the pinned labels list offers neither, the labels start at Needs Reply, and a pin asked for a view is refused in the contract's words.
     s = j.step("J6.6", "Pinned labels: no Primary, no All")
     listed = lambda: [r["name"] for r in s.ctl.rows(P + ".pinned")]

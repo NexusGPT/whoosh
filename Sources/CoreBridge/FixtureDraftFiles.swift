@@ -81,9 +81,14 @@ extension FixtureCore {
         }
     }
 
-    /// `attachment/<id>/transfer`: a read of the fixture's own state, never a wait
+    /// `attachment/<id>/transfer`: a read of the fixture's own state, never a wait. A fetch that lands on this read sends its event now: a
+    /// read runs no command, so no emit() would carry it (the device run of d37094624). Sent to the thread stream once the lock is let go.
     func attachmentTransferStateLocked(_ attachmentId: String) -> String? {
+        let before = pending.count
         settleAttachmentTransfersLocked()
+        let landed = pending[before...].map(\.1), targets = sinks.values.filter { $0.0 == .thread }.map(\.1)
+        pending.removeSubrange(before...)
+        if !landed.isEmpty { DispatchQueue.main.async { Self.deliver(targets.flatMap { sink in landed.map { (sink, $0) } }) } }
         guard let r = attachmentId.range(of: "-att-", options: .backwards),
               let file = attachmentFilesLocked(String(attachmentId[..<r.lowerBound])).first(where: { $0.id == attachmentId }) else { return nil }
         return attachmentTransferJson(t: attachmentTransferOf(file: file, inFlight: attachmentTransfers[attachmentId] != nil, lastFailureWords: nil))

@@ -61,7 +61,7 @@ PASTED = "sample-2-pages.pdf"                                       # the fixtur
 
 
 def drive_paste(j):
-    """Owner 2026-11-12 ("copy-paste of file should add attachment", a picture of a reply holding "Nexus-for-Telvora.pdf"): a file pasted
+    """Owner 2026-11-12 (a picture of a reply holding "Nexus-for-Telvora.pdf"): a file pasted
     into the reply is attached, never written as its name. The reply holds no files (QuickSend is text only), so it goes on in the full
     composer with the file on its tile row and the reply's words. The paste is the field's own ⌘V of the rig's PRIVATE pasteboard
     (`mac-main.quickreply.dev.paste`: the system's TextEditor would read the owner's pasteboard), staged as the Finder's Copy puts a file."""
@@ -117,7 +117,7 @@ def in_pasted_files(path):
 
 
 def r_then_keys(s, name, typed, before=""):
-    """Round 20 (owner 07:28: "when hitting R I should have cursor INSIDE the answer ... it stays on list"). A REAL R, then real keys: they
+    """Round 20 (owner 07:28). A REAL R, then real keys: they
     land in the reply's text. Lead, 13 Nov (owner A162): R CONTINUES the conversation's saved draft (one reply draft per conversation), so
     with a draft card shown the field opens on the card's words and the typed keys follow them; the open thread's surface is the reader's.
     Digits: a key that reached the list instead would do nothing there, so a miss reads as an unchanged field, never as a moved list."""
@@ -157,7 +157,7 @@ def drive_keys_first(j):
     r_then_keys(s, "r-puts-the-cursor-in-the-reply-with-a-draft-card-shown", "123", before=card_words)
     s.click(DRAFT + ".0.delete")
     r_then_keys(s, "r-puts-the-cursor-in-the-reply-with-no-card", "456")
-    # R on a LIST row, no mail open (owner 13 Nov 07:29: "it stays on list"): the conversation opens with the reply under it and the cursor in its text.
+    # R on a LIST row, no mail open (owner 13 Nov 07:29): the conversation opens with the reply under it and the cursor in its text.
     s.raw("keyevent", "Escape")                                      # the reply above was emptied and closed: this Escape goes from the open mail back to the list
     s.expect("the-list-holds-the-keys-before-r", lambda: s.ctl.uistate().get("surface"), "mac-main")
     r_then_keys(s, "r-on-a-list-row-puts-the-cursor-in-the-reply", "789")
@@ -194,7 +194,7 @@ def drive(j):
         before["n"] = 0
     s.key("⌘Enter")
     s.expect("emoji-reply-queued", lambda: int(s.ctl.core("outbox_entry/count")) - before["n"], 1)
-    # Round 3 (owner 2026-11-08 11:45: "the email sender account selector button isn't working"): the From selector.
+    # Round 3 (owner 2026-11-08 11:45): the From selector.
     s.click(UNDO)                                                    # the text comes back, the field is open again
     st = {}
     s.expect("from-selector-shows-sender", lambda: st.setdefault("orig", s.ctl.rows(FROM)[0]["address"]) == field(s, "from"), True)
@@ -307,7 +307,7 @@ def drive_cards(j):
         st["pre"] = ""
     s.raw("resize", "960", "600")                                    # small window: the thread is longer than the pane
     s.type("Card text.")
-    # Round 20 (owner 2026-11-13 07:27: "hitting enter actually sends", "not cmd+enter"): a REAL plain Return (the `keyevent` verb, an NSEvent
+    # Round 20 (owner 2026-11-13 07:27): a REAL plain Return (the `keyevent` verb, an NSEvent
     # through the monitors and the field, never the socket's `key`) adds a line and does nothing else: the reply stays open with its words and a
     # line break, nothing is queued, no card, no draft saved. Then a real ⌘Return sends. On main115 the field's own Return handler sent.
     def thread_state():
@@ -396,7 +396,7 @@ def drive_drafts(j):
     s.key("Escape")
     s.expect("esc-keeps-words-as-draft-card", lambda: len(draft_rows()), 1)
     s.expect("draft-card-shows-first-lines", lambda: draft_rows()[0]["lines"], "Draft words.\nSecond line.")
-    s.expect("draft-card-keys-shown", lambda: (draft_rows()[0]["send_cap"], draft_rows()[0]["delete_cap"]), ("\u2318\u21b5", "\u2318\u232b"))   # owner 13 Nov: "cmd+del not just del it would clash"
+    s.expect("draft-card-keys-shown", lambda: (draft_rows()[0]["send_cap"], draft_rows()[0]["delete_cap"]), ("\u2318\u21b5", "\u2318\u232b"))   # owner 13 Nov: [words not kept]
     s.expect("draft-card-is-lifted-glass", lambda: draft_rows()[0]["material"], "lifted")   # A147: the draft card and the closed reply field wear one fill, the lifted glass
     s.expect("list-row-shows-draft-mark", list_draft, True)
     # The card's head at the smallest window (lead, main92 picture thread-saved-draft 960x600: "You  [  Draft", the address cut to one
@@ -434,7 +434,7 @@ def drive_drafts(j):
     s.key("\u2318Backspace")
     s.expect("backspace-key-deletes-draft", lambda: len(draft_rows()), 0)
     s.click(DELETED + ".undo")
-    # Round 20 (owner 2026-11-13 07:26, "impossible to delete"; the picture: a draft card under an OPEN reply). Lead, 13 Nov: R now CONTINUES the
+    # Round 20 (owner 2026-11-13 07:26; the picture: a draft card under an OPEN reply). Lead, 13 Nov: R now CONTINUES the
     # saved draft (its words in the field, its card not drawn), so no card sits under an open reply any more; the way to delete from there is the
     # key the strip shows, Discard (a REAL Shift Cmd comma): the reply closes, the draft is gone (no card, no Draft mark on the list row, one draft
     # fewer in the engine), and the thread offers its Undo.
@@ -484,7 +484,7 @@ def drive_drafts(j):
     s.click(UNDO)                                                    # the ⌃Enter send comes back to the field
     s.key("Escape")                                                  # its words become the draft card again
     s.expect("draft-card-is-back-before-cmd-enter", lambda: len(draft_rows()), 1)
-    # Owner, 13 Nov, picture 206 ("when you have a draft you shouldn't have a draft + writing an email no ?"): a conversation holding TWO saved drafts, the
+    # Owner, 13 Nov, picture 206: a conversation holding TWO saved drafts, the
     # state of a mailbox the builds before 13 Nov left (a new draft at every R). One card while the reply is closed (the newest draft), NO card while the
     # reply box is open on that conversation (it holds the newest draft's words), and ⌘⌫ removes the card's draft.
     try:
@@ -658,7 +658,7 @@ FOOT_OFFSET = 32.0                                  # ThreadFootLayout.authorOff
 
 
 def drive_foot(j, hide_draft=None, show_draft=None):
-    """SPEC A147 (owner 2026-11-11, "weird visual bug"): the draft card and the reply field (both the owner's own) start at one x and end at
+    """SPEC A147 (owner 2026-11-11): the draft card and the reply field (both the owner's own) start at one x and end at
     one x; the received message keeps the author offset: it starts FOOT_OFFSET left of them and ends FOOT_OFFSET short of their right edge.
     Called from drive_drafts, where the draft card stands under the open message with the slab closed. Since 13 Nov the closed reply field
     is not drawn beside a draft card: its edges are read with the draft removed for a moment (`foot_edges`); a model of the three frames
@@ -720,7 +720,7 @@ ROOM_WINDOW_H = 600                                 # drive_lift resizes the win
 
 
 def drive_lift(j):
-    """Round 5 (owner pick 00:35 "Lifted until it lands", board cards-s3): the slab's header, the From picker's key, the
+    """Round 5 (owner pick 00:35, board cards-s3): the slab's header, the From picker's key, the
     lifted and landed materials, the room under the last card, the failed card, the landing's cost, and the pop-out."""
     import json
     import time
@@ -851,7 +851,7 @@ def drive_lift(j):
     # The failed card: the server refuses the send with a code; the thread shows the card, Réessayer queues it again.
     s.raw("fixture", "fail-next", "quick-send", "the server refused the message 451 4.7.1")
     s.key("\u2318Enter")
-    s.expect("failed-card-shows-code", lambda: (outs()[-1]["state"], outs()[-1]["code"], outs()[-1]["material"], outs()[-1]["retry_cap"], outs()[-1]["discard_cap"]), ("failed", "451 4.7.1", "lifted", "\u2318\u21b5", "\u2318\u232b"))   # owner 13 Nov: "cmd+del not just del it would clash"
+    s.expect("failed-card-shows-code", lambda: (outs()[-1]["state"], outs()[-1]["code"], outs()[-1]["material"], outs()[-1]["retry_cap"], outs()[-1]["discard_cap"]), ("failed", "451 4.7.1", "lifted", "\u2318\u21b5", "\u2318\u232b"))   # owner 13 Nov: [words not kept]
     try:
         st["nf"], st["retry"] = len(outs()), outs()[-1]["retry"]
     except Exception:                                                # noqa: BLE001
@@ -869,7 +869,7 @@ def drive_lift(j):
         st["discard"] = OUT + ".0.discard"
     s.click(st["discard"])
     s.expect("failed-card-discard-removes-it", lambda: len(outs()) - st["nf"], -1)
-    # Round 20 (owner 07:28: "after send, I still see cancel with z"; the entry was failed). A send the engine refused says so: "Not sent" with
+    # Round 20 (owner 07:28; the entry was failed). A send the engine refused says so: "Not sent" with
     # the engine's words, Retry ⌘↵ and Edit ⌘E, no Cancel; a REAL ⌘E puts its words back in the reply's text and the card goes.
     s.raw("fixture", "fail-next", "quick-send", "the server refused the message 451 4.7.1")
     s.key("R")                                                       # the box folded when the send before it failed
@@ -1002,7 +1002,7 @@ def head(s):
 
 
 def drive_doors(j):
-    """Round 9 (lane doors-compose, owner 2026-11-08: "you haven't properly tested every button/feature"): one click on every control of the quick
+    """Round 9 (lane doors-compose, owner 2026-11-08): one click on every control of the quick
     reply the rounds before did not click: the seven reactions after the first, the From picker's filter and a row of the narrowed menu, the
     To chip's x, the Cci and Objet rows, a click on the field after a header row. docs/lanes/doors-compose.md holds the control table."""
     s = j.step("par-quickreply-doors", "Quick reply: every control clicked once, with its visible outcome")

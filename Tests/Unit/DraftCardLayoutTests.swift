@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import WhooshUI
 
-// SPEC A147 (owner 2026-11-11, "weird visual bug"): in a thread with a saved draft the message card, the draft card and the reply
+// SPEC A147 (owner 2026-11-11): in a thread with a saved draft the message card, the draft card and the reply
 // field the owner's own blocks share their left and right edges (a received message keeps the author offset, mirrored), and the unfocused reply field is the board's lifted glass, not the blue `mine` tint.
 // Board: thread-cards B, full-width cards (docs/surfaces/mac-quickreply.md picked-cards); the look is cards-s3, "Lifted until it lands".
 // The values are read from ThreadFootLayout, the one place the three blocks (ReaderBlock, ThreadDraftCard, ThreadOutgoingCard) take

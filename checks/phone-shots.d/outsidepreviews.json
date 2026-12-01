@@ -1,0 +1,86 @@
+[
+ {
+  "screen": "iphone-outside-widgets",
+  "state": "preview",
+  "drawing": "70",
+  "caption": "70 Home Screen widgets: Needs Reply (small and lock circle), Search with the newest mail (medium), drawn by the app's preview host from the sample",
+  "steps": [
+   [
+    "click",
+    "iphone-outside-widgets.preview.open"
+   ]
+  ],
+  "want": "iphone-outside-widgets",
+  "must": [
+   "Needs Reply",
+   "Search"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ],
+  "note": "the widgets page draws a search widget whose own field says \"Search or type a command\" (the catalogue sentence): not an absent word here"
+ },
+ {
+  "screen": "iphone-outside-settings",
+  "state": "preview",
+  "drawing": "73",
+  "caption": "73 Whoosh in the iPhone's Settings: the rows the Settings bundle declares, drawn by the app's preview host",
+  "steps": [
+   [
+    "click",
+    "iphone-outside-settings.preview.open"
+   ]
+  ],
+  "want": "iphone-outside-settings",
+  "must": [
+   "Reset the first start",
+   "Version"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Search or type a command",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-outside-siri",
+  "state": "preview",
+  "drawing": "72",
+  "caption": "72 Siri and Shortcuts: Whoosh, 2 acts as tiles with the parameter as a token (Search my mail for, New message to), then the Focus filter with its accounts, drawn by the app's preview host from the intents' own declarations",
+  "steps": [
+   [
+    "fixture",
+    "intent",
+    "focus",
+    "acc-01,acc-04"
+   ],
+   [
+    "click",
+    "iphone-outside-siri.preview.open"
+   ]
+  ],
+  "want": "iphone-outside-siri",
+  "must": [
+   "Shortcuts",
+   "acts",
+   "Search my mail",
+   "New message",
+   "Focus",
+   "Accounts"
+  ],
+  "all": [
+   "Shortcuts",
+   "acts"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Search or type a command",
+   "Primary"
+  ],
+  "note": "Shortcuts and acts must both be read: the inbox parent never shows them; the drawing's own words are Siri and Shortcuts, Whoosh, 2 acts; the Focus filter is set to Work (acc-01) and Nordlicht (acc-04), the names read in docs/design/fixtures/mac-main-sample.json, BEFORE the page opens (it reads the store when it appears); the next state's fixture reset clears the filter, so no clearing step is needed"
+ }
+]

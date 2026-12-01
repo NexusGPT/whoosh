@@ -43,16 +43,16 @@
   ],
   "mutants": [
     {
-      "file": "core/crates/search-text/src/query.rs",
-      "find": "while scanned < SUBSTRING_SCAN_MAX && all.advance() {",
-      "replace": "while false && all.advance() {",
+      "file": "core/crates/search-text/src/forms_walk.rs",
+      "find": "    let asked: Vec<usize> = (0..words.len()).filter(|i| is_wide(words[*i].0) && !fast_is_full(words[*i].1)).collect();",
+      "replace": "    let asked: Vec<usize> = Vec::new();",
       "proof": 0,
       "red": "b_consultant_puts_the_three_mails_holding_its_letters_in_the_match_group .*FAILED"
     },
     {
-      "file": "core/crates/search-text/src/query.rs",
-      "find": "while scanned < SUBSTRING_SCAN_MAX && all.advance() {",
-      "replace": "while false && all.advance() {",
+      "file": "core/crates/search-text/src/forms_walk.rs",
+      "find": "    let asked: Vec<usize> = (0..words.len()).filter(|i| is_wide(words[*i].0) && !fast_is_full(words[*i].1)).collect();",
+      "replace": "    let asked: Vec<usize> = Vec::new();",
       "proof": 1,
       "red": "a_consultant_finds_the_three_mails_that_hold_its_letters_and_only_those .*FAILED"
     },

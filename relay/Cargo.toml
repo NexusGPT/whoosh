@@ -25,7 +25,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.41", features = ["bundled"] }
 reqwest = { version = "0.13", default-features = false, features = ["http2", "json", "rustls"] }
-jsonwebtoken = "9"
+# 12: the claim checks no longer skip a claim of the wrong type (GHSA-h395-gr6q-cpjc, fixed in 10.3.0; sub, iss and aud in 12.0.0).
+# Since 10 a crypto backend is a required choice: rust_crypto (pure Rust, no C build in the image). use_pem (default) gives from_ec_pem.
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 hmac = "0.12"
 sha2 = "0.10"
 base64 = "0.22"

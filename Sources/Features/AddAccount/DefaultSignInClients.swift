@@ -1,6 +1,6 @@
 import Foundation
 
-/// The sign-in clients Whoosh ships (SPEC A88, owner 2026-11-09 14:44: "Yes, I register one and we ship it"). ONE value
+/// The sign-in clients Whoosh ships (SPEC A88, owner 2026-11-09 14:44). ONE value
 /// lives here: the Microsoft client ID of the multi-tenant public client the OWNER registers in their own Entra admin, as
 /// Thunderbird ships Mozilla's. With it, a Microsoft 365 address signs in with "Sign in" alone; an organisation that wants
 /// its own registration still pastes its ID behind "Use your organisation’s own ID" (the A77 path, now the override).

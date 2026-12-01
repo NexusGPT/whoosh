@@ -24,6 +24,21 @@ set -u
 
 say() { printf '%s\n' "$*"; }
 
+# An app copy that was built or launched has a record in this account's LaunchServices database, and deleting its folder does not remove
+# the record. 17 Nov 2026: 9,063 such records of deleted Whoosh copies made every launch about 0.5 s slower (each launch asks the database
+# about its own bundle, and each question walks the records of the same identifier). So a copy is unregistered BEFORE it is deleted.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+unregister_app() {  # unregister_app <path of a .app>
+  [ -x "$LSREGISTER" ] && [ -d "$1" ] || return 0
+  "$LSREGISTER" -u "$1" >> "${BUILD_ROOT:-/tmp}/.sweep.log" 2>&1
+  return 0
+}
+unregister_apps() {  # unregister_apps <folder>: every .app at most two levels under it
+  [ -d "$1" ] || return 0
+  for _a in "$1"/*.app "$1"/*/*.app; do [ -d "$_a" ] && unregister_app "$_a"; done
+  return 0
+}
+
 free_gb() { df -g "$DISK_PATH" | awk 'NR==2 {print $4}'; }
 
 sweep_main() {
@@ -80,6 +95,7 @@ sweep_main() {
     if [ "$t" = "$NEWEST_TREE" ]; then say "  keep    $t (newest)"; continue; fi
     if [ $DRY -eq 1 ]; then say "  would remove $t"; continue; fi
     say "  remove  $t"
+    unregister_apps "$t/Build/Products"
     rm -rf "$t"; removed=$((removed+1))
   done
 
@@ -90,6 +106,7 @@ sweep_main() {
     if [ $i -le "$KEEP_CAP" ]; then say "  keep    $k (rollback $i of $KEEP_CAP)"; continue; fi
     if [ $DRY -eq 1 ]; then say "  would remove $k"; continue; fi
     say "  remove  $k"
+    unregister_app "$k"
     rm -rf "$k"; removed=$((removed+1))
   done
 
@@ -99,7 +116,7 @@ sweep_main() {
   fi
   for _r in "$RIG_ROOT"/run-*; do
     [ -d "$_r" ] || continue
-    if [ $DRY -eq 1 ]; then say "  would remove $_r"; else say "  remove  $_r"; rm -rf "$_r"; fi
+    if [ $DRY -eq 1 ]; then say "  would remove $_r"; else say "  remove  $_r"; unregister_apps "$_r/rig"; rm -rf "$_r"; fi
   done
 
   after=$(free_gb)

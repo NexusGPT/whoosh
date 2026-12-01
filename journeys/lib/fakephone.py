@@ -1,6 +1,6 @@
 """A stand-in for the iPhone app's control socket and for the Mac rig copy, for journeys/J7.py --selftest (no simulator runtime needed).
 
-Ported from _captures/tests-j7/fakephone.py and cut to what J7 (J7.1 to J7.5) reads and does. It serves what docs/JOURNEYS.md J7, the design
+Ported from _captures/tests-j7/fakephone.py and cut to what J7 (J7.1 to J7.5, and P6.1 to P6.7 of docs/IPHONE-JOURNEYS.md) reads and does. It serves what docs/JOURNEYS.md J7, the design
 fixture (docs/design/fixtures/mac-main-sample.json) and fixtures/tests-j7.json say the phone shows, so J7's own checks can be seen green on a model
 of the right answer and red on one broken copy each. It proves the checks can fail; it proves nothing about the app.
 
@@ -28,6 +28,16 @@ ARR = T["arrival"]
 NOTE = "No push while your Mac sleeps"
 
 
+# The notices part's rig (Sources/Features/NoticesPhone/NoticeRig.swift samples; weights: checks/noticesphone-check.py KINDS, screen 55's start values):
+# kind -> (fixture mail, weight). A promotion posts no notice. Grant 46 (22 Nov): this stand-in answers the `iphone-notices.*` doors for J7's P6 steps.
+NOTICE_KINDS = {"vip": ("msg-01", "breaks-through"), "needs_reply": ("msg-07", "breaks-through"), "primary": ("msg-08", "quiet-banner"),
+                "updates": ("msg-04", "badge-only"), "promotions": ("msg-13", "nothing"), "sign_in_codes": ("msg-09", "breaks-through")}
+NOTICE_ACTS = {"sign_in_codes": ["copy"]}                    # every other posted kind: reply, done, snooze (screen 66)
+MSGS = {x["id"]: x for x in FX["messages"]}
+
+SNOOZE_LINES = ("tomorrow", "next-week")   # SnoozeChoice ids the sheet serves (SnoozeRequest.swift); later-today and weekend depend on the hour
+
+
 class Phone:
     def __init__(self):
         self.mut = None
@@ -49,9 +59,12 @@ class Phone:
         self.delivered, self.undo, self.toast, self.failure = False, [], False, None
         self.clip, self.offline, self.pill_copied = None, False, False
         self.outbox, self.clock, self.body_dictated, self.model = [], 0, "", "ready"
+        self.mic = "idle"
+        self.sheet = None                      # the Snooze sheet's row while it is open (root round 14)                      # the reply's microphone (root round 12): idle, downloading, listening, text
         self.sent_text = None
         self.speech = ""
         self.hidden = set()                    # rows a swipe hid without the core holding the change (the flags "archive-hides-only", "snooze-hides-only")
+        self.notices, self.copied, self.notice_reply, self.notice_outbox, self.focus = [], None, None, [], []   # the notices part (P6)
 
     # ---------- derived
     def visible(self):
@@ -87,21 +100,75 @@ class Phone:
             return [dict(title="Archive"), dict(title="Reply")] if self.delivered else []
         if ax.startswith("iphone-thread."):
             return self.thread_rows(ax)
-        if ax == "iphone-composer.from":
-            return [dict(text=ACC[self.m[self.cur]["account"]]["address"])]
-        if ax == "iphone-composer.body":
-            return [dict(text=self.body_dictated, dictated=self.body_dictated, signature="" if self.flag("no-signature") else FX["open_thread"]["quick_reply"]["signature"])]
-        if ax == "iphone-composer.dictate":
-            return [dict(text="mic")]
-        if ax == "iphone-composer.speech-model":
-            return [dict(state="ready", progress=1.0)] if self.model == "ready" else [dict(state="downloading", progress=0.3)]
-        if ax == "iphone-composer.undo":
-            if any(self.out_state(e) == "sent" for e in self.outbox):
-                return [dict(text="Sent")]
-            return [dict(text="Undo", seconds=self.undo_s)] if any(self.out_state(e) == "undoable" for e in self.outbox) else []
+        # root round 12: the reply screen (Sources/Features/ReplyPhone, ReplyPhoneProbe): its state row and dictation row while it is up, then on the thread
+        # the send's cards and the capsule with Undo while the send waits
+        if ax == "iphone-reply.state":
+            if self.surface != "iphone-reply":
+                return []
+            acc = self.m[self.cur]["account"] if not self.flag("reply-from-other") else T["refused_account"]
+            return [dict(surface=self.surface, phase="editing", text=self.body_dictated, ai_mark="", **{"from": ACC[acc]["address"]})]
+        if ax == "iphone-reply.dictate":
+            if self.surface != "iphone-reply":
+                return []
+            model = "downloading" if self.model == "missing-active" else ("missing" if self.model == "missing" else "ready")
+            return [dict(state=self.mic, model=model, percent=30 if model == "downloading" else 0, dictated=self.body_dictated)]
+        if ax == "iphone-reply.cards":
+            return [dict(state="sent" if self.out_state(e) == "sent" else "waiting", text=e["text"]) for e in self.outbox if self.out_state(e) != "cancelled"]
+        if ax == "iphone-reply.capsule":
+            return [dict(undo="iphone-reply.capsule.undo", seconds=self.undo_s)] if any(self.out_state(e) == "undoable" for e in self.outbox) else []
+        if ax == "iphone-swipe-row.snooze":
+            return [dict(mail=self.visible()[self.sheet], lines=list(SNOOZE_LINES))] if self.sheet is not None and self.sheet < len(self.visible()) else []
         if ax == "mac-main.list":
             return [dict(id=i) for i in self.visible()]
+        if ax.startswith("iphone-notices."):
+            return self.notice_rows(ax[len("iphone-notices."):])
         return None
+
+    def notice_rows(self, region):
+        if region == "recorded":
+            return [dict(id=n["id"], kind=n["kind"], weight=n["weight"], account_id=n["account"], action_ids=n["acts"], copy=n["copy"]) for n in self.notices]
+        if region == "copied":
+            return [dict(code=self.copied)] if self.copied else []
+        if region == "reply":
+            return [dict(notice=self.notice_reply[0], text=self.notice_reply[1])] if self.notice_reply else []
+        if region == "outbox":
+            return [dict(from_account=e["account"], from_address=ACC[e["account"]]["address"], body=e["body"], state="undoable") for e in self.notice_outbox]
+        return None
+
+    def arrive(self, kind):
+        if kind not in NOTICE_KINDS:
+            return False
+        mid, weight = NOTICE_KINDS[kind]
+        x = MSGS[mid]
+        if (weight == "nothing" and not self.flag("promotion-posts")) or (self.focus and x["account"] not in self.focus and not self.flag("focus-ignored")):
+            return True                                   # decided: no notice (a promotion; an account the Focus leaves out)
+        if self.focus and self.flag("focus-blocks-all"):
+            return True
+        code = str(x.get("login_code", ""))
+        self.notices.append(dict(id=mid, kind=kind, weight=weight, account=x["account"], acts=NOTICE_ACTS.get(kind, ["reply", "done", "snooze"]), copy=code))
+        return True
+
+    def notice_act(self, i, act):
+        if i >= len(self.notices) or act not in self.notices[i]["acts"]:
+            return False
+        n = self.notices[i]
+        if self.flag("notice-act-opens-app"):
+            self.open(n["id"], "iphone-inbox")
+        if act == "done":
+            self.m[n["id"]]["archived"] = True
+        elif act == "snooze":
+            self.m[n["id"]]["snoozed"] = True
+        elif act == "copy":
+            self.copied = n["copy"]
+        elif act == "reply":
+            self.notice_reply = (i, "")
+        return True
+
+    def type(self, text):
+        if self.notice_reply is None:
+            return False
+        self.notice_reply = (self.notice_reply[0], self.notice_reply[1] + text)
+        return True
 
     def thread_rows(self, ax):
         m = self.m[self.cur]
@@ -128,28 +195,62 @@ class Phone:
 
     # ---------- acts
     def click(self, ax):
-        m = re.match(r"iphone-inbox\.list\.row\.(\d+)(?:\.swipe-(archive|snooze))?$", ax)
+        # Root round 14: the swipes part's acts (SwipesPhoneFeature.swift:41): `.swipe.right-short` is Done (the archive), `.swipe.left-short` opens the
+        # Snooze sheet and a line of it snoozes the row. The inbox's old test doors `.swipe-archive` and `.swipe-snooze` are gone: nothing to click.
+        m = re.match(r"iphone-inbox\.list\.row\.(\d+)(?:\.swipe\.(right-short|left-short))?$", ax)
         v = self.visible()
+        line = re.match(r"iphone-swipe-row\.snooze\.([a-z-]+)$", ax)
+        if line:
+            if self.sheet is None or line.group(1) not in SNOOZE_LINES:
+                return False
+            i, self.sheet = self.sheet, None
+            return self.swipe_act(i, v, "snooze")
         if m:
             i = int(m.group(1))
             if i >= len(v):
                 return False
             if not m.group(2):
                 return self.open(v[i], "iphone-inbox")
-            x = self.m[v[i]]
-            if x["account"] == T["refused_account"]:
-                self.failure = ACC[x["account"]]["name"] + " needs you to sign in again"
-                if self.flag("refused-drops-row"):
-                    self.hidden.add(x["id"])
+            if m.group(2) == "left-short":
+                self.sheet = i
                 return True
-            if self.flag("snooze-takes-row-above") and m.group(2) == "snooze" and i > 0:
-                self.hidden.add(v[i - 1])
-            if not self.flag(m.group(2) + "-hides-only"):
-                x["archived" if m.group(2) == "archive" else "snoozed"] = True
-            else:
+            return self.swipe_act(i, v, "archive")
+        return self.click_other(ax)
+
+    def swipe_act(self, i, v, what):
+        if i >= len(v):
+            return False
+        x = self.m[v[i]]
+        if x["account"] == T["refused_account"]:
+            self.failure = ACC[x["account"]]["name"] + " needs you to sign in again"
+            if self.flag("refused-drops-row"):
                 self.hidden.add(x["id"])
-            self.undo.append(x["id"])
-            self.toast = True
+            return True
+        if self.flag("snooze-takes-row-above") and what == "snooze" and i > 0:
+            self.hidden.add(v[i - 1])
+        if not self.flag(what + "-hides-only"):
+            x["archived" if what == "archive" else "snoozed"] = True
+        else:
+            self.hidden.add(x["id"])
+        self.undo.append(x["id"])
+        self.toast = True
+        return True
+
+    def click_other(self, ax):
+        arr = re.match(r"iphone-notices\.stage\.arrive\.([a-z_]+)$", ax)
+        if arr:
+            return self.arrive(arr.group(1))
+        act = re.match(r"iphone-notices\.recorded\.(\d+)\.action\.([a-z]+)$", ax)
+        if act:
+            return self.notice_act(int(act.group(1)), act.group(2))
+        if ax == "iphone-notices.reply.send":
+            if self.notice_reply is None:
+                return False
+            n = self.notices[self.notice_reply[0]]
+            acc = T["refused_account"] if self.flag("notice-reply-other-account") else n["account"]
+            body = "" if self.flag("notice-reply-loses-words") else self.notice_reply[1]
+            self.notice_outbox.append(dict(account=acc, body=body))
+            self.notice_reply = None
             return True
         if ax == "iphone-thread.back":
             self.surface = self.thread_from
@@ -161,20 +262,26 @@ class Phone:
         if ax == "iphone-thread.reload":
             return True
         if ax == "iphone-thread.reply":
-            self.surface, self.body_dictated = "iphone-composer", ""
+            self.surface, self.body_dictated, self.mic = "iphone-reply", "", "idle"
             return True
-        if ax == "iphone-composer.dictate":
+        if ax == "iphone-reply.key.tools.1":           # the reply's microphone
             if self.model == "missing":
-                self.model = "missing-active"           # the first tap with the model missing starts its download
-                return True
-            if self.speech and self.model == "ready":
-                self.body_dictated = self.speech
+                self.model, self.mic = "missing-active", "downloading"   # the first tap with the model missing starts its download
+            elif self.model == "ready":
+                self.mic = "listening"
             return True
-        if ax == "iphone-composer.send":
-            if self.surface != "iphone-composer":
+        if ax == "iphone-reply.dictate.stop":
+            if self.speech and self.mic == "listening" and not self.flag("dictation-lost"):
+                self.body_dictated = (self.body_dictated + " " + self.speech).strip()
+            self.mic = "text"
+            return True
+        if ax == "iphone-reply.key.act":                # Send: back to the thread, the send waits in its window (the words, a blank line, the signature)
+            if self.surface != "iphone-reply":
                 return False
-            self.outbox.append(dict(until=self.clock + self.undo_s, cancelled=False))
-            self.sent_text = self.body_dictated
+            sig = "" if self.flag("no-signature") else FX["open_thread"]["quick_reply"]["signature"]
+            text = self.body_dictated + ("\n\n" + sig if sig else "")
+            self.outbox.append(dict(until=self.clock + self.undo_s, cancelled=False, text=text))
+            self.sent_text, self.surface = self.body_dictated, "iphone-thread"
             return True
         return False
 
@@ -199,6 +306,8 @@ class Phone:
             if ARR["id"] not in self.order:
                 self.order.insert(0, ARR["id"])
             return True
+        if a == "notification-tap" and len(args) > 1 and args[1] != ARR["id"]:   # a notice's tap on any stored mail opens it (PhoneRouter.notificationTapped)
+            return self.open(args[1], "iphone-inbox") if args[1] in self.m else False
         if a == "notification-tap":
             return self.open(ARR["id"], "iphone-inbox") if self.delivered else False
         if a == "offline":
@@ -207,9 +316,13 @@ class Phone:
         if a == "speech-model":
             self.model = args[1]
             return True
+        if a == "intent" and len(args) > 2 and args[1] == "focus":   # IntentsPhoneRig: `fixture intent focus <ids,..>|off`
+            self.focus = [] if args[2] == "off" else args[2].split(",")
+            return True
         if a == "speak":
             self.speech = args[1]
-            self.model = "ready"                        # the download landed while the words were being prepared
+            if self.model == "missing-active":         # the download landed while the words were being prepared, and the session listens
+                self.model, self.mic = "ready", "listening"
             return True
         return False
 
@@ -307,6 +420,8 @@ class Server:
                     return ok() if p.fixture(a) else err("reserved")
                 if v == "clock":
                     return ok() if p.clock_adv(float(a[1])) else err("no")
+                if v == "type":
+                    return ok() if p.type(a[0]) else err("no taker for typed words")
                 return err("no input")
             if v == "rows":
                 r = p.rows(a[0])
@@ -320,6 +435,10 @@ class Server:
                 if p.mut and p.mut[:2] == ("read", ("uistate", "")):
                     s = dict(s, surface=s["surface"] + "X")
                 return ok(state=s)
+            if v == "measure" and not self.mac and a[0].startswith("iphone-root.page."):   # root round 16s: the page mark of the screen on top, drawn at once
+                if a[0] == "iphone-root.page." + p.uistate().get("surface", ""):
+                    return ok(frame={"x": 0.0, "y": 0.0, "w": 402.0, "h": 874.0})
+                return dict(ok=False, error="measure ('%s',): no measurement at %s" % (a[0], a[0]))
             if v == "measure" and not self.mac:
                 p.reads.append(("measure", a[0]))
                 ms = 2000
@@ -357,6 +476,10 @@ class CopyServer(Server):
             if v in ("click", "type", "key"):
                 getattr(c, v)(a[0])
                 return dict(ok=True)
+            if v == "measure" and hasattr(c, "measure"):   # root round 16q: the drive waits for a pushed page's mark (journeys/lib/pagedrawn.py)
+                return dict(ok=True, **c.measure(a[0]))
+            if v == "core" and hasattr(c, "core") and a[:1] == ["state"]:   # the drive's evidence line reads the Mac's Sent folder
+                return dict(ok=True, value=c.core(a[1]))
         except Unreadable as e:
             return dict(ok=False, error=str(e))
         return dict(ok=False, error="verb " + v)

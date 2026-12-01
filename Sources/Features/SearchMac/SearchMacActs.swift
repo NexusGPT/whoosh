@@ -40,7 +40,7 @@ extension SearchMacModel {
     }
 
     /// Escape: the name field closes (when naming); otherwise the text clears, the dropdown and the results go, and the keys go back to the list row
-    /// that had them (the owner: "esc doesn't work"). One press, never a stack of layers.
+    /// that had them (the owner). One press, never a stack of layers.
     public func close() -> Bool {
         if naming { naming = false; text = savedQuery; fieldSays = ""; return true }
         clearField()
@@ -159,7 +159,11 @@ extension SearchMacModel {
     public func launch() -> Bool {
         guard !naming, !SearchQuery.typed(text).isEmpty else { return false }
         launchedText = text; shownText = text
-        remember(launchedText)
+        // The recent search (a core write and a read of the recents) shows in no part of the first result screen (the dropdown is closed here): it is
+        // kept after the frame's commit, before the next input, as on Enter for a result (openResult). 18 Nov, J2.1/first-screen-ms 55 to 72 ms on
+        // main213: the write ran inside the key handler, whose wall time was 25 to 31 ms for 5 ms of processor time.
+        let words = launchedText
+        SearchAfterCommit.run { [self] in remember(words) }
         selected = 0; highlight = 0; dismissed = true; notice = ""
         restOpen = false; onMore = false                            // every new search closes "All other mail"
         picked = []
@@ -167,7 +171,9 @@ extension SearchMacModel {
         // Return always asks the engine again, also for the same words: the mail or the meaning index may have changed since (J5.4 relaunches the question
         // while the index builds; runSearch alone reuses an answer for unchanged words, which is right for a chip removed, not for Return)
         hitsFor = ""; hitRowsCache = [:]
+        let t0 = InteractionProbe.phaseStart()
         runSearch()
+        InteractionProbe.phaseEnd(.searchRun, t0)
         settleSoon()
         toResults()                                                 // the words are launched: the keys are the results' (SearchFocus.toResults)
         return true
@@ -175,7 +181,9 @@ extension SearchMacModel {
 
     /// The answer is in: skeleton rows give way to the results over SEARCH_SKELETON_FADE_MS.
     func settle() {
+        let t0 = InteractionProbe.phaseStart()
         withAnimation(.easeOut(duration: Double(WhooshConstants.SEARCH_SKELETON_FADE_MS) / 1000)) { loading = false }
+        InteractionProbe.phaseEnd(.searchSettle, t0)
     }
 
     public func openResult(_ index: Int? = nil) -> Bool {
@@ -201,7 +209,7 @@ extension SearchMacModel {
         if reply.isOpen { _ = reply.close(app) }
         _ = app.perform(.openThread(threadId: rs[i].row.threadId))   // as the inbox list's open does (TriageActions.open)
         edited[id] = (unread: false, pinned: edited[id]?.pinned)      // an opened conversation is read: its row loses the unread dot now, as the inbox row does (lead, 13 Nov: the dot stayed on an opened result)
-        // A148 (owner 2026-11-11: "when I go enter on this email , it doesn't open it, it just goes straight to no search"): the search stays
+        // A148 (owner 2026-11-11): the search stays
         // open and its results stay in the list column; the field lets the keys go to the reader. The reader reads the selected result's own
         // row (AppModel.shownRow), wherever the mail is, so no inbox tab is looked up or switched: memory only, plus the open's one command.
         release("result-opened")

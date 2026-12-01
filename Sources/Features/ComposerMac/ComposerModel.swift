@@ -118,8 +118,6 @@ public final class ComposerModel {
     /// Bumped by the dictation controller on every change, so the view redraws its state and live words.
     public internal(set) var dictationRevision = 0
     var sentSnapshot: (text: String, to: [String], subject: String)?
-    /// The draft id of the outbox entry this send made, read when its window opened (the Sent list names a sent entry by it).
-    var entryDraftId: String?
     var writer: any ComposerWriter = NoProviderWriter()
     @ObservationIgnored var observer: NSObjectProtocol?
     /// Draft autosave (ComposerModel+Send): the pause that restarts on every edit, the save that runs (one at a time), the flag that asks the

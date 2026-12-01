@@ -42,8 +42,17 @@ enum RichAttributed {
         #endif
     }
 
+    /// The text's body size: the phone's reading size (17, PhoneType.body) on iOS, the Mac's 13 on the Mac. The phone composer's text was drawn at 13, much smaller than its subject.
+    static var bodyToken: TextStyleToken {
+        #if canImport(AppKit)
+        WhooshTypography.body
+        #else
+        PhoneType.body
+        #endif
+    }
+
     static func font(bold: Bool, italic: Bool = false) -> PFont {
-        let s = WhooshTypography.body
+        let s = bodyToken
         let base = PFont.systemFont(ofSize: s.size, weight: bold ? .semibold : .regular)
         guard italic else { return base }
         #if canImport(AppKit)
@@ -58,8 +67,8 @@ enum RichAttributed {
 
     static func paragraphStyle(list: Bool, numbered: Bool = false, quote: Bool = false, indent: Int = 0) -> NSParagraphStyle {
         let p = NSMutableParagraphStyle()
-        p.minimumLineHeight = WhooshTypography.body.lineHeight
-        p.maximumLineHeight = WhooshTypography.body.lineHeight
+        p.minimumLineHeight = bodyToken.lineHeight
+        p.maximumLineHeight = bodyToken.lineHeight
         let base = CGFloat(indent) * indentStep
         if list {
             let hang = numbered ? WhooshSpacing.s24 : WhooshSpacing.s20

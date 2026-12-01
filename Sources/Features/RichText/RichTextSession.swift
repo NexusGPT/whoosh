@@ -70,7 +70,7 @@ public final class RichTextSession {
     /// ⇧⌘Z in the text (the composer's instant send): asked only for that exact chord, so ⌘Z stays the text's undo.
     @ObservationIgnored public var instantSend: () -> Bool = { false }
     /// ⌘V in the text, asked first: true when the pasteboard held files (or a picture copied as data, no text) and they were attached.
-    /// A pasted file never goes into the text as its name (owner 2026-11-12: "copy-paste of file should add attachment").
+    /// A pasted file never goes into the text as its name (owner 2026-11-12).
     @ObservationIgnored public var pasteFiles: () -> Bool = { false }
     /// The pasteboard the text reads a paste from: nil for the system's; a rig names its private one, so a test never reads the owner's.
     @ObservationIgnored public var pasteboardName: String?

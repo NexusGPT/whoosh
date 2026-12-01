@@ -4,7 +4,7 @@
     python3 checks/keycaps-check.py             drive the running rig copy; exit 1 when F > 0 or U > 0
     python3 checks/keycaps-check.py --selftest  the check on a model screen set, clean and with a mutant per screen
 
-The owner: "every control shows its key". A control "has a binding" when the Superhuman preset binds its command
+The owner's rule: every control with a bound key shows it. A control "has a binding" when the Superhuman preset binds its command
 (KeyPreset.swift, read by checks/superhuman-v8-check.py; nothing typed here). Per screen the check reads the rows the
 screen's probe region serves, finds each control's command, and requires the preset's chord in the text the control
 shows (key, cap, chord, tooltip or help). A screen that serves no such region is a red of its own: the screen lane adds

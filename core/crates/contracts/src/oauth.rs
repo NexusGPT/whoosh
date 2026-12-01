@@ -46,6 +46,11 @@ pub fn oauth_endpoints(provider: OAuthProvider) -> OAuthAuthority {
     }
 }
 
+/// The app's own return address (A208): the phone's sign-in (`StartOAuthSignInInApp`) comes back here, through the app's
+/// sign-in sheet, instead of the Mac's loopback. The same value as the Swift sign-in's (Sources/Features/SignIn/Engine/OAuthTypes.swift,
+/// `OAuthEndpoints.redirectURI`). It must be listed as a redirect of the app's registration at the provider (outside the code).
+pub const OAUTH_APP_REDIRECT_URI: &str = "whoosh://oauth/callback";
+
 /// Microsoft's sign-in host. `oauth_endpoints_at` takes it as a parameter so a test can name a local fake authority instead.
 pub const MICROSOFT_LOGIN_BASE: &str = "https://login.microsoftonline.com";
 /// Microsoft's authority for a work or school account of any directory: used when the address's own domain is not a tenant.
@@ -151,7 +156,8 @@ pub enum OAuthSignInState {
     NeedsClientId,
     /// A client ID is set and no sign-in started.
     Ready,
-    /// The browser is open on `authorize_url`; the app waits on its loopback address for the answer.
+    /// The browser is open on `authorize_url`; the app waits on its loopback address for the answer (the phone: on its own
+    /// sign-in sheet, whose answer comes by `FinishOAuthSignIn`).
     Waiting { authorize_url: String },
     /// Signed in: the refresh token is in the Keychain.
     Done,

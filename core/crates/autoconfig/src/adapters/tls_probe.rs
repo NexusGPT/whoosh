@@ -1,6 +1,6 @@
 //! The guess step's probe: TCP connect, TLS handshake, read the greeting. STARTTLS on the plain ports.
-//! The TLS set-up is the one in sync-imap's transport.rs (native roots, the ring provider, safe defaults);
-//! that function is crate-private, so the same crates are used here. Synchronous: the probe runs on the
+//! The TLS set-up is the one sync-imap's transport.rs uses too (tls_trust.rs: the ring provider, safe defaults, native roots
+//! or the system's verifier on the iPhone). Synchronous: the probe runs on the
 //! detection thread, bounded by PROBE_TIMEOUT_MS per read, write and connect.
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
@@ -19,17 +19,10 @@ pub struct TlsProbe {
 }
 
 impl TlsProbe {
+    /// detect-ios point 3: the set-up shared with sync-imap's IMAP connection (tls_trust.rs): native roots, or the system's
+    /// verifier on the iPhone. No extra trusted certificate: a guess has none to give.
     pub fn new() -> Result<Self, String> {
-        let mut roots = rustls::RootCertStore::empty();
-        for cert in rustls_native_certs::load_native_certs().certs {
-            roots.add(cert).map_err(|e| e.to_string())?;
-        }
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let config = rustls::ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .map_err(|e| e.to_string())?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+        let config = crate::adapters::tls_trust::client_config(crate::adapters::tls_trust::Trust::current(), &[])?;
         Ok(Self { config: Arc::new(config), timeout: Duration::from_millis(PROBE_TIMEOUT_MS) })
     }
 
@@ -47,7 +40,7 @@ impl TlsProbe {
         let conn = rustls::ClientConnection::new(self.config.clone(), name).map_err(|e| NetError::Tls(e.to_string()))?;
         let mut stream = rustls::StreamOwned::new(conn, tcp);
         while stream.conn.is_handshaking() {
-            stream.conn.complete_io(&mut stream.sock).map_err(|e| NetError::Tls(e.to_string()))?;
+            stream.conn.complete_io(&mut stream.sock).map_err(|e| tls_error(&e))?;
         }
         Ok(stream)
     }
@@ -71,6 +64,19 @@ impl ProbePort for TlsProbe {
             }
         }
     }
+}
+
+/// A refused certificate is its own class (detect-ios point 1: the log says tls-certificate); every other TLS failure is Tls.
+pub(crate) fn tls_error(e: &io::Error) -> NetError {
+    match e.get_ref().and_then(|inner| inner.downcast_ref::<rustls::Error>()) {
+        Some(r) if is_certificate_error(r) => NetError::TlsCertificate(e.to_string()),
+        _ => NetError::Tls(e.to_string()),
+    }
+}
+
+/// The rustls errors that mean the server's certificate was refused.
+pub(crate) fn is_certificate_error(e: &rustls::Error) -> bool {
+    matches!(e, rustls::Error::InvalidCertificate(_) | rustls::Error::NoCertificatesPresented | rustls::Error::InvalidCertRevocationList(_))
 }
 
 fn io_error(e: io::Error) -> NetError {

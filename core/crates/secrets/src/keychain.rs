@@ -5,7 +5,7 @@
 //! name the database already holds. Account and provider credentials are written with
 //! `kSecAttrSynchronizable = true` so iCloud Keychain carries them to the iPhone; a device link
 //! is single use and stays on the Mac that made it.
-use contracts::{ActionFailed, CoreError, KeychainRef};
+use contracts::{CoreError, KeychainRef};
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
@@ -14,7 +14,7 @@ use security_framework::base::Error as OsError;
 use security_framework::passwords::{
     delete_generic_password_options, generic_password, set_generic_password_options, PasswordOptions,
 };
-use security_framework_sys::base::{errSecItemNotFound, SecCopyErrorMessageString};
+use security_framework_sys::base::errSecItemNotFound;
 use security_framework_sys::item::{
     kSecAttrAccount, kSecAttrService, kSecAttrSynchronizable, kSecAttrSynchronizableAny, kSecClass,
     kSecClassGenericPassword, kSecReturnAttributes,
@@ -121,21 +121,7 @@ impl DeleteSecret for Keychain {
 
 fn map_error(e: &OsError, account: &str) -> CoreError { map_status(e.code(), account) }
 
+// round 13: the words moved to refusal.rs unchanged, so the iPhone store (device_keychain.rs) says every status as the Mac does.
 fn map_status(status: i32, account: &str) -> CoreError {
-    if status == errSecItemNotFound {
-        return CoreError::NotFound { kind: "secret".into(), id: account.to_string() };
-    }
-    let words = os_message(status);
-    // -128 user cancelled, -25308 interaction not allowed, -25293 auth failed: the owner can retry.
-    let retryable = matches!(status, -128 | -25308 | -25293);
-    CoreError::Action { failure: ActionFailed { account_name: account.to_string(), reason_words: words, retryable, code: None } }
-}
-
-fn os_message(status: i32) -> String {
-    let s = unsafe { SecCopyErrorMessageString(status, std::ptr::null_mut()) };
-    if s.is_null() {
-        return format!("the Keychain refused (status {status})");
-    }
-    let text = unsafe { CFString::wrap_under_create_rule(s) }.to_string();
-    format!("the Keychain refused: {text} (status {status})")
+    crate::refusal::os_refusal(status, account)
 }

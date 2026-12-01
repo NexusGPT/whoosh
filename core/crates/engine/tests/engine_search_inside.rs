@@ -13,9 +13,9 @@ use engine::RustCore;
 use store::NewMessage;
 
 const USER: &str = "owner@example.test";
-/// A ceiling on waits for background work, never a budget (the indexer runs at the OS background priority).
+/// A ceiling on waits for background work, never a budget (the indexer runs at a low OS priority).
 const WAIT: Duration = Duration::from_secs(300);
-/// The owner's bound: "The objective is <50ms for any operation".
+/// The owner's bound: [words not kept].
 const BUDGET: Duration = Duration::from_millis(50);
 
 /// Every `SearchResults` the core sent, in order, with when it arrived.
@@ -94,13 +94,14 @@ fn exact(hits: &[SearchHit]) -> Vec<String> { ids(&hits[..hits.iter().position(|
 const PLAIN: (&str, &str) = ("Ops", "ops@ext.test");
 const T: i64 = 1_700_000_000_000;
 
-/// The match group in the order of SPEC A149, though the dates run the other way: the word itself (subject, then text), a word
-/// that starts with it (subject, then text), a word that holds it (subject or sender, the newest first; then text); then the mail
-/// that holds nothing, as a meaning row.
-/// Broken copy (red): in core/crates/engine/src/search_cmd.rs `exact_group`, `.then_with(|| at.get(b.message_id.as_str()).cmp(&at.get(a.message_id.as_str())))`
-/// -> `.then_with(|| at.get(a.message_id.as_str()).cmp(&at.get(b.message_id.as_str())))` (oldest first inside a rank).
+/// The match group, one typed word (the lead's ruling 1 of 30 Nov, unit SR7c): every mail holding the word itself, then every mail
+/// holding a word that starts with it, then every mail holding it inside; inside one form the score's order (the subject before the
+/// text and the newest first inside a rank are no longer pinned); the scores fall with the order; then the mail that holds nothing,
+/// as a meaning row. Before SR7c: the seven ids in one order (the subject before the text, the newest first inside a rank).
+/// Broken copy (red): in core/crates/search-text/src/rank_score.rs `rank_pool`, `SEARCH_SCORE_FORM_STEP * f64::from(3 - form) + s`
+/// -> `s` (the forms are no longer kept apart).
 #[test]
-fn a_the_match_group_is_in_the_order_of_a149_then_newest_first() {
+fn a_the_match_group_keeps_the_three_forms_in_order() {
     let dir = tempfile::tempdir().unwrap();
     let core = production(dir.path(), |a| vec![
         mail(a, "whole-head", PLAIN, "Consultant visit", "Hello.", T),
@@ -115,7 +116,16 @@ fn a_the_match_group_is_in_the_order_of_a149_then_newest_first() {
     let lists = subscribed(&core);
     let (hits, _) = first_list(&core, &lists, "consultant");
     let want = ["whole-head", "whole-text", "start-head", "start-text", "inside-head-newer", "inside-sender-older", "inside-text"];
-    assert_eq!(exact(&hits), want.iter().map(|s| s.to_string()).collect::<Vec<_>>(), "the match group of SPEC A149");
+    let got = exact(&hits);
+    let form = |id: &str| if id.starts_with("whole") { 0 } else if id.starts_with("start") { 1 } else { 2 };
+    let mut sorted = got.clone();
+    sorted.sort();
+    let mut all: Vec<String> = want.iter().map(|s| s.to_string()).collect();
+    all.sort();
+    assert_eq!(sorted, all, "the match group holds the seven mails: {got:?}");
+    assert!(got.windows(2).all(|p| form(&p[0]) <= form(&p[1])), "whole, then start, then inside (ruling 1): {got:?}");
+    let group = &hits[..got.len()];
+    assert!(group.windows(2).all(|p| p[0].score >= p[1].score), "the scores fall with the order: {:?}", group.iter().map(|h| h.score).collect::<Vec<_>>());
     assert_eq!(ids(&hits[want.len()..]), vec!["nothing".to_string()], "then the other mail");
     let by = |id: &str| hits.iter().find(|h| h.message_id == id).unwrap().matched_in.clone();
     assert_eq!(by("inside-sender-older"), MatchedIn::SenderWords { name_ranges: vec![], address_ranges: vec![TextRange { start: 11, end: 21 }] }, "the sender's address, the letters");

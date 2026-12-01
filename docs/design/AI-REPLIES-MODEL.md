@@ -1,8 +1,8 @@
 # AI replies: the model before any drawing
 
-State: written by Cue on 2026-11-10 from the owner's messages of that day (PRD A109 and its notes). Confirmed by the owner so far: the account wall by default, clashes kept and flagged ("Yes make sense"). Not yet confirmed: the piece list as a whole, and how closely the editor follows Nexus (default below). No screen is drawn from this file until the owner has read the drawings' premise.
+State: written by Cue on 2026-11-10 from the owner's messages of that day (PRD A109 and its notes). Confirmed by the owner so far: the account wall by default, clashes kept and flagged. Not yet confirmed: the piece list as a whole, and how closely the editor follows Nexus (default below). No screen is drawn from this file until the owner has read the drawings' premise.
 
-Owner's limits, verbatim: "We shouldn't try to fix too much but give existing sections and rules of thumbs and let people decide what they want to do"; "don't overengineer … still have access to full prompt of reply and be able to basically specify prompt, context"; "these numbering and style of heading are shit, too much AI generated style"; "You didn't make 10 genuinely different full designs"; "Think before you design. Think of all the compoenents of it (e.g., context, knowledge, tone of voice, instructions, etc.) how they can assemble, how they can be understood and when do we cal lthem"; every design "Consistent with the rest of the UI · Award winning clarity and UX · Beautiful · feel like easy to handle".
+Owner's limits, verbatim; every design "Consistent with the rest of the UI · Award winning clarity and UX · Beautiful · feel like easy to handle".
 
 ## 1. The pieces of a reply
 
@@ -52,7 +52,7 @@ The situation, once: today (date, weekday, time zone); me (name, account, signat
 
 Not given: signatures, legal footers, tracking lines, quoted history repeated under each reply, anything behind the account wall, the match score.
 
-Calendars as a source (owner 2026-11-10: "Yes so potentially you can connect calendar(s) into whoosh and also use that as a source"): one or more calendars connect to Whoosh (the Mac's own calendars through EventKit first, read-only, on this Mac; an account's calendar through its own protocol later) and become a source like a folder: a reference "@calendar" gives the writer the free and busy times of the days in question and the events with this correspondent, each labelled with its date and calendar. It obeys the same wall as mail (a calendar belongs to an account or is allowed explicitly). Until a calendar is connected the writer is told it does not know the owner's availability; it asks or leaves a marked blank and never invents a slot.
+Calendars as a source (owner 2026-11-10): one or more calendars connect to Whoosh (the Mac's own calendars through EventKit first, read-only, on this Mac; an account's calendar through its own protocol later) and become a source like a folder: a reference "@calendar" gives the writer the free and busy times of the days in question and the events with this correspondent, each labelled with its date and calendar. It obeys the same wall as mail (a calendar belongs to an account or is allowed explicitly). Until a calendar is connected the writer is told it does not know the owner's availability; it asks or leaves a marked blank and never invents a slot.
 
 ## 5. Assembly
 

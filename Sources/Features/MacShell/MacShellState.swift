@@ -79,7 +79,7 @@ public final class MacShellState {
         if widths != paneWidths { paneWidths = widths }
     }
 
-    /// Esc walks one step back toward the list (owner 2026-11-13: "impossible to go back to list with esc"): an open reply closes first (its words stay as the draft),
+    /// Esc walks one step back toward the list (owner 2026-11-13): an open reply closes first (its words stay as the draft),
     /// then a mail that is open or a reader that holds the pane focus gives the keyboard back to the list (the reader may stay drawn beside it; J, K and E act on rows).
     /// False when there is nothing to walk back from (the list already owns the keys), so the caller's own Esc follows. Nothing is laid over the window.
     @discardableResult

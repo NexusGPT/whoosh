@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """sweep-settingsai: the control sweep of Settings > AI and agents and Settings > Decisions (`mac-settings-ai`).
 
-Owner, 2026-11-11: "the email sender account selector button isn't working btw, you haven't properly tested every button/feature".
+Owner, 2026-11-11: [words not kept].
 Every control of the screen, clicked ONCE through the door the app registers, its visible outcome read through the control socket.
 The table is docs/COVERAGE.md "Control sweep: Settings AI"; the notes are docs/lanes/gap-sweep-a.md.
 

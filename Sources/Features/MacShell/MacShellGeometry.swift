@@ -6,7 +6,11 @@ import Foundation
 /// the lead on 2026-11-07). Each line names its source; the day the ledger lands, these read WhooshConstants.
 enum MacShellGeometry {
     /// Mutant switch for the checks (docs/TESTING.md: a check is green only after it is seen red): WHOOSH_MUTANT_R8 names one break.
+    #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
     static let mutant = ProcessInfo.processInfo.environment["WHOOSH_MUTANT_R8"] ?? ""
+    #else
+    static let mutant = ""
+    #endif
 
     // docs/design/geometry/mac-main.json: window 1280x820, min 960x600
     static let windowW: CGFloat = 1280

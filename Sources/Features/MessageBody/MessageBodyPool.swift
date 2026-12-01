@@ -16,6 +16,9 @@ final class BodyWebPool {
         let v = idle.popLast() ?? make()
         v.removeFromSuperview()
         v.setShown(false)           // the previous message must not flash while the new one loads
+        #if os(iOS)
+        BodyCheckouts.took(v)       // PF1 (B2): the measure, no repair
+        #endif
         return v
     }
 
@@ -73,6 +76,31 @@ extension WKWebView {
         alphaValue = on ? 1 : 0
         #else
         alpha = on ? 1 : 0
+        #if os(iOS)
+        if on { BodyCheckouts.shown(self) }   // PF1 (B2): the first show after a checkout
+        #endif
         #endif
     }
 }
+
+#if os(iOS)
+/// UNIT PF1 (B2) (the lead's order of 29 Nov 13:47; his film of the Cancel: an empty box in the arriving mail for two frames): THE MEASURE, no repair.
+/// Each body web view checked out of the pool (hidden until its page loads, `checkout`), and the time from the last checkout to that view's first
+/// `setShown(true)`, with the half of the window it stands in then ("left", "right"; "none" out of a window). Served on `rows iphone-duo.panes`.
+@MainActor
+enum BodyCheckouts {
+    private static var pending: [ObjectIdentifier: CFTimeInterval] = [:]
+    private static var count = 0, shownAfterMs = -1, place = "none"
+
+    static func took(_ v: WKWebView) { count &+= 1; pending[ObjectIdentifier(v)] = CACurrentMediaTime() }
+
+    static func shown(_ v: WKWebView) {
+        guard let at = pending.removeValue(forKey: ObjectIdentifier(v)) else { return }
+        shownAfterMs = Int(((CACurrentMediaTime() - at) * 1000).rounded())
+        guard let w = v.window else { place = "none"; return }
+        place = v.convert(v.bounds, to: nil).midX < w.bounds.midX ? "left" : "right"
+    }
+
+    static var fields: [String: Any] { ["body_checkouts": count, "body_shown_after_ms": shownAfterMs, "body_shown_place": place] }
+}
+#endif

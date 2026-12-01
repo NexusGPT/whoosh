@@ -76,7 +76,9 @@ fn file_of(store: &Store, attachment_id: &str) -> Result<Option<AttachmentFile>,
     let unexpected = |e: store::StoreError| CoreError::Unexpected { reason_words: format!("the attachment could not be read: {e}") };
     let Some(src) = store.attachment_source(attachment_id).map_err(unexpected)? else { return Ok(None) };
     let Some((mut file, ..)) = store.stored_attachment(&src.message_id, attachment_id).map_err(unexpected)? else { return Ok(None) };
-    if file.local_path.as_deref().is_some_and(|p| !Path::new(p).is_file()) { file.local_path = None; }
+    // unit A2: the path as the store resolves it (`attachment_source`): the file under the CURRENT data folder, or None when it is on no
+    // path of this device (a row may name an earlier install's folder)
+    file.local_path = src.local_path.filter(|p| Path::new(p).is_file());
     Ok(Some(file))
 }
 
@@ -89,7 +91,9 @@ pub fn run(store: &Arc<Store>, bodies: &Arc<Bodies>, sinks: &Sinks, runtime: Opt
         // the check and the claim are one step under the lock: two commands at once start ONE fetch
         let mut running = lock(&t.running);
         match plan_download_attachment(attachment_id.to_string(), file.clone(), running.contains(attachment_id))? {
-            DownloadPlan::AlreadyOnThisMac | DownloadPlan::AlreadyDownloading => return done(),
+            // unit F2b: the owner opened a file already here (the page tells every open): it is the owner's from now, out of the background's count
+            DownloadPlan::AlreadyOnThisMac => { drop(running); auto::owner_took(store, attachment_id, runtime.clone()); return done(); }
+            DownloadPlan::AlreadyDownloading => return done(),
             DownloadPlan::Start => {}
         }
         let Some(rt) = runtime else {

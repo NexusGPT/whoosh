@@ -50,6 +50,18 @@ public final class FirstStartModel {
     /// The rule, in one place: no account and the flow never finished.
     nonisolated static func shouldShow(accounts: Int, finished: Bool) -> Bool { accounts == 0 && !finished }
 
+    /// The flow is the Mac's: it never opens on the phone (root part, round 7). On the real engine the phone starts with no account, and the
+    /// flow opened over the phone's own welcome, wrote the screen word "mac-main" and left the welcome unleavable (lead-tools/audit/j7-shared/
+    /// dossier-cause-review-j7.md). The phone's quick start is WelcomePhone. This one line is the limit: `open` returns while it is false, so
+    /// `active` stays false and every key, click, typed word and row of the flow stays dead (FirstStartFeature reads it too).
+    nonisolated static let runsHere: Bool = {
+        #if os(macOS)
+        return true
+        #else
+        return false
+        #endif
+    }()
+
     // MARK: launch
     /// Once per launch, from the first window's appearance: opens the flow when the rule says so.
     func evaluateLaunch() {
@@ -68,6 +80,7 @@ public final class FirstStartModel {
     }
 
     func open() {
+        guard Self.runsHere else { active = false; return }   // the phone: never opens, never writes the screen word (round 7)
         active = true; step = 1; previousStep = 1; skipped = false; lifted = false; stepStart = Date(); shownAgain = false
         addedAtOpen = AddAccountModel.shared.added.count
         refreshAccounts()   // the count the Continue control of the add-account step is drawn by: read at every opening, not only at launch (sweep-firststart on main170: Continue drew enabled with no account, and its press did nothing)
@@ -77,11 +90,11 @@ public final class FirstStartModel {
         AppModel.shared.surface = "mac-main"
     }
 
-    /// The door of an installation that already has an account (Settings, General and the palette; owner, 16 Nov 2026: "we need to have the quickstart of
-    /// whoosh live"): the ten steps again from step 1, over the main window. A launch opens the flow only with no account, so without this door an owner who
+    /// The door of an installation that already has an account (Settings, General and the palette; owner, 16 Nov 2026): the ten steps again from step 1, over the main window. A launch opens the flow only with no account, so without this door an owner who
     /// has an account can never see it. The flag keeps its value: a later launch still never opens the flow by itself.
     @discardableResult
     func replay() -> Bool {
+        guard Self.runsHere else { return false }
         open()
         shownAgain = true
         WindowBridge.giveMainTheKeyboard()   // the door may be in the Settings window: the flow's keys are the main window's

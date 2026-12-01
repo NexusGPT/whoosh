@@ -106,10 +106,11 @@
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneParts.swift",
-      "find": "results = restOpen ? everyResult : everyResult.filter { $0.part != .rest }\n    }\n\n    /// How many conversations match",
-      "replace": "results = everyResult\n    }\n\n    /// How many conversations match",
+      "find": "return (every, restOpen ? every : every.filter { $0.part != .rest }, tail)",
+      "replace": "return (every, every, tail)",
       "proof": 5,
-      "red": "thePhoneListShowsMatchesThenRelatedAndKeepsTheRestBehindTheClosedLine.*failed"
+      "red": "thePhoneListShowsMatchesThenRelatedAndKeepsTheRestBehindTheClosedLine.*failed",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/SearchPhone/SearchPhoneParts.swift | 'results = restOpen ? everyResult : everyResult.filter { $0.part != .rest }\\n    }\\n\\n    /// How many conversations match' -> 'results = everyResult\\n    }\\n\\n    /// How many conversations match'"
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneParts.swift",
@@ -120,10 +121,11 @@
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneParts.swift",
-      "find": "everyResult = listed.filter { !(stage == \"words\" && $0.part != .match) }",
-      "replace": "everyResult = listed",
+      "find": "let every = listed.filter { !(stage == \"words\" && $0.part != .match) }",
+      "replace": "let every = listed",
       "proof": 5,
-      "red": "whileTheFirstAnswerWaitsForItsRankingNoOtherMailIsListedAndNoClosedLineShows.*failed"
+      "red": "whileTheFirstAnswerWaitsForItsRankingNoOtherMailIsListedAndNoClosedLineShows.*failed",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/SearchPhone/SearchPhoneParts.swift | 'everyResult = listed.filter { !(stage == \"words\" && $0.part != .match) }' -> 'everyResult = listed'"
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneParts.swift",
@@ -155,10 +157,11 @@
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneParts.swift",
-      "find": "tailPending = stage == \"words\" && listed.contains { $0.part != .match }",
-      "replace": "tailPending = false",
+      "find": "let tail = stage == \"words\" && listed.contains { $0.part != .match }",
+      "replace": "let tail = false",
       "proof": 7,
-      "red": "theRelatedLineStandsWhereRelatedMailStandsAndSaysWhatTheEngineIsDoingWhileItRanks.*failed"
+      "red": "theRelatedLineStandsWhereRelatedMailStandsAndSaysWhatTheEngineIsDoingWhileItRanks.*failed",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/SearchPhone/SearchPhoneParts.swift | 'tailPending = stage == \"words\" && listed.contains { $0.part != .match }' -> 'tailPending = false'"
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneParts.swift",
@@ -189,18 +192,20 @@
       "red": "theTypedLettersOfAMatchAreBoldInTheSenderTheSubjectAndThePassageAndARelatedMailShowsNone.*failed"
     },
     {
-      "file": "Sources/Features/SearchPhone/SearchPhoneDomain.swift",
+      "file": "Sources/Features/SearchPhone/SearchPhoneSuggest.swift",
       "find": ".filter { $0.kind == .domain }",
       "replace": ".filter { $0.kind == .from }",
       "proof": 7,
-      "red": "typingADomainOffersFromDomainWithItsPeopleAndChoosingItMakesThePillFromAtDomain.*failed"
+      "red": "typingADomainOffersFromDomainWithItsPeopleAndChoosingItMakesThePillFromAtDomain.*failed",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/SearchPhone/SearchPhoneDomain.swift | '.filter { $0.kind == .domain }' -> '.filter { $0.kind == .from }'"
     },
     {
-      "file": "Sources/Features/SearchPhone/SearchPhoneDomain.swift",
-      "find": "filters.domain = chip.value",
-      "replace": "filters.domain = nil",
+      "file": "Sources/Features/SearchPhone/SearchPhoneSuggest.swift",
+      "find": "case .domain: filters.domain = s.value",
+      "replace": "case .domain: filters.domain = nil",
       "proof": 7,
-      "red": "theDomainPillTravelsInTheRuleOfASavedSmartFolder.*failed"
+      "red": "theDomainPillTravelsInTheRuleOfASavedSmartFolder.*failed",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/SearchPhone/SearchPhoneDomain.swift | 'filters.domain = chip.value' -> 'filters.domain = nil'"
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneFilters.swift",
@@ -211,10 +216,11 @@
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneFilters.swift",
-      "find": "&& !attachment && domain == nil }",
-      "replace": "&& !attachment }",
+      "find": "&& !attachment && domain == nil && extra.isEmpty }",
+      "replace": "&& !attachment && extra.isEmpty }",
       "proof": 7,
-      "red": "theDomainPillKeepsOnlyMailFromThatDomainAndTakingItOffWidensTheList.*failed"
+      "red": "theDomainPillKeepsOnlyMailFromThatDomainAndTakingItOffWidensTheList.*failed",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/SearchPhone/SearchPhoneFilters.swift | '&& !attachment && domain == nil }' -> '&& !attachment }'"
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneActs.swift",
@@ -238,18 +244,12 @@
       "red": "(?m)^FAIL "
     },
     {
-      "file": "Sources/Features/SearchPhone/SearchPhoneDomain.swift",
-      "find": ".accessibilityIdentifier(\"iphone-search.domains\")",
-      "replace": ".accessibilityIdentifier(\"iphone-search.domainsx\")",
-      "proof": 1,
-      "red": "(?m)^FAIL "
-    },
-    {
       "file": "checks/searchphone-check.py",
-      "find": "add(\"open-marks-read\", d.core(",
-      "replace": "add(\"open-marks-readx\", d.core(",
+      "find": "add(\"open-marks-read\", until(",
+      "replace": "add(\"open-marks-readx\", until(",
       "proof": 8,
-      "red": "(?m)^FAIL step J2\\.4/marked-read"
+      "red": "(?m)^FAIL step J2\\.4/marked-read",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was checks/searchphone-check.py | 'add(\"open-marks-read\", d.core(' -> 'add(\"open-marks-readx\", d.core('"
     },
     {
       "file": "checks/searchphone-check.py",
@@ -288,10 +288,11 @@
     },
     {
       "file": "Sources/Features/SearchPhone/SearchPhoneActs.swift",
-      "find": "if !ThreadPhoneState.shared.open(messageId: r.messageId, unfolding: hit, in: app) { app.overlay = \"iphone-thread\" }",
+      "find": "if !ThreadPhoneState.shared.open(messageId: r.messageId, unfolding: hit, passage: SearchPhoneFound.handOver(results[index], terms: handOverTerms), in: app) { app.overlay = \"iphone-thread\" }",
       "replace": "app.overlay = \"iphone-thread\"",
       "proof": 10,
-      "red": "aResultOpensItsThreadOnItsOwnMailWhereverItIs\\(\\) failed|✘ Test aResultOpensItsThreadOnItsOwnMailWhereverItIs"
+      "red": "aResultOpensItsThreadOnItsOwnMailWhereverItIs\\(\\) failed|✘ Test aResultOpensItsThreadOnItsOwnMailWhereverItIs",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/SearchPhone/SearchPhoneActs.swift | 'if !ThreadPhoneState.shared.open(messageId: r.messageId, unfolding: hit, in: app) { app.overlay = \"iphone-thread\" }' -> 'app.overlay = \"iphone-thread\"'"
     },
     {
       "file": "Sources/Features/ThreadPhone/ThreadPhoneState.swift",
@@ -299,6 +300,14 @@
       "replace": "pendingUnfold = hit",
       "proof": 10,
       "red": "aResultWhoseOwnMailHoldsThePassageOrWhoseHitIsNotInTheThreadUnfoldsNothing\\(\\) failed|✘ Test aResultWhoseOwnMailHoldsThePassageOrWhoseHitIsNotInTheThreadUnfoldsNothing"
+    },
+    {
+      "file": "Sources/Features/SearchPhone/SearchPhoneRowsField.swift",
+      "find": "\"iphone-search.domain\": { _ in",
+      "replace": "\"iphone-search.domainx\": { _ in",
+      "proof": 4,
+      "red": "domain-offered-with-its-people|[1-9][0-9]* failed",
+      "pr4": "PR4 (30 Nov 2026, lane/proofs-repoint): back from `retired` (PR3 was wrong: searchphone-check.py:1389 reads the row as S + \"domain\"); re-pointed onto the driven run (proof 4); was Sources/Features/SearchPhone/SearchPhoneDomain.swift | '.accessibilityIdentifier(\"iphone-search.domains\")'"
     }
   ],
   "gap": null,

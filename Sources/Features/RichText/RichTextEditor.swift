@@ -10,7 +10,11 @@ import UIKit
 /// sits an AppKit text view on the Mac and a UIKit one on the iPhone. All text lives in `session`.
 public struct RichTextEditor: View {
     let session: RichTextSession
+    /// iPhone only: the text view is as tall as its text and does not scroll itself, so a parent (the phone composer's ScrollView) lays the signature and the AI change field
+    /// right under the last line, as the drawing does (frames 35 and 40). Off: the view fills the height it is given and scrolls itself (the Mac, and every other caller).
+    var fitsContent = false
     public init(session: RichTextSession) { self.session = session }
+    public init(session: RichTextSession, fitsContent: Bool) { self.session = session; self.fitsContent = fitsContent }
 
     #if canImport(AppKit)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,7 +36,7 @@ public struct RichTextEditor: View {
     }
     #else
     public var body: some View {
-        PlatformRichText(session: session).accessibilityIdentifier("mac-composer.body")
+        PlatformRichText(session: session, fitsContent: fitsContent).accessibilityIdentifier("mac-composer.body")
     }
     #endif
 }
@@ -245,6 +249,7 @@ struct PlatformRichText: NSViewRepresentable {
 
 private struct PlatformRichText: UIViewRepresentable {
     let session: RichTextSession
+    var fitsContent = false
 
     func makeCoordinator() -> Coordinator { Coordinator(session) }
 
@@ -259,7 +264,15 @@ private struct PlatformRichText: UIViewRepresentable {
         return tv
     }
 
+    /// With `fitsContent` the view reports the height its text needs for the width it is given (no scrolling of its own).
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        guard fitsContent else { return nil }
+        let w = proposal.width ?? uiView.bounds.width
+        return CGSize(width: w, height: uiView.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height)
+    }
+
     func updateUIView(_ v: UITextView, context: Context) {
+        v.isScrollEnabled = !fitsContent
         if context.coordinator.applied != session.revision { context.coordinator.reload() }
     }
 

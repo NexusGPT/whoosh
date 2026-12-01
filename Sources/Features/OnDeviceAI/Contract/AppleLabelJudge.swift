@@ -3,7 +3,7 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Lane fix-aisort round 8 (the owner's "AI filter seeing 0 messages"): the judge of the Labels AI step is Apple's on-device language model
+/// Lane fix-aisort round 8 (the owner's words): the judge of the Labels AI step is Apple's on-device language model
 /// when the system says it is available. Measured by the lead (2026-11-12, 12 synthetic mails x 4 labels, one request per mail, the
 /// "one label or none" form below): 10 right, 1 wrong, 1 unclear, median 372 ms per mail; Laya reached the trust level on 0 of 12.
 ///
@@ -56,18 +56,24 @@ struct AppleLabelJudge: Sendable {
     // English whatever the app's language, never the owner's, so they do not go through the catalogue
     /// The reason Apple's model cannot judge now, nil when it can. A rig copy reads its armed stand-in unless `WHOOSH_RIG_APPLE_JUDGE=real`.
     func unavailableReason() -> AppleReason? {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let env = ProcessInfo.processInfo.environment
         if CorePlace.current(env: env).rig && env["WHOOSH_RIG_APPLE_JUDGE"] == "stand-in" { return nil }   // round 11: the scripted judge
         if CorePlace.current(env: env).rig && env["WHOOSH_RIG_APPLE_JUDGE"] != "real" {
             return (RigFixture.load()?.apple ?? ArmedAppleBackend(reason: .deviceNotEligible)).reason
         }
+        #endif
         return AppleIntelligenceBackend.reason()
     }
 
     /// One request; throws in words on a failure or an unreadable answer (never a "no").
     func answer(state: DecisionState, questions: [DecisionQuestion]) throws -> [DecisionAnswer] {
         let labels = questions.compactMap(AppleLabelPrompt.offered)
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let standIn = CorePlace.current(env: ProcessInfo.processInfo.environment).rig && ProcessInfo.processInfo.environment["WHOOSH_RIG_APPLE_JUDGE"] == "stand-in"
+        #else
+        let standIn = false
+        #endif
         // round 11: a refusal of the mail's text (content, size, language) is asked once more with the subject and the sender alone; a second
         // refusal, or an answer with no label of the list, sets the mail aside (the engine's code: it is not asked again); only a failure of
         // the model itself (not available, a crash, a time-out) keeps the mail waiting and the label's failure sentence

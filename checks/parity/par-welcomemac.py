@@ -546,7 +546,7 @@ def _(r):
     a = {x["place"]: x["shown"] for x in r.rows(AS + ".places")}
     ai_preview(r, writing="ready")
     b = {x["place"]: x["shown"] for x in r.rows(AS + ".places")}
-    return ([a[k] for k in sorted(a)], [b[k] for k in sorted(b)]), ([True] * 6, [False, False, True, True, True, True])
+    return ([a[k] for k in sorted(a)], [b[k] for k in sorted(b)]), ([True] * 7, [False, False, True, True, True, True, True])   # sorted: foot, reader, replies-pages, search, the three sidebar rows
 
 
 @check("ai-setup-no-bare-string", "ai-bare-string", "a label of the AI setup is a literal that no language file holds")
@@ -866,13 +866,14 @@ class AISetupSim:
                     shown = not x["usable"] or ("mark-stays-when-met" in self.m)
                     working = x["state"] == "working"
                     out.append({"need": n, "sentence": sent, "shown": shown, "working": working, "words": "" if not shown else words, "button": "" if (not shown or working) else btn,
-                                "progress_words": x["words"] if working else "", "cancel": "Cancel" if working and n == "decision" else ""})
+                                "progress_words": x["words"] if working else "", "cancel": "Cancel" if working and n != "writing" else ""})
             return out
         if ax == AS + ".places":
             u = lambda n: not self.need(n)["usable"] or ("places-ignore-need" in self.m and n == "writing")
             return [{"place": "settings-sidebar.decisions", "shown": u("decision")}, {"place": "settings-sidebar.ai", "shown": u("writing") or u("decision") or u("meaning")},
                     {"place": "settings-sidebar.replies", "shown": u("writing") or u("meaning")}, {"place": "reader-summary", "shown": u("writing")},
-                    {"place": "foot-reply-with-ai", "shown": u("writing")}, {"place": "search-meaning", "shown": u("meaning")}]
+                    {"place": "foot-reply-with-ai", "shown": u("writing")}, {"place": "search-meaning", "shown": u("meaning")},
+                    {"place": "replies-pages", "shown": u("writing") or u("meaning")}]
         if ax == "mac-settings-ai.decisions.jev.consent": return [{"given": self.consent}]
         return None
 
@@ -960,7 +961,7 @@ class Model:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
-# The sweep (owner 2026-11-11: "you haven't properly tested every button/feature"): every control of the Welcome and first-start
+# The sweep (owner 2026-11-11): every control of the Welcome and first-start
 # screen that the cases above do not click with an asserted outcome, clicked once through the door the screen registers, its visible
 # outcome read from a row the app serves, the screen put back as it was. Doors and rows are those of WelcomeMacFeature.clickTargets,
 # ImportRows, RepliesStepRows and AISetupRows. The controls with no door or no row are findings in docs/lanes/sweep-welcomemac.md.
@@ -1452,6 +1453,17 @@ def _(r):
     return got, ("decision", "cancel", "cancel-requested")
 
 
+@sweep("ai-mark-meaning-cancel-names-its-outcome", "the mark's Cancel on the search model's download does nothing: the download is not asked to stop")
+def _(r):
+    r.act("click", "ai-setup.reset")
+    r.act("click", "ai-setup.preview.meaning.working")
+    word = {(x["need"], x["sentence"]): x for x in r.rows(AS + ".marks")}[("meaning", "status")]["cancel"]
+    r.act("click", "ai-setup.mark.meaning.cancel")
+    got = mark_last(r)
+    r.act("click", "ai-setup.reset")
+    return (word, got), ("Cancel", ("meaning", "cancel", "cancel-requested"))
+
+
 def into_state(r):
     x = r.rows(I + ".panel")[0]
     return x["into"], x["accounts"]
@@ -1538,8 +1550,9 @@ class SweepAI(AISetupSim):
                 if "sw-ai-mark-fix-names-its-outcome" not in self.m:
                     self.last = {"need": need, "action": "fix", "result": {"writing": "settings:ai", "meaning": "meaning-download",
                                  "decision": "laya-download" if x["reason"] in ("laya-missing", "laya-failed") else "settings:decisions"}[need]}
-            elif k == "mark.decision.cancel" and x["state"] == "working":
-                if "sw-ai-mark-cancel-names-its-outcome" not in self.m: self.last = {"need": "decision", "action": "cancel", "result": "cancel-requested"}
+            elif k in ("mark.decision.cancel", "mark.meaning.cancel") and x["state"] == "working":
+                mutant = "sw-ai-mark-cancel-names-its-outcome" if need == "decision" else "sw-ai-mark-meaning-cancel-names-its-outcome"
+                if mutant not in self.m: self.last = {"need": need, "action": "cancel", "result": "cancel-requested"}
             return
         if k == "reset": self.last = None
         if k.startswith("paste-key.") and k[10:] in ("openai", "gemini", "openrouter"):

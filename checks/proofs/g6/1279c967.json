@@ -30,9 +30,10 @@
     {
       "file": "core/crates/engine/src/attachment_auto.rs",
       "find": "matches!(AttachmentKind::detect(mime, name), AttachmentKind::Pdf | AttachmentKind::PlainText)",
-      "replace": "true",
+      "replace": "false",
       "proof": 0,
-      "red": "a_picture_is_not_fetched.*FAILED|test result: FAILED"
+      "red": "a_mail_with_a_pdf_and_a_text_file_gets_both_fetched_and_cut_with_no_command \\.\\.\\. FAILED|auto_fetch_takes_every_kind_within_its_cap \\.\\.\\. FAILED|test result: FAILED",
+      "pr5": "PR5 (30 Nov 2026, lane/proofs-repoint): the copy now breaks the other side of text_kind (no text round for PDF or plain text), which two tests of today read (their chunks). Its old side (a picture gets a text round) stayed green in the lead's replay on 06aad1d06: a picture's text round makes no chunk and only logs 'no text stored' (attachment_download.rs:171), which no test reads; and a_picture_is_not_fetched, its old red line, left in f2b16f8fe (F3.3: every kind is fetched). Was: core/crates/engine/src/attachment_auto.rs | 'matches!(AttachmentKind::detect(mime, name), AttachmentKind::Pdf | AttachmentKind::PlainText)' -> 'true' | red 'a_picture_is_not_fetched.*FAILED|test result: FAILED'"
     },
     {
       "file": "core/crates/engine/src/attachment_auto.rs",
@@ -71,10 +72,11 @@
     },
     {
       "file": "core/crates/engine/src/attachment_auto.rs",
-      "find": "if used + f.size_bytes > ATTACH_AUTO_KEEP_TOTAL_MAX_BYTES",
-      "replace": "if false",
+      "find": "if s.bytes + size <= FILES_KEPT_TOTAL { return Some(dropped); }",
+      "replace": "return Some(dropped);",
       "proof": 0,
-      "red": "at_the_total_cap_nothing_more_is_fetched_and_one_line_says_so.*FAILED|test result: FAILED"
+      "red": "at_the_total_cap_nothing_more_is_fetched_and_one_line_says_so.*FAILED|test result: FAILED",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was core/crates/engine/src/attachment_auto.rs | 'if used + f.size_bytes > ATTACH_AUTO_KEEP_TOTAL_MAX_BYTES' -> 'if false'"
     }
   ],
   "gap": null,

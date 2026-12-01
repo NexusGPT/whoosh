@@ -135,12 +135,26 @@ pub trait MessageSink: Send {
     async fn deliver(&mut self, batch: Vec<FetchedMessage>) -> Result<(), CoreError>;
 }
 
+/// A folder's counters as STATUS answers them, without selecting it (A208, grant 24): a change of any of them means the folder holds
+/// something the store may not have. `highest_modseq` only from a server with CONDSTORE.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FolderCounters {
+    pub messages: u32,
+    pub uid_next: u32,
+    pub uid_validity: Option<u32>,
+    pub highest_modseq: Option<u64>,
+}
+
 #[async_trait]
 pub trait ImapMailAdapter: Send + Sync {
     async fn list_folders(&self) -> Result<Vec<Folder>, CoreError>;
 
     /// UIDVALIDITY and HIGHESTMODSEQ of `folder` right now (SELECT with CONDSTORE where offered).
     async fn folder_state(&self, folder: &str) -> Result<ImapFolderState, CoreError>;
+
+    /// The counters of `folder` (IMAP STATUS: MESSAGES, UIDNEXT, UIDVALIDITY and, with CONDSTORE, HIGHESTMODSEQ) on a pooled session,
+    /// no SELECT. None when the adapter cannot ask (the default, for an adapter that implements no STATUS).
+    async fn folder_counters(&self, _folder: &str) -> Result<Option<FolderCounters>, CoreError> { Ok(None) }
 
     /// The newest `first_screen` messages of `folder`, handed to `sink` BEFORE any older message
     /// is requested, then history pages of `history_page` messages, newest to oldest, until

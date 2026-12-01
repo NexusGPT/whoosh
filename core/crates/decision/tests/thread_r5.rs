@@ -1,5 +1,5 @@
 //! Lane labels-r5: the rest of the thread as a fourth input of a label's AI card, cut to each model's size budget, oldest first.
-//! (Owner, 2026-11-10: "here in AI filter we should add 'rest of message thread' - beware because laya has a size limit (same for Jev)".)
+//! (Owner, 2026-11-10: [words not kept].)
 //!
 //! One test per rule: the cut keeps the NEWEST messages and drops the oldest first; it never fails (a budget too small for one
 //! message cuts it, a budget too small for a line gives none); Jev's request carries the thread cut to its declared size; the local

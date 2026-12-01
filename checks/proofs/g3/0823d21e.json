@@ -30,10 +30,11 @@
     },
     {
       "file": "Sources/Features/ComposerMac/ComposerModel+Send.swift",
-      "find": "if wentOut(m) { expire(m) } else { phase = .editing }",
-      "replace": "phase = .editing",
+      "find": "case \"sent\": expire(m)",
+      "replace": "case \"sent\": phase = .editing",
       "proof": 0,
-      "red": "FAIL J6\\.7/send-closes-the-composer"
+      "red": "FAIL J6\\.7/send-closes-the-composer",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/ComposerMac/ComposerModel+Send.swift | 'if wentOut(m) { expire(m) } else { phase = .editing }' -> 'phase = .editing'"
     },
     {
       "file": "Sources/Features/ComposerMac/ComposerModel+Send.swift",
@@ -44,10 +45,11 @@
     },
     {
       "file": "Sources/Features/ComposerMac/ComposerModel+Send.swift",
-      "find": "if wentOut(m) { expire(m) } else { phase = .editing }",
-      "replace": "phase = .editing",
+      "find": "case \"sent\": expire(m)",
+      "replace": "case \"sent\": phase = .editing",
       "proof": 1,
-      "red": "Test aSendTheCoreLetGoReadsSentNotCancelled.*failed"
+      "red": "Test aSendTheCoreLetGoReadsSentNotCancelled.*failed",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/ComposerMac/ComposerModel+Send.swift | 'if wentOut(m) { expire(m) } else { phase = .editing }' -> 'phase = .editing'"
     }
   ],
   "gap": null,

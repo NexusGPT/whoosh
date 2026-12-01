@@ -1,0 +1,166 @@
+[
+ {
+  "screen": "iphone-inbox",
+  "state": "long-press-menu",
+  "drawing": "11",
+  "caption": "Screen 11 · A row long-pressed: the peek of msg-01 (filed under Suppliers first) and its menu",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.select"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0.tick"
+   ],
+   [
+    "click",
+    "iphone-inbox.selection.label"
+   ],
+   [
+    "click",
+    "iphone-inbox.label.row.12"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0.press"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Suppliers",
+   "Mark done",
+   "Block sender",
+   "Junk"
+  ],
+  "absent": [
+   "Select all",
+   "Show only unread",
+   "No network"
+  ],
+  "note": "label.row.12 is 'Work > Suppliers' in the engine's label order as the integration 12 log listed the sheet (IP-inbox-1.12-label-sheet): Needs Reply, Updates, Promotions, Social, Work, Work > Clients, four clients, RFP 2026, Q4, Work > Suppliers"
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "select-three",
+  "drawing": "12",
+  "caption": "Screen 12 · Select several: the first three rows ticked, '3 selected', the bar",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.select"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0.tick"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.1.tick"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.2.tick"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "3 selected",
+   "Select all",
+   "Mark done"
+  ],
+  "absent": [
+   "Block sender",
+   "Show only unread",
+   "No network"
+  ]
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "filter-unread",
+  "drawing": "13",
+  "caption": "Screen 13 · The filter: Unread on (chip and line), its menu open again",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.filter"
+   ],
+   [
+    "click",
+    "iphone-inbox.filter.unread"
+   ],
+   [
+    "click",
+    "iphone-inbox.filter"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "With files",
+   "From VIPs"
+  ],
+  "absent": [
+   "3 selected",
+   "Block sender",
+   "No network"
+  ],
+  "note": "the filter menu is drawn (Unread ticked, Needs Reply, With files, From VIPs, Only Nordlicht); \"Show only unread\" is not a word of it"
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "offline",
+  "drawing": "14",
+  "caption": "Screen 14 · Nothing here, and no network: the Needs Reply tab empty under the offline notice",
+  "steps": [
+   [
+    "fixture",
+    "tab-empty",
+    "needs-reply"
+   ],
+   [
+    "tab",
+    "Needs Reply"
+   ],
+   [
+    "fixture",
+    "offline",
+    "on"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "No network",
+   "All done"
+  ],
+  "absent": [
+   "3 selected",
+   "Block sender",
+   "Show only unread"
+  ],
+  "note2": "no 'Select all' as an absent word: the reading tool joins the top's 'Select' and the title 'All inboxes'",
+  "blocked_on": "the test engine has no verb that empties one tab (FixtureVerbs.swift: accounts, install-state, corpus, load, seed-corpus, star; none does); `fixture tab-empty <tab id>` is the engine helper's to add. iphone-inbox.tabs.2 is Needs Reply in the strip's order (rows iphone-inbox.tabs: ax iphone-inbox.tabs.<i> beside its `id`; integration 20 strip Primary, All, Needs Reply)"
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "no-account",
+  "drawing": "8c",
+  "caption": "Screen 8c · An empty inbox: no account yet, Add account",
+  "steps": [
+   [
+    "fixture",
+    "accounts",
+    "none"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "No account yet",
+   "Add one to fill this inbox."
+  ],
+  "absent": [
+   "3 selected",
+   "Block sender",
+   "Show only unread"
+  ]
+ }
+]

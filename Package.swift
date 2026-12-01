@@ -48,6 +48,15 @@ let package = Package(
             resources: [.process("Resources")],
             // The real core (core/crates/engine) reads the system's DNS and proxy settings (hickory, reqwest): the Rust
             // library needs SystemConfiguration, on the Mac and on iOS (real core slice 1, 2026-11-09: undefined _SC* at link).
+            // The iPhone's Release compile leaves debug data out (the lead, 26 Nov 2026): the owner's memory guard stops one compiler process
+            // over 8 GB; with debug data this module's whole-module compile reached 8.8 GB in Xcode's own build (17:35) and was stopped;
+            // without it the same compile peaked at 6.3 GB (the measure of 25 Nov). A project or target setting does not reach a package's
+            // module in Xcode's build (the compile line of 17:35 still held -g), so the flag stands here. Only symbol data for crash logs is
+            // lost; the optimisation is unchanged. The Mac's builds and every Debug build are untouched.
+            // 18:2x: the flag goes to the compiler's own stage (-Xfrontend): Xcode adds its -g AFTER a package's flags, and the later one wins
+            // (the measure of 18:17 held both, peaked at 8.49 GB and was stopped; on a three-line file "-gnone -g" keeps the debug data and
+            // "-g -Xfrontend -gnone" leaves it out).
+            swiftSettings: [.unsafeFlags(["-Xfrontend", "-gnone"], .when(platforms: [.iOS], configuration: .release))],
             linkerSettings: [.linkedFramework("SystemConfiguration")]
         ),
         .testTarget(

@@ -38,15 +38,38 @@ def literals(paths):
                 out.append((unescape(k), os.path.relpath(f, ROOT), n))
     return out
 
+def lacks(cat, k, marks=True):
+    """The languages key `k` lacks a non-empty value in. SM2: a key the catalogue marks as a name ("shouldTranslate": false) lacks none: its
+    cells, kept or dropped by Xcode's rewrite, read its own English text (Words.text falls back to the key)."""
+    if marks and cat.get(k, {}).get("shouldTranslate") is False:
+        return []
+    loc = cat.get(k, {}).get("localizations", {})
+    return [c for c in LANGS if not loc.get(c, {}).get("stringUnit", {}).get("value", "").strip()]
+
+def selftest():
+    """SM2 (the lead's ruling, 1 Dec): a name the catalogue marks ("shouldTranslate": false) lacks no language, whether Xcode kept its cells or
+    dropped them; the same name unmarked and without cells lacks all 14; a sentence without one language still lacks it."""
+    name = "Inkling 2 Mini"
+    full = lambda k: {c: {"stringUnit": {"value": k}} for c in LANGS}
+    rows = [("a marked name with its cells lacks none", lacks({name: {"shouldTranslate": False, "localizations": full(name)}}, name) == []),
+            ("a marked name whose cells Xcode dropped lacks none", lacks({name: {"shouldTranslate": False}}, name) == []),
+            ("the same name unmarked, no cells: lacks all 14", len(lacks({name: {}}, name)) == 14),
+            ("broken copy: the mark not read -> the marked name without cells lacks all 14", len(lacks({name: {"shouldTranslate": False}}, name, marks=False)) == 14),
+            ("a sentence without its French lacks fr", lacks({"Open": {"localizations": {c: v for c, v in full("Open").items() if c != "fr"}}}, "Open") == ["fr"])]
+    for what, ok in rows: print("%-60s %s" % (what, "ok" if ok else "FAIL"))
+    bad = sum(1 for _w, ok in rows if not ok)
+    print("%d checks, %d failed, 0 not judged" % (len(rows), bad))
+    return 1 if bad else 0
+
 def main(a):
+    if "--selftest" in a: return selftest()
     cat_path = a[a.index("--catalogue") + 1] if "--catalogue" in a else CAT
     cat = json.load(open(cat_path, encoding="utf-8"))["strings"]
     whole = "--all" in a
     lits = literals(["Sources"] if whole else OWNED)
     missing, seen = [], set()
     for k, f, n in lits:
-        loc = cat.get(k, {}).get("localizations", {})
-        lack = [c for c in LANGS if not loc.get(c, {}).get("stringUnit", {}).get("value", "").strip()]
+        lack = lacks(cat, k)
         if lack and (k, f, n) not in seen:
             seen.add((k, f, n)); missing.append((k, f, n, "absent" if k not in cat else "lacks " + ",".join(lack)))
     dashes = []

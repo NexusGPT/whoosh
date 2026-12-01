@@ -25,10 +25,11 @@ public enum RichDecryptError: Error, Equatable {
     case badBase64, keyUnwrapFailed, badKeyLength, signatureMismatch, cipherFailed(Int32), badResource
 }
 
-/// Sender and subject read out of the decrypted Graph message resource.
+/// Sender, subject and the mail's first words (Graph's `bodyPreview`) read out of the decrypted Graph message resource.
 public struct DecryptedMessage: Equatable, Sendable {
     public let sender: String
     public let subject: String
+    public let preview: String
 }
 
 public enum GraphRichDecryptor {
@@ -51,7 +52,7 @@ public enum GraphRichDecryptor {
         let address = ((json["from"] as? [String: Any])?["emailAddress"] as? [String: Any])
         let name = (address?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (address?["address"] as? String)
         guard let sender = name else { throw RichDecryptError.badResource }
-        return DecryptedMessage(sender: sender, subject: (json["subject"] as? String) ?? "")
+        return DecryptedMessage(sender: sender, subject: (json["subject"] as? String) ?? "", preview: (json["bodyPreview"] as? String) ?? "")
     }
 
     static func aesCBCDecrypt(_ cipher: Data, key: Data, iv: Data) throws -> Data {

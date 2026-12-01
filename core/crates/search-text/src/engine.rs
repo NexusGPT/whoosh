@@ -48,9 +48,11 @@ pub struct Engine {
     pub marks: Watermarks,
     dirty: bool,
     pub commits: u64,
+    /// unit SR7b: the date field (schema.rs RECEIVED); None in a folder built before it (never written then).
+    received: Option<Field>,
 }
 
-fn to_doc(f: &Fields, m: &Indexed) -> TantivyDocument {
+fn to_doc(f: &Fields, received: Option<Field>, m: &Indexed) -> TantivyDocument {
     let mut d = TantivyDocument::default();
     d.add_text(f.id, &m.id);
     d.add_u64(f.rowid, m.rowid as u64);
@@ -60,6 +62,9 @@ fn to_doc(f: &Fields, m: &Indexed) -> TantivyDocument {
     d.add_text(f.to, &m.to);
     d.add_text(f.body, &m.body);
     d.add_text(f.attachments, &m.attachments);
+    if let Some(field) = received {
+        d.add_u64(field, m.received_ms.max(0) as u64);
+    }
     d
 }
 
@@ -68,7 +73,8 @@ impl Engine {
     /// sync-full-r1's background indexer passes its own).
     pub fn new_with(index: &Index, fields: Fields, reader: IndexReader, conn: Connection, marks: Watermarks, threads: usize, heap_bytes: usize) -> Result<Engine, Error> {
         let writer = index.writer_with_num_threads::<TantivyDocument>(threads, heap_bytes)?;
-        Ok(Engine { fields, reader, writer, conn, marks, dirty: false, commits: 0 })
+        let received = crate::schema::received_field(&index.schema());
+        Ok(Engine { fields, reader, writer, conn, marks, dirty: false, commits: 0, received })
     }
 
     /// sync-full-r1: index these messages again from the table (the ones still stored), replacing their documents.
@@ -86,7 +92,7 @@ impl Engine {
         if replace {
             self.writer.delete_term(Term::from_field_text(self.fields.id, &m.id));
         }
-        self.writer.add_document(to_doc(&self.fields, m))?;
+        self.writer.add_document(to_doc(&self.fields, self.received, m))?;
         Ok(())
     }
 

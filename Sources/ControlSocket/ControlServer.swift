@@ -4,7 +4,14 @@ import Foundation
 /// $WHOOSH_SOCKET_DIR/whoosh.sock. Started only when that variable is set, which only the rig does
 /// (scripts/launch-one.sh). Each request runs on the main actor, so a reply reflects what is on screen.
 public final class ControlServer: @unchecked Sendable {
+    // Round 16i: the variable's name is under the guard too, now that Features/Notch/NotchTwitch.swift reads it only under its own guard
+    // (round 15e kept it outside: that read was compiled on iOS). A Release iPhone build holds no socket and no socket name.
+    #if os(macOS) || DEBUG
     public static let socketEnv = "WHOOSH_SOCKET_DIR"
+    #endif
+    // Root round 15: the socket itself (its name, its file, its threads) is compiled only for the Mac and Debug builds; a Release iPhone build
+    // keeps the request and reply types and nothing that listens.
+    #if os(macOS) || DEBUG
     public static let socketName = "whoosh.sock"
     private var fd: Int32 = -1
     private let path: String
@@ -66,6 +73,7 @@ public final class ControlServer: @unchecked Sendable {
             }
         }
     }
+    #endif
 }
 
 /// One request: `{"verb": "<verb>", "args": [...]}`. Parsed, never cast: a wrong shape is an error reply.

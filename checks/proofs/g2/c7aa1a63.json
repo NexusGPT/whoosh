@@ -28,9 +28,10 @@
     {
       "kind": "static",
       "run": "python3 checks/inboxphone-check.py --selftest",
-      "pass": "(?s)(?=.*clean model: failed=\\[\\] unjudged=\\[\\]; labels without a mutant=\\[\\])(?=.*\\| J7\\.3/account-mark-label-per-row \\| .* \\| RED on this case \\|)(?=.*\\| J7\\.3/archived-row-leaves \\| .* \\| RED on this case \\|)(?=.*\\| J7\\.3/refusal-names-the-account \\| .* \\| RED on this case \\|)(?=.*\\| J7\\.3/undo-consumed-an-entry \\| .* \\| RED on this case \\|)(?=.*19 mutants, 0 not seen red; 0 clean failures, 0 clean not judged, 0 cases without a mutant)",
-      "fail": "NOT RED|\\b[1-9]\\d* not seen red|\\b[1-9]\\d* clean failures",
-      "timeout_s": 300
+      "pass": "(?s)(?=.*\\| refusal-no-name \\| IP-inbox-1\\.refusal-names-account \\| RED on this case \\|)(?=.*\\| undo-wrong \\| IP-inbox-2\\.15-undo \\| RED on this case \\|)(?=.*\\| src-row-sign-in-mark \\| IP-inbox-src\\.9-row-emblem-plain \\| RED on this case \\|)(?=.*clean: \\d+ cases, 0 not green \\[\\]; \\d+ mutants, 0 not seen red \\[\\])(?=.*\\d+ checks, 0 failed, 0 not judged)",
+      "fail": "NOT RED|not seen red \\[[^\\]]|not green \\[[^\\]]|\\b[1-9]\\d* failed",
+      "timeout_s": 300,
+      "pr3": "PR3 (30 Nov 2026, lane/proofs-repoint): pass line onto today's inboxphone-check names (refusal, undo, the row's emblem); the archive case moved to J7 (proof 5)"
     },
     {
       "kind": "lead",
@@ -38,6 +39,14 @@
       "pass": "[0-9]+ checks, 0 failed, 0 not judged",
       "fail": "[1-9][0-9]* failed|[1-9][0-9]* not judged|NOT JUDGED|REFUSED|NO SOCKET|NO INSTANCE|DIED|COULD-NOT-DRIVE",
       "timeout_s": 900
+    },
+    {
+      "kind": "static",
+      "run": "python3 journeys/J7.py --selftest",
+      "pass": "(?s)(?=.*mutant J7\\.3/archived-row-leaves +-> RED)(?=.*J7 selftest: \\d+ checks, \\d+ mutants, 0 not red or missing)",
+      "fail": "NOT RED|\\b[1-9]\\d* not red or missing",
+      "timeout_s": 300,
+      "pr3": "PR3 (30 Nov 2026, lane/proofs-repoint): the archive case's program today: journeys/J7.py:258 (J7.3/archived-row-leaves)"
     }
   ],
   "mutants": [
@@ -49,18 +58,12 @@
       "red": "everyRowHasASwipeArchiveAndASwipeSnoozeAndTheUndoHasAButton.*failed|✘"
     },
     {
-      "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
-      "find": "\"iphone-inbox.undo.button\": { m in state.undoLast(m) },",
-      "replace": "\"iphone-inbox.undo.buttonx\": { m in state.undoLast(m) },",
-      "proof": 0,
-      "red": "everyRowHasASwipeArchiveAndASwipeSnoozeAndTheUndoHasAButton.*failed|✘"
-    },
-    {
-      "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
+      "file": "Sources/Features/InboxPhone/InboxPhoneProbe.swift",
       "find": "\"mark_label\": a.markLabel, \"mark_colour\": a.colour, \"mark_icon\": a.markIcon, \"mark_attention\"",
       "replace": "\"mark_label\": a.markLabel, \"mark_colour\": \"#000000\", \"mark_icon\": a.markIcon, \"mark_attention\"",
       "proof": 0,
-      "red": "theIphoneListShowsTheFixtureMailPinnedFirstWithAccountMarks.*failed|✘"
+      "red": "theIphoneListShowsTheFixtureMailPinnedFirstWithAccountMarks.*failed|✘",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/InboxPhone/InboxPhoneFeature.swift | '\"mark_label\": a.markLabel, \"mark_colour\": a.colour, \"mark_icon\": a.markIcon, \"mark_attention\"' -> '\"mark_label\": a.markLabel, \"mark_colour\": \"#000000\", \"mark_icon\": a.markIcon, \"mark_attention\"'"
     },
     {
       "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
@@ -71,27 +74,48 @@
     },
     {
       "file": "Sources/Features/InboxPhone/InboxPhoneState.swift",
-      "find": "failure = m.lastFailure.map { \"\\($0.accountName): \\($0.reasonWords)\" } ?? \"\\(action.title) was refused\"",
-      "replace": "failure = m.lastFailure.map { \"\\($0.reasonWords)\" } ?? \"\\(action.title) was refused\"",
+      "find": "failure = m.lastFailure.map { \"\\($0.accountName): \\($0.reasonWords)\" } ?? Words.text(\"%@ was refused\", action.title)",
+      "replace": "failure = m.lastFailure.map { \"\\($0.reasonWords)\" } ?? Words.text(\"%@ was refused\", action.title)",
       "proof": 2,
-      "red": "aSwipeOnARowOfTheFailingAccountKeepsTheRowAndNamesTheAccountOnTheScreen.*failed|✘"
+      "red": "aSwipeOnARowOfTheFailingAccountKeepsTheRowAndNamesTheAccountOnTheScreen.*failed|✘",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/InboxPhone/InboxPhoneState.swift | 'failure = m.lastFailure.map { \"\\\\($0.accountName): \\\\($0.reasonWords)\" } ?? \"\\\\(action.title) was refused\"' -> 'failure = m.lastFailure.map { \"\\\\($0.reasonWords)\" } ?? \"\\\\(action.title) was refused\"'"
     },
     {
-      "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
-      "find": "\"unread\": Int(t?.unread ?? 0), \"on\": id == m.tab]",
-      "replace": "\"unread\": Int(t?.unread ?? 0) + 1, \"on\": id == m.tab]",
+      "file": "Sources/Features/InboxPhone/InboxPhoneProbe.swift",
+      "find": "\"unread\": t.unread, \"on\": t.id == m.tab]",
+      "replace": "\"unread\": t.unread + 1, \"on\": t.id == m.tab]",
       "proof": 2,
-      "red": "thePhonePrimaryCountEqualsTheMacsForTheSameFixture.*failed|✘"
+      "red": "thePhonePrimaryCountEqualsTheMacsForTheSameFixture.*failed|✘",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/InboxPhone/InboxPhoneFeature.swift | '\"unread\": Int(t?.unread ?? 0), \"on\": id == m.tab]' -> '\"unread\": Int(t?.unread ?? 0) + 1, \"on\": id == m.tab]'"
+    },
+    {
+      "file": "journeys/J7.py",
+      "find": "    s.expect(\"archived-row-leaves\", lambda: ARCH() in ids(), False)",
+      "replace": "    s.expect(\"archived-row-leaves\", lambda: ARCH() in ids(), True)",
+      "proof": 5,
+      "red": "mutant J7\\.3/archived-row-leaves +-> NOT RED|[1-9]\\d* not red or missing|clean.*archived-row-leaves|FAIL.*archived-row-leaves",
+      "pr3": "PR3 (30 Nov 2026, lane/proofs-repoint): re-pointed; was checks/inboxphone-check.py | '    s.expect(\"archived-row-leaves\", lambda: arch in ids(), False)'"
     },
     {
       "file": "checks/inboxphone-check.py",
-      "find": "    s.expect(\"archived-row-leaves\", lambda: arch in ids(), False)",
-      "replace": "    s.expect(\"archived-row-leavesx\", lambda: arch in ids(), False)",
+      "find": "lambda: (fail != [] and name in fail[0][\"text\"],",
+      "replace": "lambda: (fail != [] and name not in fail[0][\"text\"],",
       "proof": 3,
-      "red": "NO MUTANT|\\b[1-9]\\d* not seen red|clean model: failed=\\['J7\\.3|labels without a mutant=\\['J7\\.3"
+      "red": "not green \\[[^\\]]*IP-inbox-1\\.refusal-names-account|\\b[1-9]\\d* failed",
+      "pr3": "PR3 (30 Nov 2026, lane/proofs-repoint): new copy on proof 3: the refusal case wants the account's name absent"
     }
   ],
   "gap": null,
   "owner": null,
-  "notes": "Code: InboxPhoneFeature.swift:43-48 registers swipe-archive, swipe-snooze, swipe-leading, swipe-trailing per row; :21 swipe-settings; undo row :16-19 and click iphone-inbox.undo.button; PhoneTile.swift:34 account label. Driven cases in checks/inboxphone-check.py: archived-row-leaves :69, snoozed-row-leaves :70, undo-control-shows :75, two-undo-entries :76, unread-count-drops :74. The reader's finding named a test 'swipesArchiveAndSnoozeRemoveTheRowsShowUndoAndARefusalNamesTheAccount' from a capture folder; that name does not exist in Tests/Unit/InboxPhoneTests.swift at this commit, so it is not used. The unit proof covers the core invariants and registrations, not the screen. | gap-phone-a: the two mark mutants now name `\"mark_label\": a.markLabel` (PhoneAccount.markLabel, PhoneAccounts.swift, used by the probes and by PhoneTile's accessibilityLabel). Units in Tests/Unit/InboxPhoneTests.swift. | Round 2 (iphone-rig, 2026-11-12): the iOS 26.5 runtime is installed and scripts/iphone-rig.sh runs the phone with no window (docs/lanes/iphone-rig.md); the lead proofs below are the exact commands through it. IPHONE_APP and MAC_APP are the built .app bundles (the Mac one is the one launch-one.sh takes). Proof 4 (checks/phone-shots.py, written in round 2): the pass line says every picture was taken; that no row is clipped is read by the lead from <out folder>/shots/index.html (a picture, not a number)."
+  "notes": "Code: InboxPhoneFeature.swift:43-48 registers swipe-archive, swipe-snooze, swipe-leading, swipe-trailing per row; :21 swipe-settings; undo row :16-19 and click iphone-inbox.undo.button; PhoneTile.swift:34 account label. Driven cases in checks/inboxphone-check.py: archived-row-leaves :69, snoozed-row-leaves :70, undo-control-shows :75, two-undo-entries :76, unread-count-drops :74. The reader's finding named a test 'swipesArchiveAndSnoozeRemoveTheRowsShowUndoAndARefusalNamesTheAccount' from a capture folder; that name does not exist in Tests/Unit/InboxPhoneTests.swift at this commit, so it is not used. The unit proof covers the core invariants and registrations, not the screen. | gap-phone-a: the two mark mutants now name `\"mark_label\": a.markLabel` (PhoneAccount.markLabel, PhoneAccounts.swift, used by the probes and by PhoneTile's accessibilityLabel). Units in Tests/Unit/InboxPhoneTests.swift. | Round 2 (iphone-rig, 2026-11-12): the iOS 26.5 runtime is installed and scripts/iphone-rig.sh runs the phone with no window (docs/lanes/iphone-rig.md); the lead proofs below are the exact commands through it. IPHONE_APP and MAC_APP are the built .app bundles (the Mac one is the one launch-one.sh takes). Proof 4 (checks/phone-shots.py, written in round 2): the pass line says every picture was taken; that no row is clipped is read by the lead from <out folder>/shots/index.html (a picture, not a number). | 20 Nov 2026: one broken copy retired (the inbox's own click of the undo button; see retired_mutants): the click is the frame's since root/frame c14670e80.",
+  "retired_mutants": [
+    {
+      "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
+      "find": "\"iphone-inbox.undo.button\": { m in state.undoLast(m) },",
+      "replace": "\"iphone-inbox.undo.buttonx\": { m in state.undoLast(m) },",
+      "proof": 0,
+      "red": "everyRowHasASwipeArchiveAndASwipeSnoozeAndTheUndoHasAButton.*failed|✘",
+      "retired": "20 Nov 2026, the lead: the line this broken copy changes left InboxPhoneFeature.swift (lane/inbox c938ebe89, f8d02ea35): the Undo button and its click belong to the frame's capsule since root/frame c14670e80 (iphone-frame.undo.button, registered by the frame with the button's own act). What proves that path now: framelook FL100 (red on three broken copies), the inbox's source case IP-inbox-src.15-no-own-undo-door, and the driven cases IP-inbox-2.15-undo, IP-reply-2.undo-keeps-words and IP-reply-2.undo-from-the-list. Kept here as the record of 12 Nov; checks/proofs/run.py reads `mutants` only."
+    }
+  ]
 }

@@ -42,6 +42,9 @@ public final class AppModel {
     /// Moves when a refresh changed the list's rows or the counts. A view that draws figures it reads from the core itself (a label's unread) reads this,
     /// so it is drawn again when the mail changes: the iPhone's labels pages. (The Mac sidebar is told one turn later, off the key's frame: `mailChanged`.)
     public private(set) var mailRevision = 0
+    /// The core's accounts, read ONCE per refresh (the phone's inbox reads them from here, never per row: its emblems, its empty state with no
+    /// account, This account only's name). Assigned only when they changed, as rows and counts are.
+    public private(set) var accountList: [AccountSummary] = []
     public var launchMs: Double?
     /// Process start to the first presented frame, in ms: taken on the main queue's next turn after the first
     /// RootView appears (the frame the appearance produced has been handed over by then). `measure mac-main.first-frame`.
@@ -63,7 +66,12 @@ public final class AppModel {
     public func settle() {
         guard !settled else { return }
         settled = true
+        #if os(iOS)
+        // Unit A1.2: the phone's first read is a background job's (PhoneFirstRows); the kept rows drew at the root's appearance. A unit test keeps the eager read.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { refreshNow() } else { PhoneFirstRows.start(self) }
+        #else
         refresh()
+        #endif
         LaunchClock.trace("settled-refresh-end")
         CoreChanges.shared.start(core: host.core)
         LaunchClock.trace("settled-changes-end")
@@ -109,6 +117,9 @@ public final class AppModel {
     }
 
     public func refresh() {
+        #if os(iOS)
+        if !PhoneFirstRows.now { PhoneFirstRows.ask(self); return }   // unit A2.1: the phone reads no store here; the synchronous read has its own name
+        #endif
         // Assign only what changed: the core's own events (CoreChanges) call this often, and an equal value must not redraw the list.
         let t0 = InteractionProbe.phaseStart()
         let scope = "\(tab)|\(accountFilter ?? "")|\(labelId ?? "")|\(mailbox.map { String(describing: $0) } ?? "")|\(smartFolderId ?? "")"
@@ -121,9 +132,14 @@ public final class AppModel {
         let freshCounts = core.counts()
         if freshCounts != counts { counts = freshCounts; changed = true }
         InteractionProbe.phaseEnd(.refreshCounts, t1)
+        let freshAccounts = core.accounts()
+        if freshAccounts != accountList { accountList = freshAccounts }
         if changed { mailRevision &+= 1; SidebarState.shared.mailChanged() }   // the label counts follow the mail (they are read from the core untracked)
         if focusIndex >= rows.count { focusIndex = max(0, rows.count - 1) }
         AccountsSession.shared.followCore()   // Settings > Accounts follows an account the core gained or lost while it is open (event-driven: refresh is what the core's events call)
+        #if os(iOS)
+        PhoneFirstRows.refreshed(self)   // unit A1.3: an owner's act read the store here; the job's older read is dropped, the kept rows follow
+        #endif
     }
 
     /// The owner is near the end of the rows the list holds (the focus, or a row scrolled into view): one more page. A list that holds
@@ -131,7 +147,11 @@ public final class AppModel {
     public func wantMoreRows() {
         guard rows.count >= Int(rowBudget) else { return }
         rowBudget += UInt32(WhooshConstants.LIST_PAGE_ROWS)
+        #if os(iOS)
+        PhoneFirstRows.ask(self)   // A1r1.3: the phone's next page is the background job's; the list scrolls on and grows when it lands
+        #else
         refresh()
+        #endif
     }
 
     /// True when row `index` is among the last LIST_ROWS_AHEAD rows the list holds.
@@ -144,11 +164,16 @@ public final class AppModel {
             if host.kind == .fixture, let reason = FixtureFaults.take(FixtureFaults.op(of: command)) {
                 throw CoreError.Action(failure: ActionFailed(accountName: "Whoosh", reasonWords: reason, retryable: true))
             }
+            PhoneRigDelay.wait()   // the test-only delay (docs/IPHONE-CONTRACT.md section 6): nothing without --rig-act-delay-ms in a test copy
             let t0 = InteractionProbe.phaseStart()
             _ = try core.run(command: command)
             InteractionProbe.phaseEnd(.engineRun, t0)
             lastFailure = nil
+            #if os(iOS)
+            PhoneFirstRows.acted(self, effect: PhoneActEffect.rows(after: command, in: rows, list: phoneActList))   // unit A3.1, A3.2, A3r1.1: drawn now, the truth by the job
+            #else
             refresh()
+            #endif
             let t1 = InteractionProbe.phaseStart()
             SearchMacModel.shared.acted(command)   // results show: a mail that left the mailbox leaves the results too
             InteractionProbe.phaseEnd(.searchActed, t1)
@@ -158,7 +183,11 @@ public final class AppModel {
         } catch {
             lastFailure = ActionFailed(accountName: "Whoosh", reasonWords: "\(error)", retryable: false)
         }
+        #if os(iOS)
+        PhoneFirstRows.acted(self, effect: nil)   // unit A3.4: a refusal draws nothing; the job reads the truth
+        #else
         refresh()
+        #endif
         return false
     }
 
@@ -204,3 +233,155 @@ public final class AppModel {
         chord.count == 1 ? chord.uppercased() : chord
     }
 }
+
+#if os(iOS)
+/// Unit A1: the phone's kept rows and the background job's landing (Sources/App/PhoneFirstRows.swift). Each assigns what `refresh()` assigns,
+/// only when it differs, on the main thread; the Mac never runs these.
+extension AppModel {
+    /// The list's scope, the same words `refresh()` builds: tab, account filter, label, mailbox, smart folder.
+    var phoneScope: String {
+        "\(tab)|\(accountFilter ?? "")|\(labelId ?? "")|\(mailbox.map { String(describing: $0) } ?? "")|\(smartFolderId ?? "")"
+    }
+
+    /// Unit A3r1.1: the parts of the query the shown list answers (the parts of `rowScope`), for the act's drawn effect.
+    var phoneActList: PhoneActList {
+        PhoneActList(tab: tab, accountFilter: accountFilter, labelId: labelId, mailbox: mailbox, smartFolderId: smartFolderId)
+    }
+
+    /// The job's query and row budget, read on the main thread; another scope starts again at one page, as `refresh()` does.
+    func phoneReadInputs() -> (InboxQuery, UInt32) {
+        let scope = phoneScope
+        if scope != rowScope { rowScope = scope; rowBudget = UInt32(WhooshConstants.LIST_PAGE_ROWS) }
+        return (InboxQuery(tabId: tab, accountId: accountFilter, labelId: labelId, mailbox: mailbox, accountIds: [], filters: [], smartFolderId: smartFolderId), rowBudget)
+    }
+
+    /// A1.2, A1.4, A1r1.1: the kept rows and counts, drawn only into an empty list of the same scope; they are rows and counts like any other
+    /// until the job's replace them.
+    func takeKept(_ kept: [InboxRow], counts keptCounts: Counts?, accounts keptAccounts: [AccountSummary]) -> Bool {
+        guard rows.isEmpty, !kept.isEmpty else { return false }
+        _ = phoneReadInputs()
+        rows = kept
+        if let keptCounts { counts = keptCounts }
+        if accountList.isEmpty { accountList = keptAccounts }   // unit A2: the list shows no row while it lists no account (InboxPhoneState.rows)
+        mailRevision &+= 1
+        return true
+    }
+
+    /// A1.2, A1r1.2: the job's rows and accounts (its first landing), assigned as `refreshKeepingFocus()` assigns a refresh: each value only when
+    /// it differs, the focus kept on its mail.
+    func takeRows(_ fresh: [InboxRow], _ freshAccounts: [AccountSummary]) {
+        let kept = focusedMessageId
+        var changed = false
+        if fresh != rows { rows = fresh; changed = true }
+        if freshAccounts != accountList { accountList = freshAccounts }
+        if changed { mailRevision &+= 1; SidebarState.shared.mailChanged() }
+        if focusIndex >= rows.count { focusIndex = max(0, rows.count - 1) }
+        if let kept, focusedMessageId != kept { focus(messageId: kept) }
+        AccountsSession.shared.followCore()
+        PhoneFirstRows.shown(self)
+    }
+
+    /// A2.1: today's synchronous read, by its own name: perform's two lines, a unit test's settle, and the four callers that need the landing
+    /// (PhoneRouter.notificationTapped, PhoneMailDoor, SearchPhoneActs' result, `fixture load`). Counted in PhoneFirstRows.mainReads.
+    func refreshNow() { PhoneFirstRows.readNow { refresh() } }
+
+    /// A2.2: a change of scope draws at once the page last landed for it, else nothing (and no empty words until its first landing);
+    /// never the rows of the scope before.
+    func phoneEnterScope() {
+        let scope = phoneScope
+        guard scope != rowScope else { return }
+        rowScope = scope; rowBudget = UInt32(WhooshConstants.LIST_PAGE_ROWS)
+        let page = PhoneFirstRows.page(for: scope)
+        let next = page ?? []
+        if next != rows { rows = next; mailRevision &+= 1 }
+        if focusIndex >= rows.count { focusIndex = max(0, rows.count - 1) }
+        PhoneFirstRows.enteredScope(kept: page != nil)
+    }
+
+    /// Unit A3.2: an act's effect drawn in its own turn, from the row alone (PhoneActEffect); the store's truth lands after, by the job.
+    /// An equal drawing writes nothing; the focus is kept in the list, as `refresh()` keeps it.
+    func drawActEffect(_ next: [InboxRow]) {
+        guard next != rows else { return }
+        rows = next
+        mailRevision &+= 1; SidebarState.shared.mailChanged()
+        if focusIndex >= rows.count { focusIndex = max(0, rows.count - 1) }
+    }
+
+    /// A1r1.2: the job's counts (its second landing), assigned only when they differ.
+    func takeCounts(_ freshCounts: Counts) {
+        guard freshCounts != counts else { return }
+        counts = freshCounts
+        mailRevision &+= 1; SidebarState.shared.mailChanged()
+        PhoneFirstRows.shown(self)
+    }
+}
+#endif
+
+#if os(iOS)
+/// UNIT A3r1.1: the list an act's effect is drawn into, as its query names it (AppModel.refresh's query: tab, account filter, label, mailbox,
+/// smart folder).
+struct PhoneActList {
+    let tab: String
+    let accountFilter: String?
+    let labelId: String?
+    let mailbox: Mailbox?
+    let smartFolderId: String?
+}
+
+/// UNIT A3.2, A3r1.1 (the lead's orders of 27 Nov 12:3x and 12:4x; the owner): what an act that went through does
+/// to the shown rows, one pure function of the command, the rows and the list they answer: what the STORE's list holds after the command, in
+/// BOTH engines (the Rust store's and the test engine's; the table in _captures/acts-at-once/notes.md, round 1), else nil: nothing is drawn and
+/// the job's landing brings it. A wrong drawing is worse than a late one.
+/// - A tab's list (a view, a split tab, a pinned label: `mailbox` and the smart folder nil): the Rust store lists the inbox's mail only
+///   (read.rs `VISIBLE`: INBOX, not archived, not muted, not snoozed), the test engine the mail not `gone` (archived, deleted, snoozed, muted,
+///   spam). So archive, markSpam, snooze, deleteMessage take the GIVEN mail out. The rest of its conversation (the Rust store widens these
+///   commands, the test engine does not) is the landing's.
+/// - A mailbox of Mailboxes (Archive, All Mail, Pinned, Snoozed, Spam...) keeps or gains mail by its own rule: a leaving command draws nothing.
+/// - A smart folder is a saved search, its rule over any fact: nothing is drawn there.
+/// - Marks: read turns `unread` (the given mail: the Rust store's widening to the conversation is the landing's); open turns it only when ONE
+///   shown row holds the thread (the command carries the thread id alone, no account; the test engine reads one mail of the thread); pin turns
+///   `pinned` in place, except in the Pinned mailbox (an unpinned mail leaves it) and under an account filter for a row of another account (only
+///   the test engine shows such a pinned row); moveToAccount turns the account, and under another account's filter the mail leaves (a pinned row
+///   excepted: the test engine keeps it). A label draws nothing: the test engine files a built-in label as the mail's tab and gives no label name,
+///   the Rust store adds the assignment and keeps the tab.
+enum PhoneActEffect {
+    static func rows(after command: Command, in rows: [InboxRow], list: PhoneActList) -> [InboxRow]? {
+        if list.smartFolderId != nil { return nil }
+        let tabList = list.mailbox == nil
+        func marked(_ ids: Set<String>, _ change: (inout InboxRow) -> Void) -> [InboxRow] {
+            rows.map { r in var r = r; if ids.contains(r.messageId) { change(&r) }; return r }
+        }
+        switch command {
+        case .archive(let ids), .markSpam(let ids):
+            guard tabList else { return nil }
+            let gone = Set(ids)
+            return rows.filter { !gone.contains($0.messageId) }
+        case .snooze(let ids, _):
+            guard tabList else { return nil }
+            let gone = Set(ids)
+            return rows.filter { !gone.contains($0.messageId) }
+        case .deleteMessage(let id):
+            guard tabList else { return nil }
+            return rows.filter { $0.messageId != id }
+        case .markRead(let ids, let read):
+            return marked(Set(ids)) { $0.unread = !read }
+        case .openThread(let thread):
+            let hit = rows.filter { $0.threadId == thread }
+            guard hit.count == 1 else { return nil }
+            return rows.map { r in var r = r; if r.threadId == thread { r.unread = false }; return r }
+        case .pin(let id, let pinned):
+            if list.mailbox == .pinned { return nil }
+            if let filter = list.accountFilter, rows.contains(where: { $0.messageId == id && $0.accountId != filter }) { return nil }
+            return marked([id]) { $0.pinned = pinned }
+        case .moveToAccount(let ids, let account):
+            guard tabList else { return nil }
+            let moved = Set(ids)
+            guard let filter = list.accountFilter, filter != account else { return marked(moved) { $0.accountId = account } }
+            if rows.contains(where: { moved.contains($0.messageId) && $0.pinned }) { return nil }
+            return rows.filter { !moved.contains($0.messageId) }
+        default:
+            return nil
+        }
+    }
+}
+#endif

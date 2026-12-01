@@ -1,0 +1,4 @@
+searchphone|p|python3 checks/searchphone-check.py --live
+palettephone|p|python3 checks/palettephone-check.py
+# The closed Duo is not a round line (the round has one RIG_APP_ARGS); the lead runs the column-only half on each Duo launch, the welcome left first:
+#   WHOOSH_RIG_HIDDEN=1 RIG_LEAVE_WELCOME=1 RIG_RUNTIME_ID=<the iOS 27.1 runtime id> RIG_APP_ARGS='--fixture-core -AppleLanguages (en) -AppleLocale en_US --layout-space 466x678 --vertical-bar-edge trailing --duo-column own --system-column 84' sh scripts/iphone-rig.sh <phone .app> -- python3 checks/searchphone-check.py --live --column-only

@@ -220,10 +220,22 @@ fn sources_json(store: &Store) -> Result<String, CoreError> {
 /// whose first sync is complete and holds no message is UP TO DATE (nothing to index: the contract's `folder_sync_progress` reads 0 messages as "syncing 0 %",
 /// which would last for ever); every other enabled folder is "syncing" with the share of its messages indexed, from the moment it is switched on (its walk is
 /// queued then: no "not started" for an enabled folder). The contract's function still gives the figure and the UpToDate of a folder with messages.
-pub(crate) fn mail_folder_progress(p: &FolderProgress, enabled: bool, first_sync_done: bool) -> ReplySyncProgress {
+/// arrivals (17 Nov 2026): `waiting_by_rule` is how many mails wait for their meaning step by the arrival rule (indexer.rs `waiting_by_rule`).
+pub(crate) fn mail_folder_progress(p: &FolderProgress, enabled: bool, first_sync_done: bool, waiting_by_rule: usize) -> ReplySyncProgress {
     if !enabled { return ReplySyncProgress::NotStarted; }
     if p.messages == 0 && first_sync_done { return ReplySyncProgress::UpToDate; }
-    folder_sync_progress(p.clone(), true)
+    with_waiting_arrivals(p, folder_sync_progress(p.clone(), true), waiting_by_rule)
+}
+
+/// arrivals: a folder whose only mails without a vector are the ones that wait by the arrival rule is UP TO DATE, not "syncing 99 %": on
+/// a mailbox that gets mail all day the tile would say syncing for ever. Those mails are stored and found by words, and their meaning
+/// step is at most EMBED_ARRIVAL_WAIT_S away or one search away. A folder with more mails missing than wait by the rule keeps its figure.
+pub fn with_waiting_arrivals(p: &FolderProgress, base: ReplySyncProgress, waiting_by_rule: usize) -> ReplySyncProgress {
+    let missing = p.messages.saturating_sub(p.indexed);
+    match base {
+        ReplySyncProgress::Syncing { .. } if waiting_by_rule > 0 && p.messages > 0 && missing <= waiting_by_rule as u64 => ReplySyncProgress::UpToDate,
+        other => other,
+    }
 }
 
 /// The tiles of the mail folders with their live PROGRESS (from the stored messages and the sync's own record); a sync that FAILED keeps its words. The item
@@ -237,7 +249,7 @@ fn live_mail_sources(store: &Store, rows: Vec<ReplySource>) -> Result<Vec<ReplyS
             .unwrap_or(FolderProgress { account_id: account_id.clone(), folder: folder.clone(), messages: 0, bodies: 0, indexed: 0 });
         let progress = match (&s.progress, s.enabled) {
             (ReplySyncProgress::Failed { .. }, true) => s.progress.clone(),
-            _ => mail_folder_progress(&p, s.enabled, synced.contains(&(account_id.clone(), folder.clone()))),
+            _ => mail_folder_progress(&p, s.enabled, synced.contains(&(account_id.clone(), folder.clone())), crate::bodies::indexer::waiting_by_rule_at(store.path())),
         };
         ReplySource { progress, ..s }
     }).collect())
@@ -306,7 +318,10 @@ mod tests {
     /// The sync must never depend on reply sources: a registration that fails (here: an account the store does not hold) is logged and returns.
     #[test]
     fn a_registration_that_fails_never_fails_the_listing() {
-        let dir = std::env::temp_dir().join(format!("whoosh-replies-register-fail-{}-{}", std::process::id(), now_ms()));
+        // TN1: a number per folder of this program beside the clock (two tests on two threads drew one name under load)
+        static NEXT_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("whoosh-replies-register-fail-{}-{n}-{}", std::process::id(), now_ms()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = Store::open(&dir.join("whoosh.db")).unwrap();
         let roles = HashMap::from([("INBOX".to_string(), sync_imap::FolderRole::Inbox)]);

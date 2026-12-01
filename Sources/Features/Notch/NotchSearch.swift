@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Search in the notch (owner's pick 3A of 14 Nov 2026: "in the search field"). What is typed in the field on the list's first line is asked of
+/// Search in the notch (owner's pick 3A of 14 Nov 2026). What is typed in the field on the list's first line is asked of
 /// the engine's one search (Command.search; the answers come on the Search stream, the door the main window's search uses), and the answer takes
 /// the list's place: the mails that hold the typed letters first, then the related mail. The main window's search is not touched: its text, its
 /// results and its selection stay as they are. The engine keeps one search current at a time, so the newest words win there; a search is kept

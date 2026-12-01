@@ -16,12 +16,14 @@ public struct QuickReplyThreadCards: View {
 
     public var body: some View {
         let _ = look
+        let t0 = InteractionProbe.phaseStart()   // timed only while a socket event is armed (one Bool test otherwise)
         let cards = ThreadCards.outgoing(threadId: threadId, core: app.core)
         let accounts = app.core.accounts().map(AccountNames.localised)
         // Explicit dependencies: a draft save, update or delete moves draftsRevision, and the deleted line reads
         // lastDeletedDraft; the rows alone did not redraw this stack after a delete (round 4 probe, frames).
         let _ = (quick.draftsRevision, quick.lastDeletedDraft, app.rows)
         let drafts = quick.drafts.drafts(threadId: threadId, core: app.core)
+        let _ = InteractionProbe.phaseEnd(.cardsReads, t0)
         VStack(spacing: WhooshMetrics.blockGap) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
                 ThreadOutgoingCard(card: card, index: i, account: accounts.first { $0.id == card.accountId },
@@ -46,7 +48,7 @@ public struct QuickReplyThreadCards: View {
                 Color.clear.frame(height: Self.room(quick.slabHeight)).whooshAx(ThreadCardIds.room).id(Self.revealId(ThreadCardIds.room))
             }
         }
-        // A new send or a newly kept draft scrolls into view at once: "it should directly show up" (owner 17:19).
+        // A new send or a newly kept draft scrolls into view at once (owner 17:19).
         // The cards are the thread's last blocks, so "into view" is the end: scrolled once the new height is laid out.
         .task(id: Self.pendingKey(cards)) {
             guard !Self.pendingKey(cards).isEmpty else { return }
@@ -65,7 +67,11 @@ public struct QuickReplyThreadCards: View {
             // Round 20 (main115 judge: the sent card "mostly hidden under the reply card" at 960 dark): the refresh adds the sent message to
             // the thread ABOVE this stack, which pushes the card down under the slab while this stack's own height does not change, so the
             // growth reveal never ran. The landed card is shown again at the end.
+            #if os(iOS)
+            if new.count > old.count { PhoneFirstRows.ask(app, landed: { if let id = new.last { Self.reveal(id) } }) }   // unit A2.4: revealed when the rows landed
+            #else
             if new.count > old.count { app.refresh(); if let id = new.last { Self.reveal(id) } }
+            #endif
         }
         // The end stays the end: when this stack grows (a card's row, the room) while the thread was already scrolled to
         // its end, the reveal runs again on the new height, so nothing of ours slides under the slab after the key frame.

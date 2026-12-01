@@ -16,6 +16,7 @@ import http.server
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socketserver
 import subprocess
@@ -40,7 +41,7 @@ A = FX["ax"]
 A["list_row_1_create_rule"] = "mac-main.list.row.0.create-rule"
 D = FX["decision"]
 CAPDIR = os.path.join(ROOT, "_captures", "tests-j5")
-NETPROBE = {"fn": None}      # None: `lsof` on the rig copy's pid (the run folder's rig.pid); a self-test sets the stand-in's (FakeServer.__init__): the text `lsof -a -i -n -P -p <pid>` would print
+NETPROBE = {"fn": None}      # None: `sockets_text` (netstat) on the rig copy's pid (the run folder's rig.pid); a self-test sets the stand-in's (FakeServer.__init__): the text `sockets_text(<pid>)` would print
 RELAUNCH = {"fn": None}      # None: the real `sh scripts/launch-one.sh --relaunch`; a self-test sets the stand-in's (FakeServer.__init__), so no test launches anything
 
 
@@ -89,6 +90,7 @@ def reset(ctl, env):
         stub.piece_delay = 0
         stub.notfound = set()
         stub.gets.clear()
+        stub.dropped = 0
         env.setdefault("endpoints", {})[name] = soft_why(ctl, "fixture", "provider-endpoint", name, stub.url)
 
 
@@ -208,6 +210,7 @@ class Stub:
         self.kind, self.requests, self.answer, self.delay, self.notfound = kind, [], None, 0, set()
         self.gets = []            # (method, path) of every HEAD and GET the app sent (the evidence of the Laya cases: did the app reach this stub at all)
         self.piece_delay = 0      # seconds between the ten pieces of the LAST Laya file (the big one): a download slow enough for the app's 250 ms progress tick
+        self.dropped = 0          # transfers the app left in the middle (a Cancel): the stub learns it when its next piece cannot be written
         stub = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -231,7 +234,7 @@ class Stub:
                             self.wfile.flush()
                             time.sleep(stub.delay + (stub.piece_delay if path == LAYA_FILES[-1] else 0))
                     except (BrokenPipeError, ConnectionResetError):      # the app cancelled: the client went away mid-file
-                        pass
+                        stub.dropped += 1
 
             def do_HEAD(self):
                 stub.gets.append(("HEAD", self.path))
@@ -750,7 +753,8 @@ class FakeApp:
         if self.laya_disk:                                  # the model on the disk outlives the reset (the real store re-reads it)
             self.laya_state = "ready"
         self.meaning_url, self.meaning_state, self.meaning_got = "", "notDownloaded", 0
-        self.peers = []                                              # the sockets this stand-in holds off this Mac (what its `lsof` text shows)
+        self.meaning_reads = 0                                       # reads of the search model row since the Download click (a Cancel with none is "right after the click")
+        self.peers = []                                              # the sockets this stand-in holds off this Mac (what its socket text shows)
         self.index_fig, self.index_last_line = (0, 0), None          # the builder's figures (indexed, queued) as `fixture index-progress` set them
         self.draft_model, self.speech_engine, self.sw_pane = ("anthropic", "claude-sonnet-5-5"), "local", "general"
         self.buf = ""
@@ -914,8 +918,8 @@ class FakeApp:
         else:
             self.prov_url = url
 
-    def lsof_text(self):
-        """What `lsof -a -i -n -P -p <pid>` prints for this stand-in: a line per socket it holds off this Mac (none unless a mutant opened one)."""
+    def net_text(self):
+        """What `sockets_text(<pid>)` prints for this stand-in: a line per socket it holds off this Mac (none unless a mutant opened one)."""
         return "".join("Whoosh 4242 u IPv4 0x1 0t0 TCP 192.168.1.5:50000->%s (SYN_SENT)\n" % p for p in self.peers)
 
     def f_paste(self, what):
@@ -1237,6 +1241,12 @@ class FakeApp:
             if "laya-cancel-ignored" not in self.m:
                 self.laya_gen = getattr(self, "laya_gen", 0) + 1       # the running download stops
                 self.laya_state, self.laya_bytes, self.laya_seen = "absent", 0, 0
+        elif s == "mac-settings-ai.meaning.cancel":
+            if self.meaning_state != "downloading":
+                return {"ok": False, "error": "nothing registered at %s" % s}
+            ignored = "meaning-cancel-ignored" in self.m or ("meaning-fast-cancel-ignored" in self.m and self.meaning_reads == 0)
+            if not ignored:
+                self.meaning_state, self.meaning_got = "notDownloaded", 0      # the running download stops, nothing half-written stays
         elif s == "mac-settings-ai.meaning.download":
             if self.meaning_state in ("downloading", "ready"):
                 return {"ok": False, "error": "nothing registered at %s" % s}
@@ -1245,7 +1255,7 @@ class FakeApp:
             elif "meaning-click-silent" in self.m:
                 self.meaning_state = "notDownloaded"
             else:
-                self.meaning_state, self.meaning_got = "downloading", 0
+                self.meaning_state, self.meaning_got, self.meaning_reads = "downloading", 0, 0
         elif s in ("mac-settings-ai.decisions.local.download", "mac-labels.inspector.laya.download"):
             self._laya_sync()
             if self.laya_state == "ready":
@@ -1630,7 +1640,10 @@ class FakeApp:
                 self.meaning_got += 400000000
                 if self.meaning_got >= 1200000000:
                     self.meaning_state = "ready"
-                return [{"ax": ax, "state": "downloading", "words": "Downloading.", "button": "", "received": got, "total": 1525000000}]
+                self.meaning_reads += 1
+                shown = "meaning-no-cancel" not in self.m
+                return [{"ax": ax, "state": "downloading", "words": "Downloading.", "button": "", "received": got, "total": 1525000000,
+                         "cancel": shown, "key": "esc" if shown else "", "cancel_ax": "mac-settings-ai.meaning.cancel" if shown else ""}]
             if st == "failed":
                 return [{"ax": ax, "state": "failed", "words": "This test copy downloads only from a loopback address (WHOOSH_RIG_EMBED_BASE). Nothing was asked.",
                          "button": "" if "meaning-failed-no-retry" in self.m else "Retry", "button_ax": "mac-settings-ai.meaning.download"}]
@@ -1757,7 +1770,7 @@ class FakeServer:
         self.srv.app = FakeApp(mutants)
         self.srv.app.models_dir = self.dir
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
-        NETPROBE["fn"] = lambda ctl: self.srv.app.lsof_text()
+        NETPROBE["fn"] = lambda ctl: self.srv.app.net_text()
         RELAUNCH["fn"] = self.relaunch      # the cases that relaunch the copy do it through this stand-in on a self-test, never through launch-one.sh
 
     def relaunch(self, ctl):
@@ -1942,7 +1955,21 @@ def selftest(suite, env):
             srv.close()
         excl_ok = xst == "excluded" and xd.startswith("real engine only: ")
         print("inspector case on the test engine: %s: ok %s excluded, %s" % ("OK" if excl_ok else "WRONG (%s)" % xst, xl, xd[:120]))
-    bad += len(no_ev) + len(no_ev_unj) + (0 if meaning_ok else 1) + (0 if index_ok else 1) + (0 if excl_ok else 1)
+    # the socket probe, for real: this very process holds a loopback connection and the probe reads its peer (a probe that reads nothing could not tell silence from a broken probe);
+    # and the reading names an outside peer and not a loopback one
+    import socket
+    lsrv = socket.socket(); lsrv.bind(("127.0.0.1", 0)); lsrv.listen(1)
+    lcli = socket.create_connection(lsrv.getsockname(), timeout=5); lconn, _ = lsrv.accept()
+    try:
+        r_off, r_here = peers_of(sockets_text(os.getpid()))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        r_off, r_here = ["netstat did not run: %s" % e], []
+    finally:
+        lcli.close(); lconn.close(); lsrv.close()
+    p_off, p_here = peers_of("x TCP 127.0.0.1:1->127.0.0.1:2 (ESTABLISHED)\nx TCP 10.0.0.2:5->198.51.100.1:443 (SYN_SENT)\nx TCP *:7 (LISTEN)")
+    probe_ok = not r_off and bool(r_here) and p_off == ["198.51.100.1:443"] and p_here == ["127.0.0.1:2"]
+    print("socket probe read a loopback peer of this very process (%d), no peer off this Mac (%d); an outside peer is named, a loopback one is not: %s" % (len(r_here), len(r_off), "OK" if probe_ok else "FAILED"))
+    bad += (0 if probe_ok else 1) + len(no_ev) + len(no_ev_unj) + (0 if meaning_ok else 1) + (0 if index_ok else 1) + (0 if excl_ok else 1)
     ok = f == 0 and u == 0 and bad == 0
     print("selftest: %s (%d mutants not red)" % ("OK" if ok else "FAILED", bad))
     return 0 if ok else 1
@@ -3171,7 +3198,7 @@ def c_laya_next(ctl, env):
     return len(r) == 1 and r[0]["key"] == "R" and "sorted as it arrives" in r[0]["text"], "rows %r" % r
 
 
-FIRST_READ_MS = 50   # the owner: "<50ms for any operation"; one frame at 60 Hz is 16.7 ms, so a state shown on the first read is inside it
+FIRST_READ_MS = 50   # the owner; one frame at 60 Hz is 16.7 ms, so a state shown on the first read is inside it
 
 
 @S.check("J5.7/laya-download-click-shows-downloading-then-ready", "laya-click-silent",
@@ -3272,16 +3299,49 @@ def c_laya_failed(ctl, env):
     return ok, "failed row %r, after Retry %r" % ({k: f.get(k) for k in ("state", "retry")}, end["state"])
 
 
+def sockets_text(pids, timeout=15):
+    """The TCP and UDP sockets of process id(s) `pids`, read from OUTSIDE them with `netstat -anv` (no root, no name lookup, no lsof): one line per socket, in the
+    shape the readers below parse: `<proc> <pid> u IPv4|IPv6 TCP|UDP <local>-><remote> (<STATE>)` (`<local>` alone for a socket with no peer; IPv6 as `[addr]:port`).
+    `netstat -v` cuts a long IPv6 address to its first 16 characters (`2a00:1450:400e:8`; `-W` does not widen it on this macOS): such a host is never `::1`, so it still reads as off this Mac."""
+    want = {int(p) for p in ([pids] if isinstance(pids, int) else pids)}
+
+    def run(*args):
+        r = subprocess.run(["netstat", "-an"] + list(args), capture_output=True, text=True, timeout=timeout)
+        if r.returncode != 0:
+            raise OSError("netstat %s exited %d: %s" % (" ".join(args), r.returncode, " ".join(r.stderr.split())[:160]))
+        return r.stdout
+
+    def split(a):
+        h, _, p = a.rpartition(".")
+        return h, p
+
+    row = re.compile(r"^(tcp\d*|udp\d*)\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s+(?:([A-Z][A-Z_0-9]*)\s+)?\d+\s+\d+\s+\d+\s+\d+\s+(.*?):(\d+)\s+[0-9a-f]{5}\s")
+    mine = []
+    for proto in ("tcp", "udp"):
+        for line in run("-v", "-p", proto).splitlines():
+            m = row.match(line)
+            if m and int(m.group(6)) in want:
+                mine.append(m)
+    out = []
+    for m in mine:
+        kind, loc, rem, state, name, pid = m.groups()
+        (lh, lp), (rh, rp) = split(loc), split(rem)
+        fmt = lambda h, p: ("[%s]:%s" % (h, p)) if ":" in h else "%s:%s" % (h, p)
+        peer = "" if rh == "*" else "->" + fmt(rh, rp)
+        out.append("%s %s u %s %s %s%s%s\n" % (name.replace(" ", "_"), pid, "IPv4" if kind in ("tcp4", "udp4") else "IPv6", kind[:3].upper(), fmt(lh, lp), peer, " (%s)" % state if state else ""))
+    return "".join(out)
+
+
 THIS_MAC = ("127.0.0.1", "::1", "[::1]", "localhost")
 NO_BASE_WAIT_S = 5      # the refused download ends 'failed' this soon (the address refuses at once)
 
 
-def peers_of(lsof_text):
-    """(peers off this Mac, peers on this Mac) of `lsof -a -i -n -P -p <pid>` text: the part after `->` of each connection line (the same reading as
+def peers_of(net_text):
+    """(peers off this Mac, peers on this Mac) of `sockets_text(<pid>)` text: the part after `->` of each connection line (the same reading as
     offenders_of in checks/firstrun-check.py:931, which this check does not import)."""
     import re
     off, here = [], []
-    for line in lsof_text.splitlines():
+    for line in net_text.splitlines():
         m = re.search(r"->(\[?[0-9a-fA-F:.]+\]?):(\d+)", line)
         if m:
             (here if m.group(1) in THIS_MAC else off).append("%s:%s" % (m.group(1), m.group(2)))
@@ -3289,8 +3349,8 @@ def peers_of(lsof_text):
 
 
 def _net_sample(ctl):
-    """One look at the app's sockets from outside it. A stand-in probe (self-test) answers the text; the real one runs lsof on the pid in <run folder>/rig.pid.
-    Anything that stops the look (no pid, no lsof) is NOT JUDGED, never a pass."""
+    """One look at the app's sockets from outside it. A stand-in probe (self-test) answers the text; the real one runs sockets_text (netstat) on the pid in <run folder>/rig.pid.
+    Anything that stops the look (no pid, no netstat) is NOT JUDGED, never a pass."""
     if NETPROBE["fn"] is not None:
         return NETPROBE["fn"](ctl)
     try:
@@ -3298,12 +3358,9 @@ def _net_sample(ctl):
     except (OSError, ValueError) as e:
         raise Unreadable("the copy's pid is unknown (<run folder>/rig.pid: %s): its sockets cannot be sampled" % e)
     try:
-        r = subprocess.run(["lsof", "-a", "-i", "-n", "-P", "-p", str(pid)], capture_output=True, text=True, timeout=10)
+        return sockets_text(pid, timeout=10)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise Unreadable("lsof could not be run on pid %d (%s: %s)" % (pid, type(e).__name__, e))
-    if r.returncode not in (0, 1):      # 1 is lsof's answer for "no such sockets"
-        raise Unreadable("lsof on pid %d exited %d: %s" % (pid, r.returncode, " ".join(r.stderr.split())[:160]))
-    return r.stdout
+        raise Unreadable("netstat could not read the sockets of pid %d (%s: %s)" % (pid, type(e).__name__, e))
 
 
 @S.check("J5.7/laya-download-with-no-loopback-base-asks-nothing-outside-this-mac", "laya-download-asks-outside",
@@ -3311,7 +3368,7 @@ def _net_sample(ctl):
 def c_laya_no_base(ctl, env):
     # item ab99d16d: the copy has NO loopback base for the weights (`fixture provider-endpoint laya ""` puts the real address back, as the owner's copy has it; a
     # rig copy then asks RigNet.refusing, 127.0.0.1:1, Sources/CoreBridge/CoreHost.swift:87). Download must end 'failed' in words, the stubs must hear nothing, and the
-    # sockets read from outside (lsof) must show no peer off this Mac. The pass line prints both values.
+    # sockets read from outside (netstat) must show no peer off this Mac. The pass line prints both values.
     _laya_fresh(ctl)
     staged = soft_why(ctl, "fixture", "provider-endpoint", "laya", "")
     if staged != "ok":
@@ -3619,6 +3676,142 @@ def c_meaning_relaunch(ctl, env):
         (r1["state"], r1.get("received")), len(seen), seen[0], seen[-1], figs[:6], rising)
 
 
+# ---- 17 Nov 2026: Cancel on the search model's download (MeaningModelStore.cancel), like the decision model's ----------------------------------------
+MEANING_CANCEL_PIECE_S = 1.0     # the Cancel cases' pieces: ten of them make the last file last 10 s, so Cancel has pieces left to stop
+MEANING_AFTER_CANCEL_S = 1.5     # six of the store's 250 ms ticks: a download that ran on would have moved the row or the folder by then
+
+
+def _meaning_files(ctl):
+    """The file names in the rig copy's own search-model folder, every level (never the owner's: _meaning_folder refuses that folder)."""
+    _run, folder = _meaning_folder(ctl)
+    out = []
+    for base, _dirs, files in os.walk(folder):
+        out += [os.path.relpath(os.path.join(base, f), folder) for f in files]
+    return sorted(out)
+
+
+def _meaning_leftovers(ctl):
+    """What a stopped download must not leave: a half-written file (`.part`) or the marker that makes the next launch continue it."""
+    return [f for f in _meaning_files(ctl) if f.endswith(".part") or os.path.basename(f) == ".download-in-flight"]
+
+
+def _meaning_empty(ctl, env):
+    """A copy with no search model and no download running: a running one is cancelled; a model that is there (or a failure left by the case before)
+    is removed with the rig's own model folder and the copy relaunched, because the store reads the disk when it starts. Returns the staging answer."""
+    _small_list_once(ctl, env)
+    _open(ctl)
+    r = _meaning(ctl)
+    if r["state"] == "downloading":
+        soft(ctl, "click", MR + ".cancel")
+        r = _after_click(ctl, ("downloading",), secs=4.0)
+    if r["state"] != "notDownloaded":
+        _run, folder = _meaning_folder(ctl)
+        shutil.rmtree(folder, ignore_errors=True)
+        relaunch(ctl)
+        _open(ctl)
+        r = _meaning(ctl)
+    if r["state"] != "notDownloaded":
+        raise Unreadable("the search model row reads %r on a copy whose models folder was emptied, not 'notDownloaded': no known start" % r["state"])
+    return soft_why(ctl, "fixture", "provider-endpoint", "meaning", env["laya"].url)
+
+
+class _slow_meaning:
+    """A search-model download under way from the slow loopback stub (its last file in ten pieces MEANING_CANCEL_PIECE_S apart), on a copy that had no
+    model. With `wait_bytes` the body starts once the row reads "downloading" with bytes received, and gets that row; without it the body starts
+    straight after the Download click, with no read in between. A copy with no loopback address is NOT JUDGED, in the row's own words. On the way
+    out the delay is restored and a download still running is cancelled."""
+    def __init__(self, ctl, env, wait_bytes=True):
+        self.ctl, self.env, self.wait_bytes = ctl, env, wait_bytes
+        self.staged = None
+
+    def __enter__(self):
+        self.staged = _meaning_empty(self.ctl, self.env)
+        self.env["laya"].piece_delay = MEANING_CANCEL_PIECE_S
+        try:
+            act(self.ctl, "click", MR + ".download")
+            if not self.wait_bytes:
+                return None
+            r, end = _meaning(self.ctl), time.monotonic() + 4
+            while time.monotonic() < end and (r["state"] == "notDownloaded" or (r["state"] == "downloading" and not r.get("received"))):
+                time.sleep(0.15)
+                r = _meaning(self.ctl)
+            if r["state"] == "failed":
+                raise _failed_without_base(r, self.env, self.staged)
+            return r
+        except BaseException:
+            self.env["laya"].piece_delay = 0
+            raise
+
+    def __exit__(self, *a):
+        self.env["laya"].piece_delay = 0
+        try:
+            if _meaning(self.ctl).get("state") == "downloading":
+                soft(self.ctl, "click", MR + ".cancel")
+                _after_click(self.ctl, ("downloading",), secs=4.0)
+        except (Unreadable, KeyError, IndexError):
+            pass
+        return False
+
+
+@S.check("J5.9/meaning-downloading-shows-a-cancel-with-esc", "meaning-no-cancel",
+         "the downloading search model row offers no Cancel")
+def c_meaning_cancel_shown(ctl, env):
+    with _slow_meaning(ctl, env) as r:
+        pass
+    ok = r["state"] == "downloading" and r.get("cancel") is True and r.get("key") == "esc" and r.get("cancel_ax") == MR + ".cancel"
+    return ok, "row %r" % {k: r.get(k) for k in ("state", "received", "cancel", "key", "cancel_ax")}
+
+
+@S.check("J5.9/meaning-cancel-stops-the-download-and-offers-download-again", "meaning-cancel-ignored",
+         "Cancel leaves the search model download running")
+def c_meaning_cancel(ctl, env):
+    stub = env["laya"]
+    with _slow_meaning(ctl, env) as pre:
+        asked = stub_seen(stub)["GET"]
+        act(ctl, "click", MR + ".cancel")
+        r = _meaning(ctl)                                               # the row on the click
+        time.sleep(MEANING_AFTER_CANCEL_S)
+        r2 = _meaning(ctl)
+        left = _meaning_leftovers(ctl)
+        end = time.monotonic() + 2 * MEANING_CANCEL_PIECE_S + 1
+        while asked and not stub.dropped and time.monotonic() < end:    # the stub learns that the app went away when it writes its next piece
+            time.sleep(0.2)
+        dropped = stub.dropped
+        stub.piece_delay = 0
+        again_click = soft_why(ctl, "click", MR + ".download")          # Download again: from the start, to the end
+        again, t_end = _after_click(ctl, ("notDownloaded",), secs=3.0), time.monotonic() + 15
+        while again["state"] == "downloading" and time.monotonic() < t_end:
+            time.sleep(0.2)
+            again = _meaning(ctl)
+    stopped = (r["state"], r.get("button"), r2["state"], r2.get("button")) == ("notDownloaded", "Download", "notDownloaded", "Download")
+    ok = pre["state"] == "downloading" and stopped and not r.get("cancel") and not left and (dropped >= 1 or not asked) and again["state"] == "ready"
+    return ok, ("before Cancel %r; on the click %r, %.1f s later %r; half-written files or the continue-marker left in the model folder %r; the stub had "
+                "been asked %d file(s) and saw the app leave %d transfer(s) in the middle; Download again was answered %r and ended %r") % (
+        (pre["state"], pre.get("received")), (r["state"], r.get("button"), r.get("cancel")), MEANING_AFTER_CANCEL_S, (r2["state"], r2.get("button")),
+        left, asked, dropped, again_click, again["state"])
+
+
+@S.check("J5.9/meaning-cancel-right-after-the-click-stops-it-too", "meaning-fast-cancel-ignored",
+         "a Cancel clicked right after Download finds no download to stop, and the download runs on")
+def c_meaning_cancel_fast(ctl, env):
+    stub = env["laya"]
+    with _slow_meaning(ctl, env, wait_bytes=False) as _none:
+        answer = soft_why(ctl, "click", MR + ".cancel")                 # no read between the two clicks
+        r = _meaning(ctl)
+        if r["state"] == "failed":
+            raise _failed_without_base(r, env, "not read (the Cancel came first)")
+        time.sleep(MEANING_AFTER_CANCEL_S)
+        r2, gets = _meaning(ctl), stub_seen(stub)["GET"]
+        time.sleep(MEANING_CANCEL_PIECE_S)
+        r3, gets2 = _meaning(ctl), stub_seen(stub)["GET"]
+        left = _meaning_leftovers(ctl)
+    states = [x["state"] for x in (r, r2, r3)]
+    ok = answer == "ok" and states == ["notDownloaded"] * 3 and r3.get("button") == "Download" and not left and gets2 == gets
+    return ok, ("Cancel right after Download was answered %r; the row then read %r (on the click, %.1f s later, %.1f s after that), button %r; half-written "
+                "files or the continue-marker left %r; files asked of the stub %d then %d (a download that ran on asks more)") % (
+        answer, states, MEANING_AFTER_CANCEL_S, MEANING_CANCEL_PIECE_S, r3.get("button"), left, gets, gets2)
+
+
 def _meaning_ready(ctl, env):
     """The search model on this Mac, for the index line (it is drawn only then): a model left ready by the case before is used as it is; else the small list is
     downloaded from the loopback stub, as the progress case does. A copy that cannot download (no loopback address) makes the case NOT JUDGED, with its words."""
@@ -3741,6 +3934,10 @@ def _ev_meaning(env):
     return [("meaning_row", lambda c: _meaning(c)), ("stub_asked", lambda c: stub_seen(env["laya"])), ("endpoint_staging", lambda c: env.get("endpoints"))]
 
 
+def _ev_meaning_cancel(env):
+    return _ev_meaning(env) + [("stub_saw_transfers_left", lambda c: env["laya"].dropped), ("model_folder", lambda c: _meaning_files(c))]
+
+
 EVIDENCE.update({
     "J5.6/new-agent-row-and-button-have-two-names": _ev_heading,
     "J5.7/jev-needs-its-key-then-is-saved": _ev_jev, "J5.7/jev-without-consent-is-refused-in-words": _ev_jev,
@@ -3751,6 +3948,9 @@ EVIDENCE.update({
     "J5.7/laya-download-with-no-loopback-base-asks-nothing-outside-this-mac": _ev_laya,
     "J5.9/meaning-downloads-with-moving-figures-then-is-ready": _ev_meaning,
     "J5.9/meaning-download-survives-a-relaunch": _ev_meaning,
+    "J5.9/meaning-downloading-shows-a-cancel-with-esc": _ev_meaning_cancel,
+    "J5.9/meaning-cancel-stops-the-download-and-offers-download-again": _ev_meaning_cancel,
+    "J5.9/meaning-cancel-right-after-the-click-stops-it-too": _ev_meaning_cancel,
     "J5.9/meaning-index-line-gives-the-figures-while-building": _ev_meaning,
     "J5.9/meaning-index-line-says-how-many-mails-are-indexed-when-the-build-is-done": _ev_meaning,
     "J5.9/status-line-says-the-share-while-the-index-builds": lambda env: [("sync_line", ev_rows("mac-main.sync.line")), ("meaning_row", lambda c: _meaning(c))],

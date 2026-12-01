@@ -33,7 +33,8 @@ struct FixtureFile: Decodable {
         /// the owner sent it (contracts delta 15): a sent reply listed in its thread, never an inbox row
         var outgoing: Bool? = nil
     }
-    struct ThreadMessage: Decodable { let id: String?; let from: String; let time: String?; let attachments: [String]?; var agent_summary: String? = nil }
+    struct ThreadMessage: Decodable { let id: String?; let from: String; let time: String?; let attachments: [String]?; var agent_summary: String? = nil
+        var first_line: String? = nil }   // a folded mail's first words (FixtureCoreThreadPreview.swift)
     /// A label's fixed rules in the fixture (delta 9): `match` any|all and `conditions` in the store's JSON shape ({"kind":"from","words":"x"}, ...)
     struct RuleNode: Decodable { let match: String?; let conditions: [ConditionNode] }
     struct ConditionNode: Decodable { let kind: String; let words: String?; let domain: String?; let account_id: String?; var fact: String? = nil; var wanted: Bool? = nil; var field: String? = nil; var value: String? = nil }
@@ -56,6 +57,10 @@ struct FixtureFile: Decodable {
     let mailboxes: [Mailbox]
     let messages: [Message]
     let open_thread: OpenThread?
+    /// Root, 20 Nov (grant 30): the earlier mails of every other sample thread, keyed by its list row's id (its thread's id), oldest first
+    /// (FixtureCoreThreadPreview.swift serves them); absent = none
+    struct SampleThread: Decodable { let messages: [ThreadMessage] }
+    let sample_threads: [String: SampleThread]?
     let focused_message: String?
     let labels: [LabelNode]?
     let smart_folders: [SmartFolderNode]?
@@ -71,7 +76,9 @@ struct FixtureFile: Decodable {
 
     /// Where the fixture is: $WHOOSH_FIXTURE_PATH, else the copy bundled in the app.
     static func locate() -> URL? {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         if let p = ProcessInfo.processInfo.environment["WHOOSH_FIXTURE_PATH"], !p.isEmpty { return URL(fileURLWithPath: p) }
+        #endif
         return Bundle.main.url(forResource: "mac-main-sample", withExtension: "json")
     }
 }

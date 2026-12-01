@@ -36,7 +36,7 @@ extension FixtureCore {
         added = []; addedAt = [:]; accountOrder = nil; accountNames = [:]; pausedAccounts = []; removedAccounts = []
         aiSetAside = [:]; noAccounts = false; accountSignatures = [:]; lastRemoval = nil; removedByUser = []
         presetName = "Superhuman"
-        noteRows = []; splitTabRows = []
+        noteRows = []; splitTabRows = []; emptiedTabs = []   // `fixture tab-empty` is put back
         undo = []; consumedLast = false; entries = []; pending = []
         nextId = 1
         labelRows = []; labelRuleSets = [:]; entryChainIds = [:]; exitChains = [:]; flowCard = [:]; flowRejected = [:]; flowEdited = []
@@ -49,6 +49,7 @@ extension FixtureCore {
         importBook = FixtureImportBook(); addAccount = FixtureAddAccountBook(); searchBook = FixtureSearchBook()
         ruleMatchMemo = [:]
         syncBroken = false
+        pairedMac = true   // root round 16e: `fixture sync none` (a phone that never paired) ends with the reset
         outboxHold = OutboxHold()   // `fixture offline` and `fixture server-refuse` end with the reset
         aiJobNote = nil
         attachmentBook = nil

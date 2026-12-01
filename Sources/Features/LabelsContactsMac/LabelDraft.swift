@@ -33,7 +33,7 @@ enum RuleKind: String, CaseIterable, Identifiable, Sendable {
         case .listHeader: Words.text("List header contains")
         }
     }
-    /// The FIELD a row tests, as its own menu shows it (owner, 13 Nov 07:30: "the actual rule (e.g., Domain) and condition (is/is not) separately").
+    /// The FIELD a row tests, as its own menu shows it (owner, 13 Nov 07:30).
     var fieldTitle: String {
         switch self {
         case .domain: Words.text("Domain")

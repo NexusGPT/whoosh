@@ -19,6 +19,8 @@ serde_json = "1"
 # The probe's TLS, the same crates and the same set-up as sync-imap's transport (transport::connect is crate-private).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8"
+# detect-ios point 3: the system's certificate verifier, used on the iPhone only (adapters/tls_trust.rs); the version reqwest already locks
+rustls-platform-verifier = "0.7.1"
 # rustls-no-provider (2026-11-09, real core slice 1): the default "rustls" feature pulls aws-lc-rs, whose C globals escape the
 # ffi pre-link (scripts/gen-swift.sh); ring is the one provider in this tree, installed in ReqwestHttp::new.
 reqwest = { version = "0.13", optional = true, default-features = false, features = ["blocking", "rustls-no-provider"] }

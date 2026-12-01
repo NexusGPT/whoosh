@@ -84,11 +84,15 @@ pub const CHECK_DOMAIN: &str = "whoosh-check.invalid";
 /// With `WHOOSH_CORE_CHECK_AUTHORITY` too (slice 2b), the address is Microsoft-shaped: OAuth2, its sign-in at that authority.
 struct CheckServers { imap_port: u16, smtp_port: u16, microsoft: bool }
 impl CheckServers {
+    // root round 15e (A204): every test hook of the engine sits under the feature `test-hooks`, with an off twin (Cargo.toml)
+    #[cfg(feature = "test-hooks")]
     fn from_env() -> Option<Self> {
         let v = std::env::var("WHOOSH_CORE_CHECK_SERVERS").ok()?;
         let (i, s) = v.split_once(':')?;
         Some(CheckServers { imap_port: i.trim().parse().ok()?, smtp_port: s.trim().parse().ok()?, microsoft: crate::sign_in::check_authority_port().is_some() })
     }
+    #[cfg(not(feature = "test-hooks"))]
+    fn from_env() -> Option<Self> { None }
     fn answer(&self, email: &str, on_step: &mut dyn FnMut(autoconfig::Step)) -> Option<autoconfig::DetectionResult> {
         let domain = email.rsplit_once('@')?.1.trim().to_ascii_lowercase();
         if domain != CHECK_DOMAIN { return None; }
@@ -178,8 +182,12 @@ impl RustCore {
     }
 
     /// The core the app opens: the store at `<data_dir>/whoosh.sqlite`, the macOS Keychain, the real detector built on the
-    /// first lookup (so a missing DNS configuration refuses one lookup in words instead of the whole core).
+    /// first lookup. A detector whose HTTP part cannot start refuses each lookup in words, never the whole core; one whose DNS or
+    /// probe part cannot start still runs, and the steps that need that part miss (detect-ios point 2, autoconfig start_parts).
     pub fn open_production(data_dir: &str, rig: bool) -> Result<Self, CoreError> {
+        #[cfg(not(feature = "test-hooks"))]
+        let mutant = { let _ = rig; Mutant::None };
+        #[cfg(feature = "test-hooks")]
         let mutant = if !rig { Mutant::None } else {
             match std::env::var("WHOOSH_CORE_MUTANT").as_deref() {
                 Ok("no-mail-record") => Mutant::NoMailRecord, Ok("no-microsoft") => Mutant::NoMicrosoft, Ok("sync-never-stores") => Mutant::SyncNeverStores, Ok("flow-never-files") => Mutant::FlowNeverFiles, Ok("import-never-stores") => Mutant::ImportNeverStores, Ok("act-never-writes-back") => Mutant::ActNeverWritesBack,
@@ -201,20 +209,34 @@ impl RustCore {
         // rig-core: WHOOSH_CORE_CHECK_PROVIDERS, the rig keyring file and the new mutant names, read under the same `rig` guard (rig.rs)
         let switches = crate::rig::from_env(rig, Path::new(data_dir), &|k| std::env::var(k).ok());
         // the hidden check's local IMAP and SMTP fakes speak clear text on 127.0.0.1; only the rig copy may ask for that
+        #[cfg(feature = "test-hooks")]
         let transport = if rig && std::env::var("WHOOSH_CORE_PLAIN_LOOPBACK").as_deref() == Ok("1") { TestTransport::PlainLoopback } else { TestTransport::Real };
+        #[cfg(not(feature = "test-hooks"))]
+        let transport = TestTransport::Real;
         std::fs::create_dir_all(data_dir).map_err(|e| refused(&format!("The app cannot create its data folder {data_dir}: {e}")))?;
         let store = Store::open(&Path::new(data_dir).join("whoosh.sqlite")).map_err(|e| refused(&format!("The app cannot open its mail database: {e}")))?;
+        // unit S2 (the lead's ruling S2.4): each store read or writer job whose wait plus run reaches OPERATION_MS writes one line in
+        // core.log, by its call site and in milliseconds only, at most SLOW_LINES_PER_MINUTE a minute (store slow.rs)
+        let slow_log = crate::log::path_beside(store.path());
+        store.set_slow_hook(Box::new(move |op: &store::SlowOp| {
+            if let Some(suppressed) = op.suppressed_text() { crate::log::log_line(&slow_log, &suppressed); }
+            crate::log::log_line(&slow_log, &op.text());
+        }));
+        // detect-ios point 1c: the iPhone's own network set-up in counts, once per open, on a thread of its own (log.rs)
+        #[cfg(target_os = "ios")]
+        crate::log::net_report_in_background(crate::log::path_beside(store.path()));
         // fix-realcore round 10, rig only: the owner's main106 state (filings with no tab row) on the asked open, before the seed's backfill (check_tabs.rs)
         crate::check_tabs::on_open(rig, Path::new(data_dir), &store);
         crate::rig::apply(&switches, store.path());
         // delta 17, the hidden check only: two labels seeded through the store's own calls (check_flow.rs)
+        #[cfg(feature = "test-hooks")]
         if rig && std::env::var("WHOOSH_CORE_CHECK_FLOW").as_deref() == Ok("1") {
             crate::check_flow::seed(&store).map_err(|e| refused(&e))?;
         }
         let ns = if rig { Namespace::rig() } else { Namespace::production() };
         // The hidden test copy keeps its secrets in memory: every rig copy is re-signed ad hoc, so an item one copy wrote
         // in the real Keychain is another app's to macOS, and the next copy's read raised a permission prompt on the
-        // owner's screen (2026-11-09 22:46, "a lot of these"); a test copy never needs a secret to outlive its run.
+        // owner's screen (2026-11-09 22:46); a test copy never needs a secret to outlive its run.
         #[cfg(target_os = "macos")]
         let keychain: Arc<dyn Keyring> = if rig {
             Arc::new(secrets::RigFileKeychain::open(ns, switches.keys_file.clone().unwrap_or_default()).map_err(|e| refused(&format!("The test copy's keyring file could not be opened: {e}")))?)
@@ -224,7 +246,20 @@ impl RustCore {
             // (-34018), which the owner met on main47 as "L'un des droits requis n'est pas présent".
             Arc::new(secrets::Keychain::with_sync(ns, secrets::SyncMode::LocalOnly))
         };
-        #[cfg(not(target_os = "macos"))]
+        // round 13: the iPhone's production copy keeps its passwords in the iPhone's Keychain (this device only, never iCloud: secrets
+        // device_item.rs), so an account added on the phone still works after the app is closed and opened again. The test copy keeps
+        // them in memory, unless its launch names WHOOSH_CORE_DEVICE_KEYCHAIN=1: then the same store under the rig namespace, so a
+        // relaunch proof on the simulator makes no production item (only the rig copy reads the variable).
+        #[cfg(all(target_os = "ios", not(feature = "test-hooks")))]
+        let keychain: Arc<dyn Keyring> = if !rig { Arc::new(secrets::DeviceKeychain::new(ns)) } else { Arc::new(secrets::MemoryKeychain::new(ns)) };
+        #[cfg(all(target_os = "ios", feature = "test-hooks"))]
+        let keychain: Arc<dyn Keyring> =
+            if !rig || std::env::var("WHOOSH_CORE_DEVICE_KEYCHAIN").as_deref() == Ok("1") {
+                Arc::new(secrets::DeviceKeychain::new(ns))
+            } else {
+                Arc::new(secrets::MemoryKeychain::new(ns))
+            };
+        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
         let keychain: Arc<dyn Keyring> = Arc::new(secrets::MemoryKeychain::new(ns));
         let check = if rig { CheckServers::from_env() } else { None };
         let http = Arc::new(AuthorityHttp::new());
@@ -240,16 +275,19 @@ impl RustCore {
         crate::bodies::set_store_raw(mutant == Mutant::BodyStoredRaw);
         // fix-core (f4e1fbe8), the hidden check only: `WHOOSH_CORE_CHECK_CONDITIONS=battery:<percent>` and/or `heat` (comma between) put this core in the state the shell
         // reports on a Mac on battery or under heat, so a bundle can show the crawl's pause without a battery of its own (crawl.rs `conditions_from_check`)
+        #[cfg(feature = "test-hooks")]
         if let Some(c) = rig.then(|| std::env::var("WHOOSH_CORE_CHECK_CONDITIONS").ok()).flatten().and_then(|v| crate::bodies::crawl::conditions_from_check(&v)) {
             core.deps.bodies.pin_conditions(c);   // fix-realcore round 12: the shell's later reading of the Mac no longer replaces it
         }
         core.start_stored_accounts();
         // delta 18, the hidden check only: the import the first-start step will start, run once on a fixture folder (check_import.rs)
         core.import.set_never_store(mutant == Mutant::ImportNeverStores);
+        #[cfg(feature = "test-hooks")]
         if let Some(home) = rig.then(|| std::env::var("WHOOSH_CORE_CHECK_IMPORT").ok()).flatten() {
             crate::check_import::run(core.import.clone(), core.store.clone(), home.into());
         }
         // search-forms, the hidden check only: the "consultant"/"consultants" mail pair (search_cmd.rs CHECK_PAIR)
+        #[cfg(feature = "test-hooks")]
         if rig && std::env::var("WHOOSH_CORE_CHECK_SEARCH").as_deref() == Ok("1") {
             search_cmd::check_seed(core.store.clone(), core.deps.bodies.clone());
         }
@@ -447,9 +485,14 @@ impl RustCore {
             DetectorSlot::Production { mutant, check, built } => {
                 if let Some(found) = check.as_ref().and_then(|c| c.answer(email, on_step)) { return Ok(found); }
                 let d = built.get_or_init(|| {
-                    let http = autoconfig::adapters::http_reqwest::ReqwestHttp::new()?;
-                    let dns = autoconfig::adapters::dns_hickory::HickoryDns::new()?;
-                    let probe = autoconfig::adapters::tls_probe::TlsProbe::new()?;
+                    // detect-ios point 1: the part that did not start leads the error, before the unit separator; detect_provider
+                    // writes the part to core.log and shows the error's words after the separator (the same sentence as before)
+                    let (http, dns, probe) = autoconfig::start_parts(
+                        autoconfig::adapters::http_reqwest::ReqwestHttp::new,
+                        // detect-ios E1: the system's own DNS service on the iPhone, HickoryDns everywhere else (platform_dns.rs)
+                        autoconfig::adapters::platform_dns::PlatformDns::new,
+                        autoconfig::adapters::tls_probe::TlsProbe::new,
+                    ).map_err(|(part, e)| format!("{}{}{e}", part.as_str(), crate::log::DETECT_PART_SEPARATOR))?;
                     Ok(match mutant {
                         Mutant::None | Mutant::SyncNeverStores | Mutant::FlowNeverFiles | Mutant::ImportNeverStores | Mutant::ActNeverWritesBack | Mutant::BodyFetchSync | Mutant::SearchNeverAnswers | Mutant::ReplyIgnoresStore | Mutant::CrawlNeverRuns | Mutant::RuleCountsZero | Mutant::BodyStoredRaw => Box::new(autoconfig::Detector::new(http, dns, probe)) as Box<dyn Detect>,
                         Mutant::NoMailRecord => Box::new(autoconfig::Detector::new(http, NoMailRecord(dns), probe)),
@@ -601,7 +644,10 @@ impl WhooshCore for RustCore {
         match command {
             Command::AddAccountConfigured { address, display_name, config, password } => self.add_account(address, display_name, config, password),
             Command::SetOAuthClient { account_draft_id, provider, client_id } => self.sign_in.set_client(&account_draft_id, provider, &client_id),
-            Command::StartOAuthSignIn { account_draft_id } => self.sign_in.start(&account_draft_id),
+            // A208: with the stored accounts: a sign-in again uses the account's own client ID and, once Done, resumes its sync (sign_in/in_app.rs)
+            Command::StartOAuthSignIn { account_draft_id } => self.sign_in.start_for(&account_draft_id, &self.store.sync_accounts().unwrap_or_default()),
+            // A208: the phone's sign-in by the app's own address, StartOAuthSignInInApp and FinishOAuthSignIn (sign_in/in_app.rs)
+            c if crate::sign_in::in_app::is_command(&c) => self.sign_in.run_in_app_for(c, &self.store.sync_accounts().unwrap_or_default(), &crate::log::path_beside(self.store.path())),
             // delta 17: the label flow's six commands (cards, AI inputs, fallback, chains), on the store
             c if crate::label_flow::is_flow_command(&c) => {
                 // round 11: a changed step 1 or AI step judges the label's waiting mails now, in the background
@@ -653,7 +699,12 @@ impl WhooshCore for RustCore {
             Command::Undo if crate::notes_cmds::newest_is_note(&self.store) => crate::notes_cmds::undo(&self.store),
             Command::Undo => { if let Some(e) = self.act.newest_undo() { if let Err(w) = self.store.forget_server_copies_of_undo(&e) { eprintln!("undo: the server copies stayed listed: {w}"); } } self.act.run(Command::Undo) }
             // engine-act-r4: Enter on a row opens its thread; every message of it is marked read, no undo entry (actions_bridge.rs `open_thread`)
-            Command::OpenThread { thread_id } => self.act.open_thread(&thread_id),
+            Command::OpenThread { thread_id } => {
+                // A208 (grant 24): opening a thread looks at its account's Sent folder once (sync.rs `look_soon`, held off by SYNC_SENT_OPEN_GAP_S);
+                // the act never waits for the look: its result arrives by the usual events
+                if let Ok(Some(t)) = self.store.thread(&thread_id) { let _ = sync::look_soon(&t.account_id); }
+                self.act.open_thread(&thread_id)
+            }
             // engine-act-r6 round 2 (contracts delta 22): the files of a draft, and Forward carrying the original's files (draft_files.rs)
             Command::AddDraftAttachment { draft_id, source } => crate::draft_files::add(&self.store, &draft_id, source),
             Command::RemoveDraftAttachment { draft_id, attachment_id } => crate::draft_files::remove(&self.store, &draft_id, &attachment_id),
@@ -741,7 +792,8 @@ impl WhooshCore for RustCore {
     fn inbox_rows(&self, query: InboxQuery, rows: u32) -> Vec<InboxRow> {
         // sync-words: opening the list of an account (its filter, or an account set) is the owner's action on it: a failed account
         // is synced again at once instead of at the end of its SYNC_BACKOFF_MAX_MS wait. Nothing happens for a healthy account.
-        if let Some(named) = query_accounts(query.clone()) { for a in &named { sync::retry_now(a); } }
+        // A208: once per failure (sync.rs `retry_on_list_read`): the list is re-read on every core change event, a failure included.
+        if let Some(named) = query_accounts(query.clone()) { for a in &named { sync::retry_on_list_read(a); } }
         // engine-act: the Outbox mailbox lists the open outbox entries (the fixture's entryRows)
         if query.mailbox == Some(Mailbox::Outbox) { return reads::outbox_rows(&self.store, &self.act.mail.open_entries(), &query); }
         // real-folders: a smart folder's list is its saved search (smart_folder_cmds.rs); reads::inbox answers none for it
@@ -843,9 +895,20 @@ impl WhooshCore for RustCore {
             let step = map::step(s);
             self.emit(StreamKind::SyncStatus, CoreEvent::DetectionProgress { address: address.clone(), number, progress: DetectionProgress { step, found: false, words: step.words().to_string() } });
         };
-        match self.run_detect(&address, &mut on_step) {
-            Ok(r) => map::detection(r),
-            Err(e) => DetectionResult::new(DetectionOutcome::Refused { words: format!("The app could not start looking up mail settings ({e}). Use Manual setup.") }, vec![], false, None),
+        // detect-ios point 1: one core.log line per detection, class words only (autoconfig trace.rs); never the address
+        let started = std::time::Instant::now();
+        let (ran, trace) = autoconfig::trace::capture(|| self.run_detect(&address, &mut on_step));
+        let log = crate::log::path_beside(self.store.path());
+        match ran {
+            Ok(r) => {
+                crate::log::log_line(&log, &autoconfig::trace::line(&trace, &r, started.elapsed().as_millis()));
+                map::detection(r)
+            }
+            Err(e) => {
+                let (part, words) = e.split_once(crate::log::DETECT_PART_SEPARATOR).unwrap_or(("unknown", e.as_str()));
+                crate::log::log_line(&log, &format!("detect: not-started part={part} ms={}", started.elapsed().as_millis()));
+                DetectionResult::new(DetectionOutcome::Refused { words: format!("The app could not start looking up mail settings ({words}). Use Manual setup.") }, vec![], false, None)
+            }
         }
     }
     fn oauth_sign_in_state(&self, account_draft_id: String) -> OAuthSignInState { self.sign_in.state(&account_draft_id) }
@@ -859,6 +922,7 @@ impl WhooshCore for RustCore {
             .or_else(|| crate::draft_files::state(&self.store, &path))
             .or_else(|| crate::check_tabs::state(&path))   // fix-realcore round 10: rig/builtin_tabs_dropped
             .or_else(|| (path == "background/pause").then(|| self.deps.bodies.pause_state()))   // fix-realcore round 13: the engine's own pause
+            .or_else(|| (path == "index/pace").then(|| format!("\"{}\"", self.deps.bodies.indexer.pace_line(self.deps.bodies.paused()))))   // IX1 (LM helper): the index's state and pace, one line of numbers
             // fix-realcore round 15: one outbox entry's sending state (queued, sending, retrying with the next try, failed with its step, sent)
             .or_else(|| match path.split('/').collect::<Vec<_>>().as_slice() { ["outbox", id, "send_state"] => self.act.mail.send_state(id), _ => None })
             .or_else(|| (path == "outbox/open").then(|| self.act.mail.open_states()))
@@ -888,6 +952,7 @@ impl WhooshCore for RustCore {
             // (before state_extra: an edited tab's name wins over the label's)
             .or_else(|| crate::settings_cmds::state(&self.store, &path))
             // gap-engine-state: mcp_grant/<app>, split_tab/<tab>/name, smart_folder/<folder>/count (state_extra.rs)
+            .or_else(|| crate::sync_state::state(&self.deps, &path))   // root round 16h: sync/<account>/folder/<role> (sync_state.rs)
             .or_else(|| state_extra::state(&self.store, &path))
             .or_else(|| state_headers::state(&self.store, &path))
             .or_else(|| crate::label_flow::state(&self.store, &path, &|| self.filing_ai()).flatten())
@@ -941,5 +1006,21 @@ impl WhooshCore for RustCore {
     fn unsubscribe(&self, subscription: u64) {
         { let mut g = match self.sinks.lock() { Ok(g) => g, Err(p) => p.into_inner() }; g.1.remove(&subscription); }
         if let Some(s) = self.store_subs.lock().unwrap_or_else(|e| e.into_inner()).remove(&subscription) { self.store.unsubscribe(s); }
+    }
+    /// Unit P2 (the phone's pull): every asked account's listening connection checks its inbox now (sync.rs `check_now`), bound by
+    /// REFRESH_WAIT_S. Ruling P2.8: a plain blocking call. Everything, the account list's read included, runs on the core's own runtime;
+    /// the caller's thread waits on a channel's blocking receive (never a block_on from inside the runtime) for at most REFRESH_WAIT_S,
+    /// the bound `check_now` keeps. Never call it on the main thread nor on the core's runtime.
+    fn check_server_now(&self, account_ids: Vec<String>) -> Vec<ServerCheckAnswer> {
+        let not_syncing = |ids: Vec<String>| ids.into_iter().map(|account_id| ServerCheckAnswer { account_id, outcome: ServerCheck::NotSyncing }).collect::<Vec<_>>();
+        let Some(rt) = self.runtime.as_ref() else { return not_syncing(account_ids) };
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (deps, asked) = (self.deps.clone(), account_ids.clone());
+        rt.spawn(async move {
+            let bound = std::time::Duration::from_secs(contracts::constants::REFRESH_WAIT_S);
+            let _ = tx.send(sync::check_now(deps, asked, bound).await);
+        });
+        // a runtime shut down while the check waited drops the sender: the receive ends, and every account answers NotSyncing
+        rx.recv().unwrap_or_else(|_| not_syncing(account_ids))
     }
 }

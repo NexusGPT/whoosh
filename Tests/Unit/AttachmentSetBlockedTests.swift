@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// Owner, 2026-11-10 22:28, on a real mail: "this attachment is weird" (a file named whoosh-blocked.png, "Not on this Mac
+// Owner, 2026-11-10 22:28, on a real mail (a file named whoosh-blocked.png, "Not on this Mac
 // yet", on a mail that carried one blocked tracker and no file). The core replaces a blocked remote picture with
 // cid:whoosh-blocked; that placeholder names no part of the message, so it is never a file of the mail.
 

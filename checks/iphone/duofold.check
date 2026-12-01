@@ -1,0 +1,5 @@
+# The Duo's fold band (O5) and the half fold as one motion (ruling D1, 24 Nov 2026: no desk, no deck; a partly open Duo draws the opened layout).
+# TWO launches of one space and band, both RIG_SPACE=951x669 RIG_FOLD_BAND=455,0,40x669 and one DUOFOLD_BOXES file: the posed one
+# (RIG_POSE=half-open) and the flat one (no pose). Both draw the two panes around the band; closed-content-keeps-its-half compares their mail boxes.
+duofold|p|python3 checks/duofold-check.py
+duofold-flat|p|python3 checks/duofold-check.py --flat

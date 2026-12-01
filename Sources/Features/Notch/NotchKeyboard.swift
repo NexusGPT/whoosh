@@ -5,7 +5,7 @@ import AppKit
 /// (macos/Sources/Features/OneTerminal/NotchPanel.swift `takeKeyboard` / `releaseKeyboard`, by the owner, MIT).
 ///
 /// The panel is non-activating, so it can never become key on its own: the reply field would draw, take a click
-/// and swallow every letter (the owner's measured "I can't even type on the notch chat input"). So the reply asks:
+/// and swallow every letter (the owner's measured [words not kept]). So the reply asks:
 /// `take()` remembers the app that was in front, lets the panel become key and makes it key; `release()` drops the
 /// key status (ordering the panel out and straight back) and hands the front back to that app, by yielding to it,
 /// the one call measured to move the front reliably.

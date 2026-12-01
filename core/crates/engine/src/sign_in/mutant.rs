@@ -20,6 +20,8 @@ pub enum OAuthMutant {
     NoXoauth2OnImap,
     /// `oauth-add-refuses`: Add account still refuses an OAuth2 account (the slice 1 line).
     AddRefusesOauth2,
+    /// `oauth-no-resume` (A208): a sign-in again that ends Done does not ask the account's stopped sync to try again.
+    NoResume,
 }
 
 impl OAuthMutant {
@@ -27,12 +29,16 @@ impl OAuthMutant {
         match name {
             "oauth-never-waiting" => Self::NeverWaiting, "oauth-never-exchanges" => Self::NeverExchanges, "oauth-refresh-not-stored" => Self::RefreshNotStored,
             "oauth-common-tenant" => Self::CommonTenant, "oauth-no-xoauth2-imap" => Self::NoXoauth2OnImap, "oauth-add-refuses" => Self::AddRefusesOauth2,
+            "oauth-no-resume" => Self::NoResume,
             _ => Self::None,
         }
     }
 
     /// Read by the rig copy only (the caller checks `rig`).
+    #[cfg(feature = "test-hooks")]   // root round 15e (A204)
     pub fn from_env() -> Self { std::env::var("WHOOSH_CORE_MUTANT").map(|v| Self::from_name(v.trim())).unwrap_or(Self::None) }
+    #[cfg(not(feature = "test-hooks"))]
+    pub fn from_env() -> Self { Self::None }
 
     pub fn store(self, inner: Arc<dyn StoreSecret>) -> Arc<dyn StoreSecret> {
         if self == Self::RefreshNotStored { Arc::new(DropsRefresh(inner)) } else { inner }

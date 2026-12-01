@@ -1,0 +1,4 @@
+# The four swipes of a row (IP-swipes-1, -2, -4, -5, -6 and the source cases; IP-swipes-3 is the timing line, run alone).
+# swipes-timing is judged on the rig without --rig-act-delay-ms; its broken copy is the same launch with RIG_APP_ARGS='--fixture-core -AppleLanguages (en) -AppleLocale en_US --rig-act-delay-ms 60' (docs/lanes/swipes.md).
+swipes|p|python3 checks/swipesphone-check.py
+swipes-timing|p|python3 checks/swipesphone-check.py --timing

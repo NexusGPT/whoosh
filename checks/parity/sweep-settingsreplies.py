@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """sweep-settingsreplies: the control sweep of Settings > Replies (`mac-settings-replies`: the six panes Auto draft, On demand, Sources, Retrieval, Voice,
-The prompt, and the page Which messages). Owner, 2026-11-11: "you haven't properly tested every button/feature".
+The prompt, and the page Which messages). Owner, 2026-11-11: [words not kept].
 
 ONE case per control: it clicks that control once through its door (`mac-settings-replies.<door>`, the ids RepliesDoors.swift and RepliesTextDoors.swift
 register and `mac-settings-replies.controls` lists), then reads the outcome twice, from the core (`core state reply/...`) and from what the pane draws

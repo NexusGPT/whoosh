@@ -22,7 +22,7 @@ use engine::RustCore;
 use store::NewMessage;
 
 const USER: &str = "owner@example.test";
-/// A ceiling on waits for background work, never a budget: the indexer runs at the OS background priority, and on a loaded Mac
+/// A ceiling on waits for background work, never a budget: the indexer runs at a low OS priority, and on a loaded Mac
 /// (load 57 measured in a full run) it gets little CPU by design.
 const WAIT: Duration = Duration::from_secs(120);
 /// The bar: any view or action answers in under 50 ms ("The objective is <50ms for any operation").
@@ -249,7 +249,7 @@ fn b_a_view_or_an_act_answers_under_50_ms_while_the_crawl_runs_on_a_300_ms_serve
         eprintln!("during the crawl, {kind}: best {best:?}, median {median:?}, worst {worst:?} (5 calls, load {load:.1})");
         if median >= AT_ONCE { over.push((kind, median)); }
     }
-    // the owner's bar ("The objective is <50ms for any operation") is judged on the median, and only on a quiet Mac: a loaded one
+    // the owner's bar is judged on the median, and only on a quiet Mac: a loaded one
     // measures the other processes, never this code
     if load > QUIET_LOAD {
         eprintln!("NOT JUDGED: load {load:.1} is over {QUIET_LOAD}");

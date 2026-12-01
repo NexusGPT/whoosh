@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The notch's open mail (owner's picks of 14 Nov 2026, docs/surfaces/mac-notch.md: "its word by default an a button to display full mail", "Full email
-load pictures by default"), driven in the hidden test copy on the test engine:
+"""The notch's open mail (owner's picks of 14 Nov 2026, docs/surfaces/mac-notch.md), driven in the hidden test copy on the test engine:
    words     a mail opens on its words; no reply starts and the notch takes no keyboard; the folded history is one named line
    reply     Reply starts the reply and folds the mail to one line; a card's Reply button opens with the reply started
    full mail a written mail has no Full mail button; a designed one has it with the picture count; the button shows the page, the line says what

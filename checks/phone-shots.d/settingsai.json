@@ -1,0 +1,356 @@
+[
+ {
+  "screen": "iphone-settings-ai",
+  "state": "decisions",
+  "drawing": 56,
+  "caption": "Screen 56 · Decisions: the engine choices, what Whoosh decides",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.decisions"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "My Mac decides",
+   "This iPhone decides",
+   "Coming soon",
+   "Which tab"
+  ],
+  "absent": [
+   "Laya",
+   "Local",
+   "on this Mac",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "agents",
+  "drawing": 58,
+  "caption": "Screen 58 · AI and agents",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.agents"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "AI and agents",
+   "Providers",
+   "New agent"
+  ],
+  "absent": [
+   "Keychain on this Mac",
+   "On this Mac",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "decisions-again",
+  "drawing": 56,
+  "caption": "Screen 56 · Decisions, opened a second time in the same launch (the first open of a launch drew blank)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.decisions"
+   ],
+   [
+    "click",
+    "iphone-settings-ai.key.way-out"
+   ],
+   [
+    "click",
+    "iphone-settings.row.decisions"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "My Mac decides",
+   "This iPhone decides",
+   "Coming soon",
+   "Which tab"
+  ],
+  "absent": [
+   "Laya",
+   "Local",
+   "on this Mac",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "replies",
+  "drawing": 59,
+  "caption": "Screen 59 · Replies",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.replies"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "Replies",
+   "Shared material",
+   "Search prompt",
+   "Auto draft",
+   "On demand"
+  ],
+  "absent": [
+   "Providers",
+   "New agent",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "sources",
+  "drawing": 61,
+  "caption": "Screen 61 · Sources, per account",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.replies"
+   ],
+   [
+    "click",
+    "iphone-settings-ai.replies.sources"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "Sources",
+   "on this iPhone",
+   "Calendars"
+  ],
+  "absent": [
+   "On my Mac",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "search",
+  "drawing": 62,
+  "caption": "Screen 62 · Search in Settings",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.search"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "Search by meaning",
+   "Search model",
+   "mails ready"
+  ],
+  "absent": [
+   "Providers",
+   "New agent",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "decision-page",
+  "drawing": 57,
+  "caption": "Screen 57 · a decision page: the ordered list, Add a rule, Run it",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.decisions"
+   ],
+   [
+    "click",
+    "iphone-settings-ai.decisions.page.which-tab"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "Which tab",
+   "Rule",
+   "Otherwise",
+   "Run it"
+  ],
+  "absent": [
+   "On this Mac",
+   "from my Mac",
+   "Providers",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "search-prompt",
+  "drawing": 60,
+  "caption": "Screen 60 · a prompt, edited (Search prompt)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.replies"
+   ],
+   [
+    "click",
+    "iphone-settings-ai.replies.search-prompt"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "Search prompt",
+   "Try on a message"
+  ],
+  "absent": [
+   "On this Mac",
+   "from my Mac",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "reply-prompt",
+  "caption": "60 The reply prompt: Versions and Save",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.replies"
+   ],
+   [
+    "click",
+    "iphone-settings-ai.replies.prompt"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "The prompt",
+   "Versions",
+   "Try on a message"
+  ],
+  "absent": [
+   "On this Mac",
+   "from my Mac",
+   "Devices"
+  ]
+ },
+ {
+  "screen": "iphone-settings-ai",
+  "state": "decisions-corrections",
+  "drawing": 56,
+  "caption": "Screen 56 · Decisions with corrections: the count and the two links",
+  "steps": [
+   [
+    "fixture",
+    "corrections",
+    "which-tab",
+    "3",
+    "laura@example.com"
+   ],
+   [
+    "fixture",
+    "examples",
+    "35"
+   ],
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.decisions"
+   ]
+  ],
+  "want": "iphone-settings-ai",
+  "must": [
+   "My Mac decides",
+   "Corrections",
+   "3 corrections",
+   "Make a rule from these",
+   "Refit the model"
+  ],
+  "absent": [
+   "Laya",
+   "Local",
+   "on this Mac",
+   "Devices"
+  ]
+ }
+]

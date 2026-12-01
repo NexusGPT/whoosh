@@ -16,6 +16,12 @@ public actor IdleHolder<Value: Sendable> {
     private let autoSweep: Bool
     public private(set) var loadCount = 0
     public private(set) var unloadCount = 0
+    #if os(iOS)
+    /// UNIT LM1 S3a: uses running now, and an unload asked while one ran (it happens when the last use ends). The phone only: the Mac's
+    /// holder is the same as before (its callers: GemmaEmbedder, ModelResidency for the Mac's language and decision models).
+    private var inUse = 0
+    private var dropAfterUse = false
+    #endif
 
     /// - Parameters:
     ///   - now: the clock; tests pass a fake one.
@@ -62,7 +68,16 @@ public actor IdleHolder<Value: Sendable> {
     public func use<R: Sendable>(load: @escaping @Sendable () async throws -> Value,
                                  _ body: @Sendable (Value) async throws -> R) async throws -> R {
         let v = try await get(load: load)
+        #if os(iOS)
+        inUse += 1
+        defer {
+            inUse -= 1
+            touch()
+            if dropAfterUse, inUse == 0 { dropAfterUse = false; if value != nil { drop() } }
+        }
+        #else
         defer { touch() }
+        #endif
         return try await body(v)
     }
 
@@ -81,6 +96,27 @@ public actor IdleHolder<Value: Sendable> {
         return true
     }
 
+    #if os(iOS)
+    /// UNIT LM1 S3a: lets the value go now, whatever its idle time (one model in memory at a time on the phone; the system's memory warning).
+    /// A use running now keeps it to its end: the value goes when the last use ends (false here, the drop then follows). The next use loads it
+    /// again, as the first one did.
+    @discardableResult
+    public func unloadNow() -> Bool {
+        guard value != nil else { return false }
+        if inUse > 0 { dropAfterUse = true; return false }
+        drop()
+        return true
+    }
+
+    private func drop() {
+        value = nil
+        dropAfterUse = false
+        unloadCount += 1
+        sweeper?.cancel()
+        sweeper = nil
+        onUnload()
+    }
+    #endif
     /// One sleeping task, woken when the idle time could be up; it sleeps again for the remainder if the value was used meanwhile.
     private func scheduleSweep() {
         guard autoSweep, sweeper == nil else { return }

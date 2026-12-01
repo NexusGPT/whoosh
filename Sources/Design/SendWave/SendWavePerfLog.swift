@@ -9,13 +9,19 @@ import Foundation
 @MainActor
 enum SendWavePerfLog {
     static var file: URL {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         if let p = SendWaveCenter.env["WHOOSH_SENDWAVE_PERF"] { return URL(fileURLWithPath: p) }
+        #endif
         return ModelsFolder.whooshRoot().appendingPathComponent("perf/sendwave.jsonl")
     }
 
     static func write(_ r: SendWaveCenter.Run) {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard AppModel.shared.host.kind == .fixture || SendWaveCenter.env["WHOOSH_SENDWAVE_PERF"] != nil,
               r.state == .done || r.state == .interrupted else { return }
+        #else
+        guard AppModel.shared.host.kind == .fixture, r.state == .done || r.state == .interrupted else { return }
+        #endif
         #if os(macOS)
         let hidden = HiddenRig.isOn
         #else

@@ -2,7 +2,7 @@
 import AppKit
 import Quartz
 
-/// The hidden rig's Quick Look (owner 16:30: "stop the preview opening EVER"): the system panel is never created or
+/// The hidden rig's Quick Look (owner 16:30): the system panel is never created or
 /// shown; the controller keeps what it would show (the items, the index) and the socket reads it from
 /// `mac-main.attachments.panel`. Keys, the selection, steps and the wait for a download behave as on a visible copy.
 extension QuickLookController {

@@ -1,0 +1,2 @@
+# The people part (IP-people-1, docs/TEST-PLAN.md): the people list (49), a person's page with Merge (50), the notes list (51). One phone launch, the welcome left by RIG_LEAVE_WELCOME=1.
+people|p|python3 checks/peoplephone-check.py

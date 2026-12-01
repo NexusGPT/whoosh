@@ -222,7 +222,7 @@ private func row(_ id: String, _ subject: String, from: String = "", sender: Str
     // changed with SPEC A150 (commit c19eb14d7, 2026-11-11): the list is matches, related, then ONE closed line; the three meaning-only hits carry no
     // related mark, so they are the rest: not listed (closeCount, the listed non-matches, is 0) and counted behind the closed line (restCount 3)
     #expect(s.exactCount == 2 && s.closeCount == 0 && s.restCount == 3 && s.relatedCount == 0)
-    // changed on the owner's words, 2026-11-11: "makes no sense to have 1 match every time" (the line read "1 match · 182 close in meaning"):
+    // changed on the owner's words, 2026-11-11 (the line read "1 match · 182 close in meaning"):
     // the count line says the matches alone, and the other mails are told apart by the divider, with no second number (SPEC A149)
     let line = LanguagePin.with("en") { SearchMacModel.countLine(s.matchedConversations) }
     #expect(line == "2 matches")

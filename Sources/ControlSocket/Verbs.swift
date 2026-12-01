@@ -3,13 +3,19 @@ import Foundation
 import AppKit
 #endif
 
+#if os(macOS) || DEBUG   // root round 15e: the verbs exist only where the socket does (the Mac, every Debug test copy); a Release iPhone build has neither
 /// Every socket verb, in one registry written complete at the root commit (docs/CONTROL-SOCKET.md).
 /// Features never add a verb: they register rows, keys and clicks (FeatureModule), which these verbs reach.
 @MainActor
 public enum ControlVerbs {
     typealias Handler = (AppModel, [String]) throws -> [String: Any]
 
+    #if os(iOS)
+    // duo-panes (A4, M1): the phone's `layout space`, in its own file; the Mac's table stays as it was
+    static let all: [String: Handler] = WindowVerbs.all.merging(base) { $1 }.merging(PhoneLayoutVerb.all) { $1 }
+    #else
     static let all: [String: Handler] = WindowVerbs.all.merging(base) { $1 }
+    #endif
 
     private static let base: [String: Handler] = [
         "type": { m, a in
@@ -41,16 +47,43 @@ public enum ControlVerbs {
         "click": { m, a in
             guard let ax = a.first else { throw ControlFailure("click needs an ax-id") }
             guard let c = Registrations.click(ax) else { throw ControlFailure("nothing to click at \(ax)") }
+            RigClickLog.note(ax)   // a test copy with WHOOSH_CLICK_LOG only: the id, for the count of controls no check clicks
+            // the ACT's own clock zero (the lead, motion-q18: every opening a socket click started read at_ms -1, the zero being a finger's
+            // press only): the door's call is the act, whoever calls it (cover_events, cover_press_*_ms)
+            PhoneActClock.noted(ax)
             try InteractionProbe.run {
                 guard c(m) else { throw ControlFailure("\(ax) did nothing") }
             }
             return [:]
+        },
+        // trial/root-settle: `stack system-back` and `stack system-previous` play the system's writes through the stack's binding (PhoneStackPace): the
+        // handed path minus its top, and the path handed before the last one. The writes, not a finger's swipe. This file is compiled for test copies only.
+        "stack": { _, a in
+            switch a {
+            case ["system-back"]: return ["path": PhoneStackPace.shared.systemBackForTest(router: PhoneRouter.shared)]
+            case ["system-previous"]: return ["path": PhoneStackPace.shared.systemPreviousForTest(router: PhoneRouter.shared)]
+            // round 16ab: the empty path (Mailboxes alone), the shorter write a replace can leave (a reset from a screen pushed on Mailboxes)
+            case ["system-empty"]: return ["path": PhoneStackPace.shared.systemEmptyForTest(router: PhoneRouter.shared)]
+            // 20 Nov: the system's screen really goes back, then its stale write (merge 21's contacts record)
+            case ["system-pop-stale"]: return ["path": PhoneStackPace.shared.systemPopStaleForTest(router: PhoneRouter.shared)]
+            // unit N1.7: the net after every hand (PhoneStackReconcile, N1.6) off or on, so one build measures the walk both ways; on by default
+            case ["net", "off"]: PhoneStackReconcile.shared.netOn = false; return ["net": false]
+            case ["net", "on"]: PhoneStackReconcile.shared.netOn = true; return ["net": true]
+            default:
+                // a person's swipe back inside the settle time: the system's write `ms` after the forced pop (the reconcile must draw the page again)
+                if a.count == 2, a[0] == "system-pop-stale", let ms = Int(a[1]) {
+                    return ["path": PhoneStackPace.shared.systemPopStaleForTest(router: PhoneRouter.shared, delayMs: ms)]
+                }
+                throw ControlFailure("usage: stack system-back|system-previous|system-empty|system-pop-stale [ms]|net off|net on")
+            }
         },
         "rows": { m, a in
             guard let ax = a.first else { throw ControlFailure("rows needs an ax-id") }
             #if os(macOS)
             if ax == KeyEventVerb.rowId { return ["rows": [KeyEventVerb.row()]] }
             #endif
+            if ax == "iphone-root.stack" { return ["rows": [PhoneStackPace.shared.row(router: PhoneRouter.shared)]] }   // root round 16h: the stack's own moves
+            if ax == PhoneNavTrace.rowId { return ["rows": PhoneNavTrace.rows()] }   // unit N1 round 1: who last wrote the phone's screen word, the search layer, the stack (PhoneNavTrace)
             guard let source = Registrations.rowSource(ax) else { throw ControlFailure("no rows at \(ax)") }
             return ["rows": try source(m)]
         },
@@ -113,6 +146,8 @@ public enum ControlVerbs {
         },
         "fixture": { m, a in try FixtureVerbs.run(m, a) },
         "verbs": { _, _ in ["verbs": all.keys.sorted()] },
+        // every id that answers a click in the current state, with its feature (checks/control-coverage.py)
+        "targets": { _, _ in ["targets": Registrations.clickIds.map { ["ax": $0.ax, "feature": $0.feature] }] },
     ]
 
     public static func handle(_ line: String) -> String {
@@ -129,19 +164,31 @@ public enum ControlVerbs {
         }
     }
 }
+#endif
 
+#if os(macOS) || DEBUG   // root round 15: no socket in a Release iPhone build (the Mac and every Debug test copy keep it)
 /// Starts the socket once, at the first window, when the rig set $WHOOSH_SOCKET_DIR.
 @MainActor
 public enum ControlBootstrap {
     private static var server: ControlServer?
     public static func startOnce() {
         guard server == nil else { return }
+        MainThreadCPU.noteMainThread()   // the speed probe reads the main thread's own processor time for each socket event
+        #if os(iOS)
+        // unit A2.6: a test copy's verb starts only when the list's background read rests (bounded, then a refusal in words)
+        let s = ControlServer { line in
+            if let words = PhoneJobIdle.shared.wait(seconds: 5) { return ControlReply.fail(words) }
+            return DispatchQueue.main.sync { MainActor.assumeIsolated { ControlVerbs.handle(line) } }
+        }
+        #else
         let s = ControlServer { line in
             DispatchQueue.main.sync { MainActor.assumeIsolated { ControlVerbs.handle(line) } }
         }
+        #endif
         do { try s?.start(); server = s } catch { FileHandle.standardError.write(Data("control socket failed: \(error)\n".utf8)) }
     }
 }
+#endif
 
 #if os(macOS)
 /// hid-compose rounds 11 and 14 (rig only: the socket exists only on a test copy). A socket verb is not an NSEvent. The window undo manager

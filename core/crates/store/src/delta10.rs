@@ -319,6 +319,28 @@ fn attachments_of(conn: &Connection, message_id: &str) -> Result<Vec<AttachmentF
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
+/// Unit A2: the file a row's `local_path` names on THIS device. A relative path is joined to the current data folder (None when no file is
+/// there). An absolute path whose file exists is handed out as it is (the Mac's rows). An absolute path whose file is gone, in the store's
+/// own layout (tail `attachments/<folder key>/<file>`, the engine's `write_file`), was written under the data folder of an earlier install
+/// (an iPhone's app folder moves at each install): it is tried again under the current data folder by that tail; found: that path, not
+/// found: None ("not on this device"). An absolute path in no such layout is not a file the store kept: it is handed out as it is (as
+/// before: core/crates/store/tests/delta10.rs:74-79 holds it). At most two `stat`s, no read of the file.
+fn file_now(data_dir: &std::path::Path, stored: &str) -> Option<String> {
+    use std::path::{Component, Path};
+    let path = Path::new(stored);
+    let found = |p: std::path::PathBuf| p.is_file().then(|| p.to_string_lossy().into_owned());
+    if path.is_relative() {
+        if stored.is_empty() || path.components().any(|c| !matches!(c, Component::Normal(_))) { return None; }
+        return found(data_dir.join(path));
+    }
+    if path.is_file() { return Some(stored.to_string()); }
+    let names: Vec<&std::ffi::OsStr> = path.components().filter_map(|c| match c { Component::Normal(s) => Some(s), _ => None }).collect();
+    match names.as_slice() {
+        [.., top, key, file] if top.to_str() == Some("attachments") => found(data_dir.join("attachments").join(key).join(file)),
+        _ => Some(stored.to_string()),
+    }
+}
+
 fn catalog_of(conn: &Connection, message_ids: &[String]) -> Result<Vec<CatalogRow>, StoreError> {
     let mut st = conn.prepare_cached(
         "SELECT a.message_id, a.id, a.file_name, a.mime_type, a.local_path, c.attachment_id IS NOT NULL, coalesce(a.extracted_text, '')
@@ -427,8 +449,20 @@ impl Store {
     pub fn reply_reminders_fire(&self, now_ms: i64) -> Result<Vec<String>, StoreError> { self.write(move |ctx| ctx.reply_reminders_fire(now_ms)) }
     /// The List-Unsubscribe URLs in header order, and whether one-click was offered (`contracts::unsubscribe_method_from` picks).
     pub fn list_unsubscribe(&self, message_id: &str) -> Result<(Vec<String>, bool), StoreError> { let id = message_id.to_string(); self.read(move |c| list_unsubscribe_of(c, &id)) }
-    /// The message's attachments with name, MIME type, size and the local path once downloaded.
-    pub fn attachments(&self, message_id: &str) -> Result<Vec<AttachmentFile>, StoreError> { let id = message_id.to_string(); self.read(move |c| attachments_of(c, &id)) }
+    /// The message's attachments with name, MIME type, size and the local path once downloaded. Unit A2: `local_path` names the file under
+    /// the CURRENT data folder, or is None when the file is on no path of this device (`attachment_file`). The disk is looked at after the
+    /// read, outside the reader's lock.
+    pub fn attachments(&self, message_id: &str) -> Result<Vec<AttachmentFile>, StoreError> {
+        let id = message_id.to_string();
+        let mut files = self.read(move |c| attachments_of(c, &id))?;
+        for f in &mut files { f.local_path = f.local_path.take().and_then(|p| self.attachment_file(&p)); }
+        Ok(files)
+    }
+    /// Unit A2: the file a stored `local_path` names on this device now (see `file_now`), or None. The data folder is the folder of the
+    /// store's file, as the engine's `data_dir` reads it.
+    pub fn attachment_file(&self, stored: &str) -> Option<String> {
+        file_now(self.path().parent().unwrap_or_else(|| std::path::Path::new(".")), stored)
+    }
 }
 
 /// The attachment index's door: rows written through the store's writer, read through its reader.

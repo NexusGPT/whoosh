@@ -8,7 +8,10 @@ use store::{NewMessage, Store};
 pub struct TempDb(pub PathBuf);
 impl TempDb {
     pub fn new(tag: &str) -> TempDb {
-        let dir = std::env::temp_dir().join(format!("whoosh-store-{tag}-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        // TN1: a number per folder of this program beside the clock (two tests on two threads drew one name under load)
+        static NEXT_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("whoosh-store-{tag}-{}-{n}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&dir).unwrap();
         TempDb(dir.join("whoosh.db"))
     }

@@ -1,0 +1,735 @@
+[
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-1",
+  "drawing": "1",
+  "caption": "Screen 1 · Welcome, step 1 of 10",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Welcome to",
+   "Whoosh",
+   "All your inboxes in one fast, quiet app",
+   "Step 1 of 10",
+   "Skip",
+   "Continue"
+  ],
+  "absent": [
+   "window",
+   "this Mac"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-2",
+  "drawing": "2",
+  "caption": "Screen 2 · Search, the try-it: boat found by meaning, the keyboard down by the field's Done, the card back (drawing 2)",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.try.field"
+   ],
+   [
+    "type",
+    "boat"
+   ],
+   [
+    "click",
+    "iphone-welcome.try.done"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Find it by what it means",
+   "Try it: type a word.",
+   "The field at the foot opens search from anywhere",
+   "Found by meaning: boat ≈ Sailing club",
+   "Sample mail",
+   "Step 2 of 10"
+  ],
+  "absent": [
+   "⌘K",
+   "this Mac"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-3",
+  "drawing": "3",
+  "caption": "Screen 3 · Swipes, each named under its sign",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Two swipes do most of it",
+   "swipe right",
+   "swipe left",
+   "Remind",
+   "Step 3 of 10"
+  ],
+  "absent": [
+   "Five keys do most of it",
+   "J and K"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-4-mac",
+  "drawing": "4",
+  "caption": "Screen 4 · Labels, a Mac paired: the Mac's model picks",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Your rules first, then the model",
+   "When none does, the model on your Mac picks.",
+   "on your Mac",
+   "Step 4 of 10"
+  ],
+  "absent": [
+   "model on this iPhone",
+   "this Mac"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-5-mac",
+  "drawing": "5",
+  "caption": "Screen 5 · Privacy, a Mac paired",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Your mail stays on your devices",
+   "This iPhone",
+   "Your Mac",
+   "The model that sorts it lives on your Mac.",
+   "Nothing is sent to Microsoft or Google."
+  ],
+  "absent": [
+   "this Mac",
+   "model on this iPhone"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-6",
+  "drawing": "6",
+  "caption": "Screen 6 · Add your mail; the scan row marked Coming soon",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Add your mail",
+   "Email",
+   "Password",
+   "The password stays in this iPhone’s Keychain.",
+   "Scan the code from your Mac",
+   "Coming soon",
+   "6 of 10"
+  ],
+  "absent": [
+   "Install Whoosh on a Mac",
+   "this Mac’s Keychain"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-6-microsoft",
+  "drawing": "6b",
+  "caption": "Screen 6b · An own-domain address at Microsoft 365: the sign-in block",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.address"
+   ],
+   [
+    "type",
+    "assem.fixture@fernhill-works.example.test"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Add your mail",
+   "Use your organisation’s own ID",
+   "Sign in"
+  ],
+  "absent": [
+   "this Mac’s Keychain",
+   "How to get your app ID",
+   "Type the password"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-6-refused",
+  "drawing": "6b",
+  "caption": "Screen 6b · A wrong password refused, in words, with Details; the keyboard closed by the test door (drawing 6b: keyboard down)",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.address"
+   ],
+   [
+    "type",
+    "assem.fixture@fastmail.com"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.password"
+   ],
+   [
+    "type",
+    "wrong-password"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.continue"
+   ],
+   [
+    "wait",
+    "iphone-welcome.add"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-keyboard-down"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Add your mail",
+   "Details"
+  ],
+  "absent": [
+   "Step 7 of 10",
+   "this Mac’s Keychain"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-7-mac",
+  "drawing": "7",
+  "caption": "Screen 7 · AI, a Mac paired",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "What the AI may use",
+   "Laya, on your Mac.",
+   "Ready",
+   "Search by meaning",
+   "Writing and asking",
+   "Step 7 of 10"
+  ],
+  "absent": [
+   "On this iPhone, downloaded once.",
+   "model on this iPhone"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-8",
+  "drawing": "8",
+  "caption": "Screen 8 · Replies",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Replies written like you",
+   "Write a draft",
+   "When I ask",
+   "Sent and Inbox",
+   "My last 100 messages",
+   "Indexed on your devices. Nothing leaves them.",
+   "Step 8 of 10"
+  ],
+  "absent": [
+   "this Mac"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-8a",
+  "drawing": "8a",
+  "caption": "Screen 8a · Notifications, the last screen before the inbox",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Only what matters",
+   "4 updates",
+   "list only, no banner",
+   "Allow notifications",
+   "Skip",
+   "Step 9 of 10"
+  ],
+  "absent": [
+   "Import",
+   "this Mac"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-4-no-mac",
+  "drawing": "4",
+  "caption": "Screen 4 · Labels, no Mac paired: the rules sort",
+  "steps": [
+   [
+    "fixture",
+    "sync",
+    "none"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Your rules sort your mail on this iPhone now. The model step is off until you set it in Settings.",
+   "The model, off until you set it in Settings",
+   "Step 4 of 10"
+  ],
+  "absent": [
+   "on your Mac",
+   "Your Mac",
+   "model on this iPhone"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-5-no-mac",
+  "drawing": "5",
+  "caption": "Screen 5 · Privacy, no Mac paired",
+  "steps": [
+   [
+    "fixture",
+    "sync",
+    "none"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Your mail and the search index live on this iPhone. Two parts are optional",
+   "This iPhone"
+  ],
+  "absent": [
+   "Your Mac",
+   "on your Mac",
+   "model on this iPhone"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "step-7-no-mac",
+  "drawing": "7",
+  "caption": "Screen 7 · AI, no Mac paired",
+  "steps": [
+   [
+    "fixture",
+    "sync",
+    "none"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.continue"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "What the AI may use",
+   "Your rules sort your mail on this iPhone now. The model step is off until you set it in Settings.",
+   "off"
+  ],
+  "absent": [
+   "Laya, on your Mac.",
+   "on your Mac",
+   "model on this iPhone"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "scan-6a",
+  "drawing": "6a",
+  "caption": "Screen 6a · Behind the test door: the Mac's code, the camera explained",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-on"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.scan"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Scan the code from your Mac",
+   "On your Mac, open Whoosh and choose Move accounts to iPhone.",
+   "Hold the code from your Mac inside the frame.",
+   "Cancel",
+   "No Mac yet"
+  ],
+  "absent": [
+   "Coming soon"
+  ],
+  "welcome": true
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "scan-6a-refused",
+  "caption": "Screen 6a · Behind the test door: a code refused, in words (no drawing: the board draws 6a only; this state is built as the scan path stood, owner 19 Nov)",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-on"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.scan"
+   ],
+   [
+    "type",
+    "fixture:wrong"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "The code did not work",
+   "This code is not from your Mac.",
+   "Scan again",
+   "No Mac yet"
+  ],
+  "absent": [
+   "Coming soon",
+   "Your accounts"
+  ],
+  "welcome": true,
+  "drawing": "6a",
+  "note": "a refused code on the scanner: 6a is the nearest drawn frame (no frame of its own); the refusal sentence is the part's (WelcomeSteps.swift:37)"
+ },
+ {
+  "screen": "iphone-welcome-accounts",
+  "state": "scan-6a-arrived",
+  "caption": "Screen 6a · Behind the test door: the test engine's accounts arrived (no drawing; not reachable by a person while the transfer is not built)",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-on"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.scan"
+   ],
+   [
+    "type",
+    "fixture:valid"
+   ]
+  ],
+  "want": "iphone-welcome-accounts",
+  "must": [
+   "Your accounts",
+   "no password asked",
+   "Continue"
+  ],
+  "absent": [
+   "Coming soon",
+   "The code did not work"
+  ],
+  "welcome": true,
+  "drawing": "none",
+  "note": "the accounts arriving after the scan has no drawn frame (WelcomeScanViews.swift:54); read against 6a by hand"
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "step-10-rest",
+  "drawing": "8b·4",
+  "caption": "Step 10 · The veil lifted: the inbox at rest, after the motion ended (frame 8b·4; the motion is not pictured)",
+  "steps": [
+   [
+    "click",
+    "iphone-welcome.test-restart"
+   ],
+   [
+    "click",
+    "iphone-welcome.test-transfer-off"
+   ],
+   [
+    "click",
+    "iphone-welcome.skip"
+   ],
+   [
+    "click",
+    "iphone-welcome.add.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.continue"
+   ],
+   [
+    "click",
+    "iphone-welcome.allow"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Primary",
+   "Search"
+  ],
+  "absent": [
+   "Allow notifications",
+   "Only what matters",
+   "Step 9 of 10",
+   "Step 10 of 10"
+  ],
+  "welcome": true,
+  "note": "after Allow the veil lifts over the inbox; the tool's stillness loop waits for the motion to end. A picture mid-way (8b-1 to 8b-3) needs a fixed moment after the tap, which the runner cannot give: the quick start would have to hold the lift at a set time (a test door) before it is worth taking."
+ }
+]

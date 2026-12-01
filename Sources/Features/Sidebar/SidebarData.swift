@@ -26,7 +26,7 @@ struct SidebarLabelRow: Identifiable {
 
 @MainActor
 enum SidebarData {
-    /// LABEL_DEPTH_MAX (docs/CONSTANTS.md): the owner's "up to like 3-5 levels".
+    /// LABEL_DEPTH_MAX (docs/CONSTANTS.md): the owner's words.
     static let depthMax = WhooshConstants.LABEL_DEPTH_MAX
     /// The groups in the order the core's accounts first name them.
     static func groups(core: WhooshCore = CoreHost.shared.core) -> [String] {

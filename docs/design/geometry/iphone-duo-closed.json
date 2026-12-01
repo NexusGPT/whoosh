@@ -1,0 +1,15 @@
+{
+  "surface": "iphone-duo-closed",
+  "window": {
+    "w": 466,
+    "h": 678
+  },
+  "aspect": "466:678",
+  "density": 3,
+  "display": "LCD",
+  "pixels": {
+    "w": 1398,
+    "h": 2034
+  },
+  "source": "the iPhone Duo simulator profile, first built-in screen \"LCD\" (primary): 1398 x 2034 pixels at scale 3 (docs/lanes/duo-skill-read.md \"The Duo simulator model\"); the space the closed Duo gives the app. Test inputs only: the app reads no size (docs/DESIGN.md:188). Used by the later parts duo-b-rig and duo-b-poses; the standard 402x874 test phone cannot show it (RIG_SPACE larger than the screen is NOT JUDGED)"
+}

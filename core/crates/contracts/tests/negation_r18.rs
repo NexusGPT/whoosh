@@ -1,4 +1,4 @@
-//! Round 18 (owner, 13 Nov 07:30: "for the rule we shoudl have the actual rule (e.g., "Domain") and condition (is/is not) separately"): the negated twin of each text or
+//! Round 18 (owner, 13 Nov 07:30): the negated twin of each text or
 //! identity condition. `RuleCondition::Not { field, value }` holds exactly when its positive twin does not, and a blank value is refused like the positive form.
 //! MUTANTS (each must turn the test named red):
 //!   N1 label_tabs.rs `condition_matches`: the `Not` arm forgets the `!`                    -> every_negated_twin_is_the_opposite_of_its_positive_one, a_negated_rule_files_what_the_positive_one_leaves

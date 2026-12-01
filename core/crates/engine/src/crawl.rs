@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use contracts::constants::{ATTACHMENT_INDEX_BATTERY_MIN, BODY_PREFETCH_BATCH, EMBED_NOTIFY_MS};
+use contracts::constants::{ATTACHMENT_INDEX_BATTERY_MIN, BODY_PREFETCH_BATCH, EMBED_ARRIVAL_MIN_MAILS, EMBED_ARRIVAL_WAIT_S, EMBED_NOTIFY_MS};
 use contracts::{BodyCrawlPlace, CoreEvent, Embedder, FolderProgress, ReplySource, ReplySourceRef, ReplySyncProgress, StreamKind};
 use store::TableChange;
 
@@ -59,6 +59,8 @@ pub enum BackgroundPause {
     Heat,
     /// The owner acted in the last CRAWL_QUIET_MS.
     OwnerActive,
+    /// IX1a: the phone is in Low Power Mode (the owner's own word to the system, `set_low_power_mode`).
+    LowPower,
 }
 
 #[derive(Default)]
@@ -187,11 +189,89 @@ pub(crate) fn conditions_from_check(value: &str) -> Option<Conditions> {
     any.then_some(c)
 }
 
+/// IX1a (the lead's ruling of 29 Nov 12:17, form c): the phone's Low Power Mode, the process's one value. On, it holds the crawl and the
+/// indexer as heat does; there is no battery floor on the phone (its shell reads no battery).
+fn low_power() -> &'static AtomicBool { static L: AtomicBool = AtomicBool::new(false); &L }
+
+/// IX1a, form e: the phone's rest rule for every core of the process (indexer.rs `set_rest_after_acts_only`); off on the Mac.
+fn rest_after_acts_only() -> &'static AtomicBool { static R: AtomicBool = AtomicBool::new(false); &R }
+
+/// The phone's shell, at launch and at each `NSProcessInfoPowerStateDidChange`: Low Power Mode on or off. Generated Swift name:
+/// `setLowPowerMode(on:)`.
+#[uniffi::export]
+pub fn set_low_power_mode(on: bool) {
+    low_power().store(on, Ordering::SeqCst);
+    for b in live_cores() { b.rehold(); }
+}
+
+/// The phone's shell, at launch: no rest after an index step unless the owner acted within CRAWL_QUIET_MS. Generated Swift name:
+/// `setIndexRestAfterActsOnly(on:)`.
+#[uniffi::export]
+pub fn set_index_rest_after_acts_only(on: bool) {
+    rest_after_acts_only().store(on, Ordering::SeqCst);
+    for b in live_cores() { b.indexer.set_rest_after_acts_only(on); }
+}
+
+/// The phone's shell: the app leaves the screen (true) or comes back (false). A hold stops the indexer at its next mail; a release never
+/// lifts a hold by heat or Low Power Mode. Generated Swift name: `holdIndexForApp(held:)`.
+#[uniffi::export]
+pub fn hold_index_for_app(held: bool) {
+    for b in live_cores() { b.indexer.hold_for_app(held); }
+}
+
+/// UNIT LM1 S3b: the phone's shell, at the start (true) and the end (false) of an answer of its downloaded language model (PhoneMlxBackend):
+/// every core's index holds for the answer's time, counted apart from the app's hold. The crawl is not paused (mail download goes on).
+/// Generated Swift name: `holdIndexForAnswer(on:)`.
+#[uniffi::export]
+pub fn hold_index_for_answer(on: bool) {
+    for b in live_cores() { b.hold_for_answer(on); }
+}
+
+/// The phone's shell, at the move to the background (inside its background task): every core's indexer held, the mail in hand ended within
+/// `within_ms`, the meaning index written and its chunks marked (indexer.rs `commit_now`). True when every core did so in time. Generated
+/// Swift name: `indexCommitNow(withinMs:)`.
+#[uniffi::export]
+pub fn index_commit_now(within_ms: u64) -> bool {
+    live_cores().iter().fold(true, |all, b| b.indexer.commit_now(Duration::from_millis(within_ms)) && all)
+}
+
 /// The shell: the owner pressed a key or clicked in the app. The crawl makes no new server call for CRAWL_QUIET_MS.
 #[uniffi::export]
 pub fn note_owner_activity() {
     for b in live_cores() { b.note_owner_activity(); }
 }
+
+fn arrival_override() -> &'static Mutex<Option<(u64, u64)>> {
+    static O: std::sync::OnceLock<Mutex<Option<(u64, u64)>>> = std::sync::OnceLock::new();
+    O.get_or_init(|| Mutex::new(None))
+}
+
+/// Tests only: the arrival rule every later hand-over of the model gives the indexer, in place of the ledger's (None: the ledger's again).
+/// `Some((0, 0))` is "every mail at once", the rule the tests written before 17 Nov 2026 were written under.
+pub fn arrival_rule_for_tests(rule: Option<(u64, u64)>) { *lock(arrival_override()) = rule; }
+
+/// arrivals: the rule for mail that reaches an idle indexer (indexer.rs `batch_arrivals`): (mails that start a step, seconds the oldest waits).
+/// The owner's copy: the ledger's EMBED_ARRIVAL_MIN_MAILS and EMBED_ARRIVAL_WAIT_S. A rig copy takes every mail at once, as the hidden
+/// proofs written before 17 Nov 2026 expect, unless WHOOSH_EMBED_ARRIVAL_WAIT_S names the wait in seconds (and
+/// WHOOSH_EMBED_ARRIVAL_MIN_MAILS the count): the proof of this rule sets them.
+fn arrival_rule() -> (u64, u64) {
+    if let Some(rule) = *lock(arrival_override()) { return rule; }
+    if !crate::rig::is_rig_process() { return (EMBED_ARRIVAL_MIN_MAILS, EMBED_ARRIVAL_WAIT_S); }
+    rig_arrival_rule()
+}
+
+/// A rig copy's rule. Root round 15e (A204): the two test names exist only with the test hooks; without them a rig copy takes every mail
+/// at once, as with no variable set.
+#[cfg(feature = "test-hooks")]
+fn rig_arrival_rule() -> (u64, u64) {
+    let num = |k: &str| std::env::var(k).ok().and_then(|v| v.trim().parse::<u64>().ok());
+    match num("WHOOSH_EMBED_ARRIVAL_WAIT_S") {
+        Some(wait) => (num("WHOOSH_EMBED_ARRIVAL_MIN_MAILS").unwrap_or(EMBED_ARRIVAL_MIN_MAILS), wait),
+        None => (0, 0),
+    }
+}
+#[cfg(not(feature = "test-hooks"))]
+fn rig_arrival_rule() -> (u64, u64) { (0, 0) }
 
 /// The shell: the on-device embedding model the meaning index embeds with (None takes it away). Until it is given, the indexer
 /// keeps the word index only; once given, every stored body without vectors is embedded in the background.
@@ -200,7 +280,9 @@ pub fn set_background_embedder(embedder: Option<Arc<dyn Embedder>>) {
     lock(last_said()).1 = embedder.clone();
     // the shell says "no model" by handing over None (at launch, when the weights are not on this Mac): the Sources pane then says so
     model_missing().store(embedder.is_none(), Ordering::SeqCst);
+    let (min, wait_s) = arrival_rule();
     for b in live_cores() {
+        if embedder.is_some() { b.indexer.batch_arrivals(min, wait_s); }
         b.indexer.set_embedder(embedder.clone());
         // model-late: the search waiting for the model keeps its word list, stage no_model (a Some hand-over ranks it again, indexer.rs)
         if embedder.is_none() { b.indexer.said_missing(); }
@@ -228,10 +310,10 @@ pub fn set_embedding_model_folder(path: Option<String>) {
 
 /// A row of the folder whose body is not stored yet.
 #[derive(Debug, Clone)]
-struct Missing { uid: u32, id: String, received_at_ms: i64, size: i64 }
+pub(crate) struct Missing { pub(crate) uid: u32, pub(crate) id: String, pub(crate) received_at_ms: i64, pub(crate) size: i64 }   // unit F3.9: the prefetch's too
 
 /// Up to BODY_PREFETCH_BATCH rows per server call, and no more than CRAWL_FETCH_MAX_BYTES of them (a larger one goes alone).
-fn batches(missing: &[Missing]) -> Vec<Vec<&Missing>> {
+pub(crate) fn batches(missing: &[Missing]) -> Vec<Vec<&Missing>> {   // unit F3.9: the prefetch's chunks take the same bound
     let mut out: Vec<Vec<&Missing>> = Vec::new();
     let mut bytes = 0i64;
     for row in missing {
@@ -266,7 +348,14 @@ impl Bodies {
         drop(all);
         let (c, e) = lock(last_said()).clone();
         if c != Conditions::default() { self.shell_conditions(c); }
-        if e.is_some() { self.indexer.set_embedder(e); }
+        if e.is_some() {
+            let (min, wait_s) = arrival_rule();
+            self.indexer.batch_arrivals(min, wait_s);
+            self.indexer.set_embedder(e);
+        }
+        // IX1a: the phone's rest rule and Low Power Mode, said before this core registered
+        self.indexer.set_rest_after_acts_only(rest_after_acts_only().load(Ordering::SeqCst));
+        if low_power().load(Ordering::SeqCst) { self.rehold(); }
         let me = Arc::downgrade(self);
         self.indexer.after_step(Box::new(move |drained| if let Some(b) = me.upgrade() { b.report_progress(drained); }));
     }
@@ -284,7 +373,13 @@ impl Bodies {
 
     pub fn set_conditions(&self, c: Conditions) {
         *lock(&self.crawl.conditions) = c;
-        self.indexer.set_held(Self::held_by(c));
+        self.rehold();
+    }
+
+    /// The indexer's hold and the crawl's wake from the conditions kept and Low Power Mode (IX1a).
+    fn rehold(&self) {
+        let c = *lock(&self.crawl.conditions);
+        self.indexer.set_held(Self::held_by(c) || low_power().load(Ordering::SeqCst));
         self.crawl.wake.notify_waiters();
     }
 
@@ -303,17 +398,24 @@ impl Bodies {
 
     /// fix-realcore round 13: the background is held by battery, heat or a hold (not by the owner's own activity, which only spaces the calls).
     pub(crate) fn held_now(&self) -> bool {
-        matches!(self.paused(), Some(BackgroundPause::Held | BackgroundPause::Battery | BackgroundPause::Heat))
+        matches!(self.paused(), Some(BackgroundPause::Held | BackgroundPause::Battery | BackgroundPause::Heat | BackgroundPause::LowPower))
     }
+
+    /// UNIT LM1 S3b: this core's index held for an answer of the phone's downloaded model (counted; `paused()` unchanged).
+    pub fn hold_for_answer(&self, on: bool) { self.indexer.hold_for_answer(on); }
 
     /// fix-realcore round 13: `background/pause`, the engine's own word for why the background waits now (`held`, `battery`, `heat`, `owner_active`),
     /// or null when it runs. The shell's row derives its state from what the shell itself measured; this is what the engine applies.
-    pub(crate) fn pause_state(&self) -> String {
+    pub fn pause_state(&self) -> String {
+        // LM1 S3b: an answer holds the index while the crawl runs (or only spaces its calls for the owner): the existing word "held"; a pause of
+        // its own (held, battery, heat, Low Power Mode) keeps its word
+        if self.indexer.answer_held() && matches!(self.paused(), None | Some(BackgroundPause::OwnerActive)) { return "\"held\"".into(); }
         match self.paused() {
             Some(BackgroundPause::Held) => "\"held\"".into(),
             Some(BackgroundPause::Battery) => "\"battery\"".into(),
             Some(BackgroundPause::Heat) => "\"heat\"".into(),
             Some(BackgroundPause::OwnerActive) => "\"owner_active\"".into(),
+            Some(BackgroundPause::LowPower) => "\"low_power\"".into(),
             None => "null".into(),
         }
     }
@@ -325,6 +427,7 @@ impl Bodies {
     /// The owner acted: no new server call for CRAWL_QUIET_MS.
     pub fn note_owner_activity(&self) {
         *lock(&self.crawl.quiet_until) = Some(Instant::now() + Duration::from_millis(CRAWL_QUIET_MS));
+        self.indexer.owner_acted(Duration::from_millis(CRAWL_QUIET_MS));   // IX1a: the phone's index steps rest inside the same quiet time
     }
 
     /// Tests and the shell: hold the crawl (no new server call) or let it go on.
@@ -358,6 +461,9 @@ impl Bodies {
 
     /// Waits until the indexer has nothing left to do (true), or `within` passed (false).
     pub fn settle_index(&self, within: Duration) -> bool { self.indexer.settle(within) }
+
+    /// Tests and diagnosis: what `settle_index` waits on now, counts and flags only.
+    pub fn settle_state(&self) -> String { self.indexer.settle_state() }
 
     /// indexer-race, tests: opens the word index now with nothing queued (true once it is open).
     pub fn open_word_index(&self) -> bool { self.indexer.open_words() }
@@ -393,6 +499,7 @@ impl Bodies {
         if self.crawl.held.load(Ordering::SeqCst) { return Some(BackgroundPause::Held); }
         let c = *lock(&self.crawl.conditions);
         if c.thermal_serious { return Some(BackgroundPause::Heat); }
+        if low_power().load(Ordering::SeqCst) { return Some(BackgroundPause::LowPower); }
         if Self::held_by(c) { return Some(BackgroundPause::Battery); }
         if self.quiet_left().is_some() { return Some(BackgroundPause::OwnerActive); }
         None
@@ -599,7 +706,7 @@ impl Bodies {
     /// The contract's `folder_progress_source` with `model_note` on top. The Sources pane's other writer (`replies_work::sync_sources::mail_folders`) calls this.
     pub fn folder_source(&self, p: FolderProgress, enabled: bool) -> ReplySource {
         let mut source = contracts::folder_progress_source(p.clone(), enabled);
-        source.progress = self.model_note(&p, enabled, source.progress);
+        source.progress = self.model_note(&p, enabled, crate::replies::with_waiting_arrivals(&p, source.progress, self.indexer.waiting_by_rule()));
         source
     }
 
@@ -622,7 +729,7 @@ impl Bodies {
             let p = rows.iter().find(|p| &p.account_id == account_id && &p.folder == folder).cloned()
                 .unwrap_or(FolderProgress { account_id: account_id.clone(), folder: folder.clone(), messages: 0, bodies: 0, indexed: 0 });
             let key = (account_id.clone(), folder.clone());
-            let progress = self.model_note(&p, s.enabled, crate::replies::mail_folder_progress(&p, s.enabled, synced.contains(&key)));   // bg-hooks r2 on top of replies-settings
+            let progress = self.model_note(&p, s.enabled, crate::replies::mail_folder_progress(&p, s.enabled, synced.contains(&key), self.indexer.waiting_by_rule()));   // bg-hooks r2 on top of replies-settings
             let now = (p.messages, progress.clone());
             if lock(&self.crawl.reported).1.get(&key) == Some(&now) { continue; }
             if let Err(e) = self.store.reply_source_progress(s.source.clone(), p.messages, progress.clone(), now_ms()) {

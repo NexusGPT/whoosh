@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Labels section as a tree (owner: "client>Provanta … up to like 3-5 levels"). A folded parent shows the unread of
+/// The Labels section as a tree (owner). A folded parent shows the unread of
 /// its whole branch; an open one shows its own, its children show theirs (Mail's convention, so nothing counts twice).
 /// Right expands, left collapses; a click on a label puts the arrow keys on it. Round 6: the pin glyph on pinned labels (pin and
 /// unpin on hover and in the menu), the account mark on an account's own labels (shown only under that account's filter), and

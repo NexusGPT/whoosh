@@ -31,6 +31,8 @@ public final class PhoneSpeech {
     /// Bumped by the controller on every change, so the bar redraws its state and live words.
     public private(set) var revision = 0
     public private(set) var failure = ""
+    /// The owner asked to dictate and has not withdrawn it: listening starts when the download ends. A `reset()` (Cancel) withdraws it; the download may still end (unit M1).
+    private var wantsListening = false
 
     // Private numbers (listed for the ledger in docs/lanes/composerphone.md): the rig's stand-in download takes RIG_STEPS steps of RIG_STEP_MS.
     private nonisolated static let rigSteps = 5
@@ -65,7 +67,7 @@ public final class PhoneSpeech {
     var isDictating: Bool { controller.state == .cleaning || controller.state == .listening }
 
     public var mic: Mic {
-        if case .downloading = model { return .downloading }
+        if case .downloading = model, wantsListening { return .downloading }      // a download whose wish was withdrawn shows nothing: the microphone is idle
         switch controller.state {
         case .listening: return .listening
         case .cleaning: return .cleaning
@@ -95,8 +97,8 @@ public final class PhoneSpeech {
         default: break
         }
         switch model {
-        case .downloading: return
-        case .missing, .failed: startDownload()
+        case .downloading: wantsListening = true; return            // a tap during the download asks again: listening starts when it ends
+        case .missing, .failed: wantsListening = true; startDownload()
         case .ready: Task { await beginListening() }
         }
     }
@@ -104,6 +106,7 @@ public final class PhoneSpeech {
     /// Called by the composer when the draft is gone: the session and the arrived mark clear.
     public func reset() {
         textArrived = false; dictated = ""; failure = ""
+        if wantsListening { wantsListening = false; revision += 1 }   // Cancel during the download: no listening when it ends, the microphone reads idle at once
         if controller.state != .idle { controller.reset() }
     }
 
@@ -135,11 +138,13 @@ public final class PhoneSpeech {
         downloading = nil
         model = .ready
         if !DictationRig.active { UserDefaults.standard.set(true, forKey: Self.readyKey) }
+        guard wantsListening else { revision += 1; return }          // withdrawn by a reset: the model is there for the next tap, nothing listens
+        wantsListening = false
         await beginListening()                                       // the owner tapped to dictate: listening starts when the model is there
     }
 
     private func failed() {
-        downloading = nil
+        downloading = nil; wantsListening = false
         let words = Words.text("The speech model could not be downloaded. Tap the microphone to try again.")
         model = .failed(words); failure = words
     }
@@ -166,13 +171,18 @@ public final class PhoneSpeech {
             let word = (n.userInfo?["args"] as? [String])?.first ?? ""
             MainActor.assumeIsolated { PhoneSpeech.shared.rigSet(word) }
         })
-        tokens.append(NotificationCenter.default.addObserver(forName: FixtureEvents.name("reset"), object: nil, queue: .main) { _ in
+        tokens.append(NotificationCenter.default.addObserver(forName: FixtureEvents.name("reset"), object: nil, queue: nil) { _ in
             MainActor.assumeIsolated { PhoneSpeech.shared.rigSet("missing") }
         })
     }
 
     private func rigSet(_ word: String) {
-        downloading?.cancel(); downloading = nil
+        downloading?.cancel(); downloading = nil; wantsListening = false
+        if word == "failed" {     // `fixture speech-model failed`: the download is refused, as on a phone with no network (reply part, round 13)
+            let words = Words.text("The speech model could not be downloaded. Tap the microphone to try again.")
+            model = .failed(words); textArrived = false; failure = words; revision += 1
+            return
+        }
         model = word == "ready" ? .ready : .missing
         textArrived = false; failure = ""
         revision += 1

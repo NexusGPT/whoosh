@@ -3,8 +3,7 @@ import SwiftUI
 import AppKit
 #endif
 
-/// The key hints the window's foot strip shows for the focused surface (owner 08:58, Superhuman: "You have the
-/// shortcut at the bottom"; SPEC A78). Keys come from the live preset (MacHintTable.keyLabel), never literals, so a
+/// The key hints the window's foot strip shows for the focused surface (owner 08:58, Superhuman; SPEC A78). Keys come from the live preset (MacHintTable.keyLabel), never literals, so a
 /// preset switch changes the strip; words come from the catalogue (Words), one language. Served as
 /// `rows mac-main.foot.hints`.
 @MainActor
@@ -14,8 +13,7 @@ enum MacFootHints {
     enum Surface: String { case list, reader, composer, search }
 
     /// Each surface's commands with their catalogue words, in reading order (the first ones survive a narrow window).
-    /// The list and the reader show the same keys (owner 2026-11-10, A105: "we need to have more shortcuts at the bottom like
-    /// R for reply E for mark as done"): E in Superhuman's own word "Mark done" (lead default; the sidebar folder and the row
+    /// The list and the reader show the same keys (owner 2026-11-10, A105): E in Superhuman's own word "Mark done" (lead default; the sidebar folder and the row
     /// strip keep "Archive"), R, Reply all, F, H, L, ⌘K. Reply all has a key only where the preset gives one (Enter while a
     /// thread is open; the preset's ⇧R is "no reply", a filter), so the hint follows the key, never a typed one.
     private static let triage: [(command: String, words: String)] = [
@@ -27,9 +25,9 @@ enum MacFootHints {
     static let sets: [Surface: [(command: String, words: String)]] = [
         .list: triage, .reader: readerKeys,
         // ⌘J as "AI draft", the catalogue's word for the AI mark (hid-compose round 18): "Draft" alone read as a second meaning beside the reply's ✦ ⌘J
-        // button and its "Draft to <name>" title (main111, 637ae165 p5; owner: "shrotcuts are contextual", one meaning per context).
+        // button and its "Draft to <name>" title (main111, 637ae165 p5; owner, one meaning per context).
         .composer: [("send", "Send"), ("ai-reply", "AI draft"), ("discard-draft", "Discard"), ("popout-draft", "Pop out")],
-        // The search's own keys (owner: "WHEN pressing cmd+k enter is to validate the search"): Enter runs it, Escape closes it. Both read from the preset
+        // The search's own keys (owner): Enter runs it, Escape closes it. Both read from the preset
         // (`enter`, `back`). Next/previous result are the fixed arrows and clear/save-as-smart-folder have no preset key, so they show no hint.
         .search: [("enter", "Search"), ("back", "Close search")],
     ]
@@ -42,7 +40,7 @@ enum MacFootHints {
         .search: sets[.composer] ?? [],   // the composer's set during a search: the defect the search check must catch
     ]
 
-    /// The last item of every state (owner A106: "we also should have at the bottom to have hold cmd to see all shortcuts"):
+    /// The last item of every state (owner A106):
     /// the ⌘ glyph as its cap, the words from the catalogue. Not a command of the preset, so it is no preset key.
     static let hold = Hint(command: "hold-cmd", key: "⌘", words: "Hold for all shortcuts")
 
@@ -98,7 +96,7 @@ enum MacFootHints {
 
     static func hints(_ m: AppModel) -> [Hint] {
         // A picker over the list holds the keys: a letter types its words there, so the strip names the picker's own keys, never the list's
-        // (lead, 13 Nov 2026, picture on main156: "E Mark done · R Reply · F Forward" under an open label picker; owner: "shrotcuts are contextual").
+        // (lead, 13 Nov 2026, picture on main156: "E Mark done · R Reply · F Forward" under an open label picker; owner).
         if MacShellGeometry.mutant.isEmpty, let up = m.overlay, let act = pickerActs[up] {
             return [Hint(command: "picker-select", key: "↑↓", words: Words.text("Select")),
                     Hint(command: "picker-take", key: MacHintTable.keyLabel("enter") ?? "↩", words: Words.text(act)),

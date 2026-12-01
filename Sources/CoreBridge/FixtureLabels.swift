@@ -431,16 +431,17 @@ extension FixtureCore {
                 mailboxKey(mailbox: .archive): UInt32(archived.subtracting(deleted).filter(listable).count)].merging(vipsFigureLocked()) { $1 }
     }
 
-    /// vip-mark: the VIPs figure, the design file's figure plus or minus the unread mail `MarkVip` re-filed into or out of "vips" through `category`
-    /// (FixtureCore.swift `.markVip`). No figure and nothing moved: no entry, as before.
+    /// Root round 16: the VIPs figure is the unread mail the test engine holds in the "vips" category (as `MarkVip` files it, FixtureCore.swift
+    /// `.markVip`), counted from that mail, never the design file's typed figure: the file said 2 while no mail was a VIP's, so the phone's Mailboxes
+    /// said "VIPs 2" over a People page that said "No VIP yet". As the real engine (store/src/counts.rs: the unread rows the VIPs view lists, always
+    /// served, 0 included).
     func vipsFigureLocked() -> [String: UInt32] {
-        let key = mailboxKey(mailbox: .vips)
-        func counted(_ m: FixtureFile.Message) -> Bool { m.unread && !read.contains(m.id) && !gone(m.id) }
-        let movedIn = category.filter { $0.value == "vips" }.compactMap { fxMessage($0.key) }.filter { ($0.tab ?? "primary") != "vips" && counted($0) }.count
-        let movedOut = category.filter { $0.value != "vips" }.compactMap { fxMessage($0.key) }.filter { $0.tab == "vips" && counted($0) }.count
-        let file = fx.mailboxes.first { $0.name.lowercased() == key }?.count
-        guard file != nil || movedIn + movedOut > 0 else { return [:] }
-        return [key: UInt32(max(0, (file ?? 0) + movedIn - movedOut))]
+        [mailboxKey(mailbox: .vips): UInt32(vipsUnreadLocked())]
+    }
+
+    /// Unread mail in the "vips" category: not read, not gone, a listed (incoming) message, its category re-filed or its file tab.
+    func vipsUnreadLocked() -> Int {
+        messages.filter { $0.unread && !read.contains($0.id) && !gone($0.id) && listable($0.id) && (category[$0.id] ?? $0.tab ?? "primary") == "vips" }.count
     }
 
     /// The live counts with the delta 10 rule applied: Junk, Trash and Archive carry no count at zero (`mailboxCountShown`).
@@ -461,16 +462,20 @@ extension FixtureCore {
 
     func mailboxRowsLocked(_ mailbox: Mailbox, accountIds: [String]?) -> [InboxRow] {
         func inAccount(_ a: String) -> Bool { accountIds.map { $0.contains(a) } ?? true }
-        func entryRows(_ list: [OutboxEntry]) -> [InboxRow] {
+        // Outbox rows are keyed by the draft (the composer reopens it), Sent rows by the sent copy, named as the engine names it:
+        // `sent-<outbox id>` (core/crates/engine/src/outbox_tick.rs join_sent; reads.rs outbox_rows). Root round 11: Sent keyed by the
+        // draft hid a composer that looked for the draft among the Sent rows, which the real engine never answers.
+        func entryRows(_ list: [OutboxEntry], sentCopy: Bool = false) -> [InboxRow] {
             list.filter { inAccount($0.draft.fromAccountId) }.sorted { $0.createdAtMs > $1.createdAtMs }.map {
-                draftRow(id: $0.draft.id, account: $0.draft.fromAccountId, to: $0.draft.to, subject: $0.draft.subject, body: $0.draft.body, thread: $0.draft.replyToThreadId, atMs: $0.createdAtMs)
+                draftRow(id: sentCopy ? "sent-\($0.id)" : $0.draft.id, account: $0.draft.fromAccountId, to: $0.draft.to, subject: $0.draft.subject, body: $0.draft.body,
+                         thread: $0.draft.replyToThreadId, atMs: $0.createdAtMs)
             }
         }
         // d15b: a sent copy is listed by Sent (its outbox entry) only, never as a message row of another mailbox
         func messageRows(_ ids: [String]) -> [InboxRow] { ids.filter { id in listable(id) && (fxMessage(id).map { inAccount(account[id] ?? $0.account) } ?? false) }.compactMap(inboxRow) }
         switch mailbox {
         case .outbox: return entryRows(waitingEntriesLocked())
-        case .sent: return entryRows(entries.filter { if case .sent = $0.state { return true } else { return false } })
+        case .sent: return entryRows(entries.filter { if case .sent = $0.state { return true } else { return false } }, sentCopy: true)
         case .drafts:
             return draftRows.keys.sorted().compactMap { id in draftRows[id].map { (id, $0) } }.filter { inAccount($0.1.account) }.enumerated().map { e in
                 draftRow(id: e.element.0, account: e.element.1.account, to: e.element.1.to, subject: e.element.1.subject, body: e.element.1.body, thread: e.element.1.thread, atMs: bornMs + Int64(e.offset))

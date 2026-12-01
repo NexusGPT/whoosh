@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Hide and show (owner 2026-11-08 10:25, "apple style"). The shell owns the pane (MacShellState.sidebarCollapsed, the split item
+/// Hide and show (owner 2026-11-08 10:25). The shell owns the pane (MacShellState.sidebarCollapsed, the split item
 /// that slides in TAB_MORPH_MS, within MOTION_MAX_MS); this type adds what the sidebar lane owns: the remembered state across
 /// launches, the "sidebar" command, the key shown on the control, and the state the list's title band reads.
 @MainActor

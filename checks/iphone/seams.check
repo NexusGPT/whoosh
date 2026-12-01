@@ -1,0 +1,19 @@
+device-parity|m|python3 checks/seams/device-parity.py
+account-identity|m|python3 checks/seams/account-identity.py
+account-mark|m|python3 checks/seams/account-mark.py
+J4|m|python3 journeys/run.py J4
+J7|m|WHOOSH_SOCKET_DIR=$WHOOSH_IPHONE_SOCKET_DIR python3 journeys/run.py J7 --themes light,dark
+device-parity-shared|s|python3 checks/seams/device-parity.py
+J7-shared|s|WHOOSH_SOCKET_DIR=$WHOOSH_IPHONE_SOCKET_DIR python3 journeys/run.py J7 --themes light,dark
+memory-iphone|p|python3 perf/memory-iphone.py
+root-first-start|s|python3 checks/iphone/run.py --first-start
+# iphone-seams (IP-seams-brand, -lang, -same): the static cells and the phone's screens 9, 16, 20, 23 in the round's phone launch; the
+# driven half lives in checks/seams/iphone-seams-same.py, loaded by this file. Its Duo screens C1 (RIG_SPACE=466x678 RIG_BAR_EDGE=trailing)
+# and O1 (RIG_SPACE=951x669) need launches of their own (a .check line carries no launch): in the phone's space they are not read.
+# Trusted only by its own `python3 checks/seams/iphone-seams.py --selftest` (a stand-in app, each mutant named and red).
+iphone-seams|p|python3 checks/seams/iphone-seams.py
+# The phone's speed (IP-seams-launch, IP-seams-speed-1 to -6): perf files, run last and alone by the round (checklist.load). Each reads the
+# machine load first and keeps the one load rule (journeys/lib/loadgate.py): over PERF_LOAD_MAX a time over its budget is NOT JUDGED with its
+# number, never a FAIL. speed-7 (arrow, C2) and speed-8 (space, O1) need the Duo's launches: their commands are in perf/interaction-iphone.py.
+launch-iphone|p|python3 perf/launch-iphone.py
+interaction-iphone|p|python3 perf/interaction-iphone.py

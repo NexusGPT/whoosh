@@ -25,9 +25,22 @@ final class PalettePhoneModel {
 
     var line: String?
     var last: Run?
+    /// "Move to another account" is open: the sheet lists the accounts in place of the commands.
+    var moving = false
     @ObservationIgnored private var pool: [PalettePhoneItem] = []
     @ObservationIgnored private var memo: (query: String, sections: [Section])?
     @ObservationIgnored private var backTo = "iphone-inbox"
+
+    @ObservationIgnored private var resetToken: NSObjectProtocol?
+
+    private init() {
+        // `fixture reset` clears the overlay itself; the palette lets go of the rest at once (queue nil: the posting thread is the main actor), as PhoneRouter does
+        resetToken = NotificationCenter.default.addObserver(forName: FixtureEvents.name("reset"), object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { PalettePhoneModel.shared.fixtureReset() }
+        }
+    }
+
+    func fixtureReset() { line = nil; last = nil; memo = nil; moving = false; backTo = "iphone-inbox"; pool = [] }
 
     var app: AppModel { AppModel.shared }
     var isOpen: Bool { app.overlay == Self.overlayName }
@@ -49,7 +62,7 @@ final class PalettePhoneModel {
     func open() -> Bool {
         guard !isOpen else { return true }
         backTo = app.surface == Self.overlayName ? "iphone-inbox" : app.surface
-        app.typed = ""; line = nil; memo = nil
+        app.typed = ""; line = nil; memo = nil; moving = false
         pool = PalettePhoneCatalog.pool(app)
         app.surface = Self.overlayName; app.overlay = Self.overlayName
         return true
@@ -57,14 +70,14 @@ final class PalettePhoneModel {
 
     @discardableResult
     func close() -> Bool {
-        app.typed = ""; line = nil; memo = nil
+        app.typed = ""; line = nil; memo = nil; moving = false
         if app.overlay == Self.overlayName { app.overlay = nil }
         if app.surface == Self.overlayName { app.surface = backTo }
         return true
     }
 
     @discardableResult
-    func clear() -> Bool { app.typed = ""; line = nil; return true }
+    func clear() -> Bool { app.typed = ""; line = nil; moving = false; return true }
 
     @discardableResult
     func runFirst() -> Bool { run(0) }

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Le prompt: the text the model reads to write, with its variables, its fixed notes and its versions (owner round 7: "the prompt itself needs to
-/// be in there somewhere too"). A save is a new version; an older version comes back as a new one.
+/// Le prompt: the text the model reads to write, with its variables, its fixed notes and its versions (owner round 7). A save is a new version; an older version comes back as a new one.
 struct PromptPane: View {
     @State private var store = RepliesStore.shared
     private let P = RepliesAx.id("prompt")

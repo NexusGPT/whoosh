@@ -1,4 +1,4 @@
-//! Lane hid-labels, round 13 (owner, main106: "when quitting, it doesn't seem to keep the mails"): the Needs Reply tab read "All done" while 25 mails were
+//! Lane hid-labels, round 13 (owner, main106): the Needs Reply tab read "All done" while 25 mails were
 //! filed under that built-in label. A built-in label is also a TAB; a tab lists the mail whose `message_category` row names it, and the flow files by
 //! `label_assignment` alone, so the mail was never on its tab and the strip counted none. Filing under a built-in label now also puts the mail on its tab
 //! (`WriteCtx::builtin_tab_put`), taking it off takes it off the tab, and opening the core puts the filings of an earlier build there too

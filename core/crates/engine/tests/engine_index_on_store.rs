@@ -32,7 +32,7 @@ const USER: &str = "owner@example.test";
 const PW: &str = "app-password";
 const APPLE: &str = "apple-mail:~/Library/Mail";
 const SUBJECTS: [&str; 3] = ["Imported: quarterly report", "Imported: holiday photos", "Imported: invoice 4471"];
-/// A ceiling on the indexer's settling, never a budget: the indexer runs at the OS background priority, and on a loaded Mac it gets
+/// A ceiling on the indexer's settling, never a budget: the indexer runs at a low OS priority, and on a loaded Mac it gets
 /// little CPU by design (engine_stale_pieces.rs SETTLE, the same reason).
 const SETTLE: Duration = Duration::from_secs(120);
 /// A ceiling on the import run and the account's first sync (import_listed_r2.rs waits 30 s, engine_compose_cmds.rs 25 s).

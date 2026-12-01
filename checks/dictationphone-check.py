@@ -132,9 +132,8 @@ def live(ctl, work, src):
         # No `fixture reset`: the rig starts the app from a fresh install (scripts/iphone-rig.sh uninstalls first), so the model is already missing, and on the phone a
         # reset leaves the model's surface at 'mac-main' for good when the stack did not move (PhoneRouter.swift send(): `guard nav != before`; phone5: 8 s on mac-main)
         to_inbox(ctl)
-        ctl.send("click", "iphone-inbox.list.row.0")
-        ctl.send("click", "iphone-thread.reply")
-        # the Reply door sets the overlay; the model opens when the sheet appears (ComposerPhoneState.appeared, ComposerPhoneScreen.swift:42): wait for it
+        ctl.send("click", "iphone-inbox.key.field-key")      # New mail on the bar: the reply is the reply part's own screen now, the microphone is the composer's
+        # the New mail door sets the overlay; the model opens when the sheet appears (ComposerPhoneState.appeared, ComposerPhoneScreen.swift:42): wait for it
         if not settle(lambda: bool(ctl.rows(ROW_HEAD) and ctl.rows(ROW_HEAD)[0].get("is_open")), True):
             raise Unreadable("the composer did not open within %ds (the sheet never appeared: on %r)" % (SETTLE_S, ctl.uistate().get("surface")))
     except Unreadable as e:
@@ -235,7 +234,7 @@ class Model:
             return {"ok": True, "state": {"surface": self.surf()}}
         if verb == "click":
             if a[0] == "iphone-welcome.not-now" and self.mutant != "stuck-welcome": self.start = self.surface = "iphone-inbox"
-            if a[0] == "iphone-thread.reply": self.t_reply = time.time()
+            if a[0] == "iphone-inbox.key.field-key": self.t_reply = time.time()
             elif a[0] == ROW_DICT:
                 if self.mic == "listening":
                     self.mic = "text"

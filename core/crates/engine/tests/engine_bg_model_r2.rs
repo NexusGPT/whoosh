@@ -23,7 +23,7 @@ use engine::RustCore;
 use store::NewMessage;
 
 const USER: &str = "owner@example.test";
-/// A ceiling on waits for background work, never a budget: the indexer runs at the OS background priority, and on a loaded Mac
+/// A ceiling on waits for background work, never a budget: the indexer runs at a low OS priority, and on a loaded Mac
 /// (load 57 measured in a full run) it gets little CPU by design.
 const WAIT: Duration = Duration::from_secs(60);
 /// The bar: any view or action answers in under 50 ms ("The objective is <50ms for any operation").
@@ -161,6 +161,9 @@ impl Embedder for Counting {
 }
 /// Every test starts from what the shell has said nothing about (the statics are per process).
 fn fresh_shell() {
+    // arrivals (17 Nov 2026): these cases were written under "every mail at once"; the rule for mail reaching an idle indexer has its own
+    // file (engine_index_arrivals.rs)
+    engine::bodies::crawl::arrival_rule_for_tests(Some((0, 0)));
     engine::bodies::crawl::set_background_embedder(None);
         engine::bodies::crawl::set_background_conditions(None, true, false);
 }

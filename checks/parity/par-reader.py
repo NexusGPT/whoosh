@@ -689,7 +689,7 @@ def nav_round(j):
     s.expect_le("20-moves-evaluate-the-pane-once-each-at-most", lambda: judged("pane_evals"), 20)
 
     def rows_rebuilt():
-        # Owner, 8 Nov: "navigation with arrows is WAYYYY TOO SLOW AND HEAVY". A one-row move changes two rows (the one giving the focus, the one taking it); each
+        # Owner, 8 Nov: [words not kept]. A one-row move changes two rows (the one giving the focus, the one taking it); each
         # may be built twice before the frame (the move, then its settle) and the scroll may draw one or two rows that were off screen: 6 at most. main180 read 33,
         # every row on screen, because the highlight's animation kind sat in every row's key. A count, not a timing: judged at any machine load.
         got = [p.get("InboxRowView.body (count)") for _, p in phases if isinstance(p, dict)]
@@ -1315,7 +1315,7 @@ def last_dispatch(s):
 
 
 def r9_round(j):
-    """Round 9 (the owner's rule: 'are you sure ALL superhuman controls are replicated exactly in the app?'): the reader keys are
+    """Round 9 (the owner's rule): the reader keys are
     live commands with their v8 keys, the controls the keys also reach show them, Tab outside the reader is the split, and a
     key press reads no body from the core."""
     s = j.step("par-reader-r9-keys", "The reader keys are live commands and the controls they reach show their key")
@@ -1446,7 +1446,7 @@ def doors_round(j):
     s.key("Z")
     s.expect("delete-door-undo-restores-the-message", lambda: s.ctl.core("message/%s/deleted" % mid), False)
     open_row(s, 0)
-    # plain Backspace deletes no mail since 13 Nov (owner: "cmd+del not just del it would clash"; f4d2c58ea): the mail stays, open
+    # plain Backspace deletes no mail since 13 Nov (owner; f4d2c58ea): the mail stays, open
     s.expect("backspace-deletes-no-mail", lambda: (press_any(s, "Backspace"), s.ctl.core("message/%s/deleted" % mid), s.ctl.uistate()["surface"])[1:], (False, "mac-reader"))
     s.key("⇧#")
     s.expect("shift-hash-deletes-the-open-message", lambda: s.ctl.core("message/%s/deleted" % mid), True)

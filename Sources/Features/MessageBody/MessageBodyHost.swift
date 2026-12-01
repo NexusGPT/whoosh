@@ -69,8 +69,13 @@ struct OpenBodyHost: View {
                 .preference(key: BodySettleKey.self, value: .waiting)
                 .onAppear {
                     ReaderPerf.shared.mark("body.deferred")
-                    // one run-loop iteration later: the main-queue blocks of the key's own turn run before its commit, a timer of the next iteration after it
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(1)) { built = true }
+                    // After the commit of the key's frame, for certain: an observer of the main run loop's idle point, ordered after Core Animation's
+                    // commit (SearchAfterCommit). It was `asyncAfter(1 ms)`: a block of the main queue that falls due while the key's own turn still
+                    // runs is taken in that same turn, before the commit, so the web view was built inside the key's frame whenever the turn lasted
+                    // over 1 ms (18 Nov, J1.6 on main213: 99.5 and 117.2 ms, `update.queue` 98 ms of main-thread work; 38.1 ms in a third run).
+                    // The empty block gives the loop one more turn when this runs inside the idle point's own pass.
+                    SearchAfterCommit.run { built = true }
+                    DispatchQueue.main.async {}
                 }
         } else { builtBody }
     }

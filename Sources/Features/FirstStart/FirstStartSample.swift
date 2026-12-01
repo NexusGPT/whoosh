@@ -50,9 +50,16 @@ enum FirstStartSample {
 
     /// The sample index of the step-2 try-it: meaning, not words (2b `MEANING`, ten rules). First rule that matches wins.
     static let meaning: [(pattern: String, id: String)] = [
-        ("boat|sail|harbou?r|marina|yacht", "m13"), ("invoice|bill|pay|server|host", "m4"), ("logo|brand|design", "m2"),
-        ("print|quote|price|brochure", "m1"), ("meet|agenda|workshop|thursday", "m5"), ("money|payout|stripe|euro", "m11"),
-        ("run|race|marathon|20k", "m15"), ("contract|legal|agreement", "m10"), ("app|testflight|ios", "m6"), ("photo|picture|family", "m8"),
+        ("\\b(?:boat|boats|sail|sailing|yacht|yachts|harbour|harbor|marina|mooring|regatta|dock|club|winter|storage|ocean)\\b|\\bsea\\b", "m13"),
+        ("\\b(?:invoice|invoices|bill|bills|pay|server|servers|host|hosting|receipt|vat|due)\\b", "m4"),
+        ("\\b(?:logo|logos|brand|branding|design|designer|artwork|font|fonts|colours|colors|files)\\b", "m2"),
+        ("\\b(?:print|printing|printer|quote|quotation|price|prices|brochure|flyer|units|supply)\\b", "m1"),
+        ("\\b(?:meet|meeting|agenda|workshop|workshops|session|schedule|slides|november|thursday)\\b", "m5"),
+        ("\\b(?:money|payout|payouts|stripe|euro|euros|eur|payment|payments|transfer|earnings|billing)\\b", "m11"),
+        ("\\b(?:run|running|runner|race|races|marathon|20k|brussels|bib|jog|jogging)\\b", "m15"),
+        ("\\b(?:contract|contracts|legal|agreement|signed|countersigned|signature|procurement|terms|lawyer)\\b", "m10"),
+        ("\\b(?:app|apps|testflight|ios|apple|developer|approved|beta|build)\\b", "m6"),
+        ("\\b(?:photo|photos|picture|pictures|pics|family|sunday|album|camera)\\b", "m8"),
     ]
 
     /// The line a typed word means, or nil. Two letters at least (2b `meaning`).

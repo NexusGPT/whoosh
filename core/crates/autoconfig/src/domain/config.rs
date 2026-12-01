@@ -93,11 +93,30 @@ pub enum Outcome {
     Refused(Refusal),
 }
 
+impl Outcome {
+    /// The outcome's kind in the detection log (trace.rs): a fixed word, never the refusal's text (which names the domain).
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Found(_) => "found",
+            Self::ImapOnly(_) => "imap-only",
+            Self::Refused(Refusal::InvalidAddress(_)) => "refused-invalid-address",
+            Self::Refused(Refusal::NoNetwork) => "refused-no-network",
+            Self::Refused(Refusal::DomainNotFound(_)) => "refused-domain-not-found",
+            Self::Refused(Refusal::NothingAnswered(_)) => "refused-nothing-answered",
+        }
+    }
+}
+
 /// The five steps, in the owner's order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step { Ispdb, AutoconfigUrls, Srv, Autodiscover, MailRecord, Guess }
 
 impl Step {
+    /// The step's name in the detection log (trace.rs); the same words as `Source::as_str`.
+    pub fn as_str(self) -> &'static str {
+        match self { Self::Ispdb => "ispdb", Self::AutoconfigUrls => "autoconfig", Self::Srv => "srv", Self::Autodiscover => "autodiscover", Self::MailRecord => "mx", Self::Guess => "guess" }
+    }
+
     /// The progress line in words naming the step (J4.1).
     pub fn words(self) -> &'static str {
         match self {

@@ -701,7 +701,7 @@ def _(k):
 
 @P("Enter", "enter", "list", "open the focused conversation with its quick reply, the cursor in the reply field, as R does; reply all inside a thread")
 def _(k):
-    # A102 (owner: "when pressing enter on a message (it should open it and do the same thing as reply R)"): the list's Enter is R's act.
+    # A102 (owner): the list's Enter is R's act.
     k.home(); k.click("mac-main.list.row.0"); k.key("Enter")
     first = {}
     try:

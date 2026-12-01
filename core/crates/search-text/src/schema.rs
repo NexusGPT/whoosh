@@ -6,6 +6,10 @@ use tantivy::tokenizer::{AsciiFoldingFilter, LowerCaser, RemoveLongFilter, Simpl
 use tantivy::Index;
 
 pub const ANALYZER: &str = "whoosh_text";
+/// unit SR7b: the mail's date (received_at_ms, at least 0), a fast field read by the freshness term (rank_score.rs). Looked up by its name
+/// (`received_field`), not kept in `Fields`, so an index built before it opens for the tools that read old folders; `TextIndex::open`
+/// rebuilds a folder whose schema lacks it (lib.rs `open_existing`: a schema that differs from `build`'s).
+pub const RECEIVED: &str = "received";
 /// A word longer than this many bytes is not indexed (tantivy's own default guard).
 const LONGEST_WORD: usize = 40;
 
@@ -39,7 +43,14 @@ pub fn build() -> (Schema, Fields) {
     let to = b.add_text_field("to", text.clone());
     let body = b.add_text_field("body", text.clone());
     let attachments = b.add_text_field("attachments", text);
+    // unit SR7b: added last, so every field above keeps its number
+    b.add_u64_field(RECEIVED, NumericOptions::default().set_fast());
     (b.build(), Fields { id, rowid, stamp, subject, from, to, body, attachments })
+}
+
+/// unit SR7b: the date field of `schema`, None in a folder built before it.
+pub fn received_field(schema: &Schema) -> Option<Field> {
+    schema.get_field(RECEIVED).ok()
 }
 
 pub fn register_analyzer(index: &Index) {

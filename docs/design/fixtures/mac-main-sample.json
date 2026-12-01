@@ -1064,6 +1064,59 @@
    "placeholder": "Reply to Karen…"
   }
  },
+ "sample_threads_note": "Root, 20 Nov (grant 30): the earlier mails of every sample thread but the open one (thread_count above 1), oldest first, so a folded line reads <sender> <first words> <day> as on the open thread's; the open thread keeps its own open_thread. Plausible business mail, no real name or address; the owner's side is Assem Chammah as in open_thread.",
+ "sample_threads": {
+  "msg-02": {
+   "messages": [
+    {"id": "msg-02-m1", "from": "Assem Chammah", "time": "Mon 16:20", "first_line": "Could you send the final logo files and the brand book once the tighter tracking is in?"}
+   ]
+  },
+  "msg-03": {
+   "messages": [
+    {"id": "msg-03-m1", "from": "Ton Verheyden", "time": "Mon 09:40", "first_line": "Please find our clarification points on section 4.2 of your RFP response."},
+    {"id": "msg-03-m2", "from": "Assem Chammah", "time": "Mon 15:05", "first_line": "Thanks Ton. On 4.2.1 uptime is measured monthly; on 4.2.3 I am checking the wording with our legal team."},
+    {"id": "msg-03-m3", "from": "Ton Verheyden", "time": "Tue 10:12", "first_line": "Understood. Could you also share the escalation path for priority 1 incidents?"},
+    {"id": "msg-03-m4", "from": "Assem Chammah", "time": "Wed 11:30", "first_line": "The escalation path is attached: on call within 15 minutes, a team lead within the hour."}
+   ]
+  },
+  "msg-05": {
+   "messages": [
+    {"id": "msg-05-m1", "from": "Assem Chammah", "time": "Tue 17:45", "first_line": "Could you draft the agenda for the workshop on 19 Nov? Please keep time for a hands-on part."}
+   ]
+  },
+  "msg-07": {
+   "messages": [
+    {"id": "msg-07-m1", "from": "Assem Chammah", "time": "Mon 11:02", "first_line": "Shall we meet on Thursday at 14:00 at your office to go through the roadmap?"}
+   ]
+  },
+  "msg-10": {
+   "messages": [
+    {"id": "msg-10-m1", "from": "LHG Procurement", "time": "Mon 09:15", "first_line": "Attached is the Cloud Service Agreement for your signature: the pilot and one year."},
+    {"id": "msg-10-m2", "from": "Assem Chammah", "time": "Mon 16:40", "first_line": "Signed and returned. Can you confirm the start date of the pilot?"},
+    {"id": "msg-10-m3", "from": "LHG Procurement", "time": "Tue 10:05", "first_line": "Thank you. Our legal team countersigns this week; the pilot date follows with the copy."}
+   ]
+  },
+  "msg-12": {
+   "messages": [
+    {"id": "msg-12-m1", "from": "Karim Haddad", "time": "Mon 08:55", "first_line": "Here is the first term sheet for the seed round, for your comments."},
+    {"id": "msg-12-m2", "from": "Assem Chammah", "time": "Mon 18:20", "first_line": "Thanks Karim. Our main point is the liquidation preference at 1.5x."},
+    {"id": "msg-12-m3", "from": "Karim Haddad", "time": "Tue 09:30", "first_line": "Understood. I will raise the preference with the partners today."},
+    {"id": "msg-12-m4", "from": "Assem Chammah", "time": "Tue 14:10", "first_line": "One more point: the board stays at two founders and one investor."},
+    {"id": "msg-12-m5", "from": "Karim Haddad", "time": "Wed 11:45", "first_line": "The partners agree on the board. The redlines on the preference follow tomorrow."}
+   ]
+  },
+  "msg-14": {
+   "messages": [
+    {"id": "msg-14-m1", "from": "Assem Chammah", "time": "Mon 13:25", "first_line": "Do you know someone who led a design system at a product company? We are hiring for it."}
+   ]
+  },
+  "msg-16": {
+   "messages": [
+    {"id": "msg-16-m1", "from": "Bart De Smet", "time": "Fri 16:00", "first_line": "The AQP tender is published; the question round closes next Friday."},
+    {"id": "msg-16-m2", "from": "Assem Chammah", "time": "Mon 10:30", "first_line": "Thanks Bart. I will send our questions on the hosting requirements by Thursday."}
+   ]
+  }
+ },
  "focused_message": "msg-01",
  "hovered_message": "msg-03",
  "states": {
@@ -1507,7 +1560,7 @@
  "sample_mails": {
   "designed": {
    "sender": "elise@oranta.example",
-   "html": "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" role=\"presentation\"><tr><td bgcolor=\"#ff7900\"><font color=\"#000000\"><b>orange</b></font></td></tr>\n<tr><td><h4>Your order is confirmed</h4><p>Hello Assem, thank you for your order nº 32001294172 of 10 November 2026.</p>\n<p><img src=\"cid:whoosh-blocked\" data-whoosh-src=\"https://example.com/banner.png\" width=\"560\" height=\"54\"></p>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>Fibre Pro, 12 months</td><td>59.00 EUR</td></tr><tr><td>Installation</td><td>0.00 EUR</td></tr><tr><td><b>Total per month</b></td><td><b>59.00 EUR</b></td></tr></table>\n<p><a href=\"https://example.com/order\"><font color=\"#ffffff\">Follow my order</font></a></p>\n<img src=\"cid:whoosh-blocked\" data-whoosh-src=\"https://example.com/t1.gif\" width=\"1\" height=\"1\"><img src=\"cid:whoosh-blocked\" data-whoosh-src=\"https://example.com/t2.gif\" width=\"1\" height=\"1\"></td></tr></table>",
+   "html": "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" role=\"presentation\"><tr><td bgcolor=\"#9fd3c7\"><font color=\"#000000\"><b>Oranta</b></font></td></tr>\n<tr><td><h4>Your order is confirmed</h4><p>Hello Assem, thank you for your order nº 32001294172 of 10 November 2026.</p>\n<p><img src=\"cid:whoosh-blocked\" data-whoosh-src=\"https://example.com/banner.png\" width=\"560\" height=\"54\"></p>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>Fibre Pro, 12 months</td><td>59.00 EUR</td></tr><tr><td>Installation</td><td>0.00 EUR</td></tr><tr><td><b>Total per month</b></td><td><b>59.00 EUR</b></td></tr></table>\n<p><a href=\"https://example.com/order\"><font color=\"#ffffff\">Follow my order</font></a></p>\n<img src=\"cid:whoosh-blocked\" data-whoosh-src=\"https://example.com/t1.gif\" width=\"1\" height=\"1\"><img src=\"cid:whoosh-blocked\" data-whoosh-src=\"https://example.com/t2.gif\" width=\"1\" height=\"1\"></td></tr></table>",
    "trackers_blocked": 3
   },
   "written": {

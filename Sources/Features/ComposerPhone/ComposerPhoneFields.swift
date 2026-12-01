@@ -8,20 +8,21 @@ private extension View {
 private extension View { func addressField() -> some View { self } }
 #endif
 
-/// One row of the header grid: a label, the content, a hairline under it. 44 pt high at least (Apple's target).
+/// One row of the header grid (`.cf`, kit.css:60): a label column of 62, the content, a hairline under it; 46 high at least (above Apple's 44 target).
 struct ComposerPhoneRow<Content: View>: View {
     let label: String
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: WhooshSpacing.s8) {
-                Text(label).phoneText(PhoneType.body).foregroundStyle(WhooshPalette.secondaryLabel)
+            HStack(alignment: .center, spacing: PhoneMetrics.composerRowGap) {
+                Text(label).phoneText(PhoneType.callout).foregroundStyle(WhooshPalette.secondaryLabel)      // `.cf b` weight 400, in the frame's second ink (no faded word)
+                    .frame(width: PhoneMetrics.composerLabelColumn, alignment: .leading)
                 content
             }
             .padding(.horizontal, PhoneMetrics.gutter)
-            .frame(minHeight: PhoneMetrics.roundButton)
-            Rectangle().fill(WhooshPalette.separator).frame(height: WhooshMetrics.separator).padding(.leading, PhoneMetrics.gutter)
+            .frame(minHeight: PhoneMetrics.composerRowMin - WhooshMetrics.separator)      // 46 with the hairline inside (the drawn row's box)
+            Rectangle().fill(WhooshPalette.separator).frame(height: WhooshMetrics.separator)
         }
     }
 }
@@ -50,7 +51,7 @@ struct ComposerPhoneRecipients: View {
                 TextField("", text: input)
                     .focused(focus, equals: kind.field)
                     .addressField()
-                    .phoneText(PhoneType.body)
+                    .phoneText(PhoneType.callout)
                     .submitLabel(.next)
                     .onSubmit { _ = model.commitRecipient(recipientField) }
                     .onChange(of: input.wrappedValue) { _, v in
@@ -64,18 +65,17 @@ struct ComposerPhoneRecipients: View {
     }
 
     private func chip(_ address: String, index i: Int) -> some View {
-        HStack(spacing: WhooshSpacing.s2) {
-            Text(address).phoneText(PhoneType.subhead).foregroundStyle(WhooshPalette.label).lineLimit(1)
+        HStack(spacing: WhooshSpacing.s4) {
+            Text(model.contactName(address) ?? address).phoneText(PhoneType.chip).foregroundStyle(WhooshPalette.accent).lineLimit(1)   // `.cto`: the name (the Mac's chip), else the address; the accent
             Button { model.removeRecipient(address) } label: {
-                Image(systemName: "xmark").font(.system(size: PhoneType.footnote.size, weight: .semibold)).foregroundStyle(WhooshPalette.secondaryLabel)
-                    .frame(width: PhoneMetrics.segmentHeight, height: PhoneMetrics.roundButton).contentShape(Rectangle())
+                Image(systemName: "xmark").font(.system(size: PhoneMetrics.composerChipCrossFont, weight: .medium)).foregroundStyle(WhooshPalette.accent)
+                    .contentShape(Rectangle().inset(by: -WhooshSpacing.s16))
             }
             .buttonStyle(PressStyle()).accessibilityLabel(Words.text("Remove %@", address))
             .accessibilityIdentifier(ComposerPhoneIds.chipRemove(kind.key, i))
         }
-        .padding(.leading, WhooshSpacing.s10)
-        .frame(height: PhoneMetrics.segmentHeight)
-        .background(Capsule().fill(PhoneGround.trackFill))
+        .padding(.leading, PhoneMetrics.composerChipLead).padding(.trailing, PhoneMetrics.composerChipTrail).padding(.vertical, PhoneMetrics.composerChipVertical)
+        .background(WhooshPalette.mine, in: RoundedRectangle(cornerRadius: PhoneMetrics.composerChipRadius, style: .continuous))
     }
 }
 
@@ -87,10 +87,10 @@ struct ComposerPhoneFrom: View {
     var body: some View {
         let a = state.current(m)
         ComposerPhoneRow(label: ComposerWords.from) {
-            Button { state.fromOpen = true } label: {
+            Button { PhoneTouchRecord.acted(); state.fromOpen = true } label: {
                 HStack(spacing: WhooshSpacing.s8) {
-                    if let a { PhoneTile(account: a, small: true) }
-                    Text(a?.address ?? "").phoneText(PhoneType.body).foregroundStyle(WhooshPalette.label).lineLimit(1)
+                    if let a { PhoneAccountMark(account: a) }
+                    Text(a?.address ?? "").phoneText(PhoneType.callout).foregroundStyle(WhooshPalette.label).lineLimit(1)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: PhoneType.footnote.size, weight: .semibold))
                         .foregroundStyle(WhooshPalette.tertiaryLabel)
@@ -112,14 +112,14 @@ struct ComposerPhoneFromList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("From").phoneText(PhoneType.headline).foregroundStyle(WhooshPalette.label)
-                .frame(maxWidth: .infinity).frame(height: PhoneMetrics.groupRow).accessibilityAddTraits(.isHeader)
+            Text(Words.text("From")).phoneText(PhoneType.headline).foregroundStyle(WhooshPalette.label)
+                .frame(maxWidth: .infinity).frame(minHeight: PhoneMetrics.groupRowMin).accessibilityAddTraits(.isHeader)      // the board's list sheet title row: `.gr` min-height 46 (the old `groupRow` 52 is gone)
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(Array(state.accountChoices(m).enumerated()), id: \.element.id) { i, a in
-                        Button { state.pickFrom(i, m) } label: {
+                        Button { guard PhoneLinePress.allowed() else { return }; PhoneTouchRecord.acted(); state.pickFrom(i, m) } label: {
                             HStack(spacing: WhooshSpacing.s12) {
-                                PhoneTile(account: a, small: true)
+                                PhoneAccountMark(account: a)
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(a.name).phoneText(PhoneType.body).foregroundStyle(WhooshPalette.label)
                                     Text(a.needsAttention ? "Sign in again" : a.address).phoneText(PhoneType.footnote).foregroundStyle(WhooshPalette.sidebarSecondaryLabel)
@@ -135,6 +135,44 @@ struct ComposerPhoneFromList: View {
                 }
             }
         }
-        .background(PhoneGround.list)
+        .background(Color.clear)
+    }
+}
+
+/// Screen 41: the people the typed letters match (the person being answered, a contact the core has, mail received and sent), under To.
+/// Each row is a round with the person's initials, the name and the address; one tap makes the chip and clears the letters.
+struct ComposerPhoneCompletions: View {
+    @Bindable var model: ComposerModel
+
+    var body: some View {
+        let found = Array(model.completions.prefix(3))
+        if !found.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(found.enumerated()), id: \.element.id) { i, s in
+                    Button { guard PhoneLinePress.allowed() else { return }; PhoneTouchRecord.acted(); model.to.append(s.address); model.toInput = "" } label: {
+                        HStack(spacing: WhooshSpacing.s12) {
+                            PhonePersonMark(name: s.name)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(s.name).phoneText(PhoneType.personName).foregroundStyle(WhooshPalette.label).lineLimit(1)      // `.pp b`: 16, weight 500
+                                Text(s.address).phoneText(PhoneType.footnote).foregroundStyle(WhooshPalette.secondaryLabel).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                            if let a = Self.account(of: s.address) { PhoneAccountMark(account: a) }     // the drawing (frame 41): the account the person writes to, at the row's end
+                        }
+                        .padding(.horizontal, PhoneMetrics.gutter).padding(.vertical, PhoneMetrics.composerSuggestionVertical).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier(ComposerPhoneIds.completion(i))
+                    Rectangle().fill(WhooshPalette.separator).frame(height: WhooshMetrics.separator)
+                }
+            }
+            .background(PhoneGround.list)
+        }
+    }
+
+    /// The account the latest mail with this address came to (the inbox's rows know it), as the phone's account mark draws it; nil when no mail of the list has it.
+    static func account(of address: String) -> PhoneAccount? {
+        let m = AppModel.shared
+        guard let id = m.rows.first(where: { $0.senderAddress.lowercased() == address.lowercased() })?.accountId else { return nil }
+        return ComposerPhoneState.shared.accountChoices(m).first { $0.id == id }
     }
 }

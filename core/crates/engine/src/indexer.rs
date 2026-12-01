@@ -1,7 +1,7 @@
 //! sync-full-r1: the low-priority indexer. Every body the core keeps (the crawl's, the prefetch's, the reader's) joins the word
 //! index (search-text, `<data dir>/index/text`) and, once the shell gave the on-device model (`set_background_embedder`), the
 //! meaning index (search-vector, `<data dir>/index/vector`), each body once: a message the meaning index holds is never embedded
-//! again. One thread at the OS's background priority does it, EMBED_BATCH mails per step, a rest after each step (INDEX_DUTY_PCT),
+//! again. One thread at a low OS priority (INDEX_THREAD_QOS) does it, EMBED_BATCH mails per step, a rest after each step (INDEX_DUTY_PCT),
 //! no step while the process's footprint is at EMBED_INDEX_CEILING_MB (it waits EMBED_PAUSE_MS and reads it again), none while
 //! the crawl's conditions hold it (battery, heat). The model is only called while there is work, so the shell's model unloads
 //! EMBED_IDLE_UNLOAD_S after the last step.
@@ -14,7 +14,7 @@
 //! message rows before delta 21) is removed and rebuilt from the chunks.
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -60,7 +60,17 @@ pub const PIECE_RULE_MARKER: &str = "pieces-v2";
 pub struct ChunkHit { pub chunk: contracts::Chunk, pub account_id: String, pub score: f32 }
 
 #[derive(Default)]
-struct Work { ids: VecDeque<String>, queued: HashSet<String>, rows: VecDeque<i64>, queued_rows: HashSet<i64>, backfill: bool, stop: bool }
+struct Work {
+    ids: VecDeque<String>, queued: HashSet<String>, rows: VecDeque<i64>, queued_rows: HashSet<i64>, backfill: bool, stop: bool,
+    /// arrivals: ids already given to the word index while they wait for their meaning step (`Job::Words`); the step does not give them again.
+    worded: HashSet<String>,
+    /// arrivals: when the oldest waiting work joined an idle indexer; None while nothing waits.
+    since: Option<Instant>,
+    /// arrivals: a meaning search asked for the waiting work now (`ask_now`).
+    flush: bool,
+    /// arrivals: the indexer took a meaning step and has not run out of work since: it goes on to the end without waiting again.
+    running: bool,
+}
 
 struct Inner {
     store: Arc<Store>,
@@ -92,7 +102,39 @@ struct Inner {
     over_limit: AtomicU64,
     /// pieces, tests: a counter given by `use_counter` stays across idle times.
     pinned: AtomicBool,
+    /// arrivals: of the step just taken, the ids the word index already has (set by `next_job`, read by `step`).
+    step_worded: Mutex<HashSet<String>>,
+    /// arrivals (`batch_arrivals`): an idle indexer starts its meaning step once this many mails and rows wait; 0 = at once (the rule is off).
+    arrival_min: AtomicU64,
+    /// arrivals: ... or once the oldest of them has waited this many seconds.
+    arrival_wait_s: AtomicU64,
+    /// Diagnosis (17 Nov 2026, `settle_state`): where the indexer's thread is: 0 not started, 1 waiting for work, 2 in a job, 3 resting
+    /// after a job, 4 ended; and how many jobs it has taken. One store each per job, read by nothing else.
+    phase: std::sync::atomic::AtomicU8,
+    jobs: AtomicU64,
+    /// IX1a: the app holds the indexer (the phone app leaving the screen, `hold_for_app`), apart from the crawl's conditions (`held`).
+    app_held: AtomicBool,
+    /// UNIT LM1 S3b: the answers of the phone's downloaded language model in flight (`hold_for_answer`), apart from the app's hold and the
+    /// crawl's conditions: a count, so two answers' holds and the app's hold never lift each other.
+    answer_holds: AtomicUsize,
+    /// IX1a (the lead's ruling of 29 Nov, form e): the phone's rule: no rest after a step unless the owner acted within the quiet time
+    /// (`owner_acted`); off (the Mac's rule: a rest after every step) by default.
+    rest_after_acts_only: AtomicBool,
+    /// IX1a: until when the owner's last act keeps the steps resting (the crawl's CRAWL_QUIET_MS in the app).
+    acted_until: Mutex<Option<Instant>>,
+    /// UNIT IX1 (`pace_line`): counters since launch, read by nothing but the pace line: meaning steps taken, mails given their vectors,
+    /// failures (a model call refused or short, a chunk not filed, a job's error), the last step's time and mails, the last rest, the last commit.
+    pace: Pace,
+    /// IX1b (2): the rows whose vector failed in the step in hand (`step`), queued again once by `run`; `retried` holds the rows already
+    /// tried again, and `failed_left` the ones that failed their retry too (queued again once at the app's return, `hold_for_app(false)`).
+    failed_now: Mutex<Vec<i64>>,
+    retried: Mutex<HashSet<i64>>,
+    failed_left: Mutex<Vec<i64>>,
 }
+
+/// UNIT IX1: the indexer's pace, counts and times only (never a mail id, a subject, an address or an error's text).
+#[derive(Default)]
+struct Pace { steps: AtomicU64, mails: AtomicU64, errors: AtomicU64, step_ms: AtomicU64, step_mails: AtomicU64, rest_ms: AtomicU64, commit: Mutex<Option<Instant>> }
 
 /// model-late: run once with the model handed over (Some), or with None when the shell said the model is not on this Mac.
 pub(crate) type EmbedderWaiter = Box<dyn FnOnce(Option<Arc<dyn Embedder>>) + Send>;
@@ -108,16 +150,37 @@ impl Drop for Indexer {
     }
 }
 
-/// The thread's priority: QOS_CLASS_BACKGROUND (macOS runs it on the efficiency cores and throttles its disk use).
+/// The macOS class of the indexer's thread and of the word index's worker: QOS_CLASS_UTILITY (0x11), below every thread of the app.
+/// 17 Nov 2026: it was QOS_CLASS_BACKGROUND (0x09). On a Mac at load 115 to 200 that class gave the indexer's thread its first
+/// instruction after 55 s to over 120 s, so new mail joined the indexes minutes late (indexer_reopen: 0 of 2 runs settled inside 30 s,
+/// against 1 of 1 at this class; at load 30 to 40 both settle, this one in 52 and 86 s against 116 s). The indexer's share of a core
+/// stays bounded by INDEX_DUTY_PCT. Depends on: INDEX_DUTY_PCT, the crawl's hold on battery and heat.
+pub const INDEX_THREAD_QOS: u32 = 0x11;
+const QOS_CLASS_BACKGROUND: u32 = 0x09;
+
+/// The class in use: INDEX_THREAD_QOS; a test copy or a test build may name the other one for a side-by-side measure
+/// (WHOOSH_INDEX_QOS=background or utility). The owner's copy never reads the variable.
+pub(crate) fn index_qos() -> u32 {
+    #[cfg(feature = "test-hooks")]   // root round 15e (A204)
+    if crate::rig::is_rig_process() || cfg!(debug_assertions) {
+        match std::env::var("WHOOSH_INDEX_QOS").as_deref() {
+            Ok("background") => return QOS_CLASS_BACKGROUND,
+            Ok("utility") => return 0x11,
+            _ => {}
+        }
+    }
+    INDEX_THREAD_QOS
+}
+
+/// The calling thread at the indexing class (`index_qos`).
 #[cfg(target_os = "macos")]
-fn background_priority() {
+fn index_priority() {
     extern "C" { fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32; }
-    const QOS_CLASS_BACKGROUND: u32 = 0x09;
     // SAFETY: sets the calling thread's own QoS class; no pointer is passed.
-    let _ = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0) };
+    let _ = unsafe { pthread_set_qos_class_self_np(index_qos(), 0) };
 }
 #[cfg(not(target_os = "macos"))]
-fn background_priority() {}
+fn index_priority() {}
 
 /// The process's footprint in MB (phys_footprint, what Activity Monitor shows as Memory), None when the OS does not say.
 #[cfg(target_os = "macos")]
@@ -150,7 +213,19 @@ pub fn text_of(body_text: Option<&str>, body_html: Option<&str>, preview: &str, 
     if t.chars().count() > INDEX_BODY_MAX_CHARS { t.chars().take(INDEX_BODY_MAX_CHARS).collect() } else { t }
 }
 
-enum Job { Backfill, Step(Vec<String>, Vec<i64>) }
+enum Job { Backfill, Step(Vec<String>, Vec<i64>), Words(Vec<String>) }
+
+fn indexers() -> &'static Mutex<Vec<(PathBuf, std::sync::Weak<Inner>)>> {
+    static ALL: std::sync::OnceLock<Mutex<Vec<(PathBuf, std::sync::Weak<Inner>)>>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// arrivals: `Indexer::waiting_by_rule` of the indexer that works over this store file; 0 when none does. For the reads that hold the
+/// store and no indexer (replies.rs `live_mail_sources`).
+pub(crate) fn waiting_by_rule_at(store_path: &std::path::Path) -> usize {
+    let all = lock(indexers());
+    all.iter().filter(|(p, _)| p == store_path).filter_map(|(_, w)| w.upgrade()).map(|i| i.waiting_by_rule()).sum()
+}
 
 /// pieces: the installed model's tokenizer.json: `<data dir>/..` is the app's Whoosh folder (Swift `ModelsFolder.whooshRoot`: the
 /// support folder's Whoosh, whose Core folder holds the store), and the installer puts the model under
@@ -168,12 +243,25 @@ impl Indexer {
     pub fn start(store: Arc<Store>, log: PathBuf) -> Indexer {
         let dir = store.path().with_file_name("index");
         let inner = Arc::new(Inner {
+            arrival_min: AtomicU64::new(0), arrival_wait_s: AtomicU64::new(0), step_worded: Mutex::new(HashSet::new()),
+            phase: std::sync::atomic::AtomicU8::new(0), jobs: AtomicU64::new(0),
+            app_held: AtomicBool::new(false), answer_holds: AtomicUsize::new(0), rest_after_acts_only: AtomicBool::new(false), acted_until: Mutex::new(None), pace: Pace::default(),
+            failed_now: Mutex::new(Vec::new()), retried: Mutex::new(HashSet::new()), failed_left: Mutex::new(Vec::new()),
             store, dir, log, work: Mutex::new(Work::default()), cv: Condvar::new(), embedder: Mutex::new(None), held: AtomicBool::new(false),
             busy: AtomicBool::new(false), pause_after_take: Mutex::new(None), unmarked: Mutex::new(Vec::new()), after_step: Mutex::new(None), text: Mutex::new(None), text_failed: AtomicBool::new(false),
             vector: Mutex::new(None), waiter: Mutex::new(None), tokenizer_file: Mutex::new(None), counter: Mutex::new(None), over_limit: AtomicU64::new(0), pinned: AtomicBool::new(false),
         });
+        {
+            let mut all = lock(indexers());
+            all.retain(|(_, w)| w.strong_count() > 0);
+            all.push((inner.store.path().to_path_buf(), Arc::downgrade(&inner)));
+        }
         let me = inner.clone();
-        let thread = std::thread::Builder::new().name("whoosh-indexer".into()).spawn(move || me.run()).ok();
+        // a thread the OS refused is said once in core.log: without it nothing is ever indexed, and `.ok()` alone said nothing
+        let thread = match std::thread::Builder::new().name("whoosh-indexer".into()).spawn(move || me.run()) {
+            Ok(t) => Some(t),
+            Err(e) => { inner.note(&format!("the indexer's thread did not start: {e}")); None }
+        };
         Indexer { inner, thread: Mutex::new(thread) }
     }
 
@@ -182,9 +270,39 @@ impl Indexer {
         if ids.is_empty() { return; }
         let mut w = lock(&self.inner.work);
         for id in ids { if w.queued.insert(id.clone()) { w.ids.push_back(id.clone()); } }
+        if w.since.is_none() { w.since = Some(Instant::now()); }
         drop(w);
         self.inner.cv.notify_all();
     }
+
+    /// arrivals (17 Nov 2026): mail that reaches an IDLE indexer waits for its meaning step until `min` mails and rows wait, or the oldest
+    /// has waited `wait_s` seconds, or a meaning search asks (`ask_now`); its words join the word index at once. Measured on the owner's
+    /// installed copy: each arriving mail was embedded at once, so on a mailbox that gets a mail more often than every EMBED_IDLE_UNLOAD_S the
+    /// shell's model never unloaded (footprint 1.5 GB after 13 hours, index complete, "1 chunks embedded in this pass" per mail). A first
+    /// crawl is not slowed: a backfill starts at once, and an indexer that took a step goes on until the work runs out.
+    /// `min` 0 or `wait_s` 0 = the rule is off: every mail is taken at once (the state of a new Indexer, and of every test that does not call this).
+    pub fn batch_arrivals(&self, min: u64, wait_s: u64) {
+        self.inner.arrival_min.store(min, Ordering::SeqCst);
+        self.inner.arrival_wait_s.store(wait_s, Ordering::SeqCst);
+        self.inner.cv.notify_all();
+    }
+
+    /// arrivals: the waiting mail is wanted in the meaning index now (a meaning search is running: the model is being loaded for it anyway).
+    pub fn ask_now(&self) {
+        let mut w = lock(&self.inner.work);
+        if w.ids.is_empty() && w.rows.is_empty() { return; }
+        w.flush = true;
+        drop(w);
+        self.inner.cv.notify_all();
+    }
+
+    /// arrivals: how many mails and rows wait for their meaning step (the tests and the progress line read it).
+    pub fn waiting_for_meaning(&self) -> usize { self.inner.waiting() }
+
+    /// arrivals: how many of them wait BY THE RULE: the rule is on and the indexer is idle (no backfill, no step under way, no search
+    /// asked for them). 0 otherwise. A folder whose only mails without a vector are these is up to date for the Sources pane
+    /// (replies.rs `with_waiting_arrivals`): they are stored, found by words, and their step is at most the rule's wait away.
+    pub fn waiting_by_rule(&self) -> usize { self.inner.waiting_by_rule() }
 
     /// The meaning index's model (None: words only). A new model walks every stored body once for the ones it does not hold.
     pub fn set_embedder(&self, embedder: Option<Arc<dyn Embedder>>) {
@@ -231,7 +349,9 @@ impl Indexer {
     /// The crawl's conditions (battery, heat) hold the indexer too. A change of the hold writes ONE line to core.log with the count waiting
     /// (item b43515ba: a hold that kept the meaning index from growing said nothing; counts only, never mail text).
     pub fn set_held(&self, held: bool) {
-        let was = self.inner.held.swap(held, Ordering::SeqCst);
+        // the flag changes under the work lock, the one `next_job` reads it under: changed outside it, a release could land between the
+        // indexer's read of the flag and its wait, and that wake-up was lost (the indexer then slept with work queued until the next one)
+        let was = { let _w = lock(&self.inner.work); self.inner.held.swap(held, Ordering::SeqCst) };
         if was != held {
             let waiting = self.inner.waiting();
             self.inner.note(&if held { format!("held by battery or heat; {waiting} mails and rows wait") }
@@ -239,6 +359,96 @@ impl Indexer {
         }
         self.inner.cv.notify_all();
     }
+
+    /// IX1a: the app holds the indexer (the phone app leaving the screen: iOS refuses GPU work in the background) or lets it go on. Apart from
+    /// the crawl's conditions: a release here never lifts a hold by heat or Low Power Mode. A step in hand stops at its next mail (`step`).
+    /// IX1b (1): every release (`held` false: the phone app's return, PhoneIndexWatch.back, and a continued run's end) queues again, once, the
+    /// rows whose vector failed twice while the app was away (`failed_left`); a row that fails again waits for the next release.
+    pub fn hold_for_app(&self, held: bool) {
+        if !held {
+            let left = std::mem::take(&mut *lock(&self.inner.failed_left));
+            if !left.is_empty() {
+                let mut w = lock(&self.inner.work);
+                for r in left { if w.queued_rows.insert(r) { w.rows.push_back(r); } }
+            }
+        }
+        let was = { let _w = lock(&self.inner.work); self.inner.app_held.swap(held, Ordering::SeqCst) };
+        if was != held {
+            let waiting = self.inner.waiting();
+            self.inner.note(&if held { format!("held by the app; {waiting} mails and rows wait") } else { format!("no longer held by the app; {waiting} mails and rows wait") });
+        }
+        self.inner.cv.notify_all();
+    }
+
+    /// UNIT LM1 S3b: the phone's downloaded language model begins (true) or ends (false) an answer: the index holds for its time, so the
+    /// search model does not load beside it. Counted, apart from the app's hold and the crawl's conditions: a release lifts only its own hold.
+    /// A step in hand stops at its next mail (`step`). A release with none held does nothing.
+    pub fn hold_for_answer(&self, on: bool) {
+        let (was, now) = {
+            let _w = lock(&self.inner.work);
+            let was = self.inner.answer_holds.load(Ordering::SeqCst);
+            let now = if on { was + 1 } else { was.saturating_sub(1) };
+            self.inner.answer_holds.store(now, Ordering::SeqCst);
+            (was, now)
+        };
+        if (was == 0) != (now == 0) {
+            let waiting = self.inner.waiting();
+            self.inner.note(&if now > 0 { format!("held by an answer; {waiting} mails and rows wait") } else { format!("no longer held by an answer; {waiting} mails and rows wait") });
+        }
+        self.inner.cv.notify_all();
+    }
+
+    /// UNIT LM1 S3b: an answer holds the index now (`background/pause` says "held" for it).
+    pub fn answer_held(&self) -> bool { self.inner.answer_holds.load(Ordering::SeqCst) > 0 }
+
+    /// IX1a, the clean stop: holds the indexer for the app, waits at most `within` for the mail in hand to end, then writes the meaning index
+    /// to disk and marks every chunk whose vector it holds, so a process the system suspends or ends redoes nothing. The hold stands until
+    /// `hold_for_app(false)`. False when the mail in hand did not end within `within` (then nothing is written: a step still runs).
+    pub fn commit_now(&self, within: Duration) -> bool {
+        self.hold_for_app(true);
+        let t0 = Instant::now();
+        while self.inner.busy.load(Ordering::SeqCst) {
+            if t0.elapsed() >= within { return false; }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if let Some(v) = lock(&self.inner.vector).clone() { self.inner.commit_and_mark(&v); }
+        true
+    }
+
+    /// UNIT IX1 (`index/pace`): the indexer's state and pace in ONE line of numbers and code names, never a mail id, a subject, an address or
+    /// an error's text. `pause` is the background's own reason (`Bodies::paused`): it names the condition behind the crawl's hold.
+    /// state: no-model (no model handed over), held-heat / held-battery / held-low-power (the crawl's conditions), held (a hold with no
+    /// condition behind it: a test or the shell), held-app (the app left the screen), running (a job in hand, or work it will take after its
+    /// rest), waiting (mail waits for its meaning step by the arrival rule, `batch_arrivals`, its word job in hand or not), idle (nothing queued). queued: mails and rows
+    /// waiting; steps: meaning steps taken since launch; mails: mails given their vectors since launch; errors: failures since launch, a count;
+    /// step_ms / step_mails: the last meaning step's time and mails; rest_ms: the last rest after a job; commit_s: seconds since the last write
+    /// of the meaning index (-1: none since launch); backfill: 1 while a walk of the stored bodies is due.
+    pub fn pace_line(&self, pause: Option<crate::bodies::crawl::BackgroundPause>) -> String {
+        use crate::bodies::crawl::BackgroundPause as P;
+        let i = &self.inner;
+        let (queued, backfill) = { let w = lock(&i.work); (w.ids.len() + w.rows.len(), w.backfill) };
+        let state = if lock(&i.embedder).is_none() { "no-model" }
+            else if i.held.load(Ordering::SeqCst) { match pause { Some(P::Heat) => "held-heat", Some(P::Battery) => "held-battery", Some(P::LowPower) => "held-low-power", _ => "held" } }
+            else if i.app_held.load(Ordering::SeqCst) { "held-app" }
+            else if i.answer_holds.load(Ordering::SeqCst) > 0 { "held-answer" }   // join-ak: LM1 S3b's hold (`hold_for_answer`), the third hold of `holding`
+            // IX1b: the arrival rule before `busy`: a word job of waiting mail is not its meaning step (a meaning step or a backfill sets
+            // `running`, so the rule then answers 0)
+            else if i.waiting_by_rule() > 0 { "waiting" }
+            else if i.busy.load(Ordering::SeqCst) { "running" }
+            else if queued == 0 && !backfill { "idle" }
+            else { "running" };
+        let commit_s = (*lock(&i.pace.commit)).map_or(-1, |t| t.elapsed().as_secs() as i64);
+        let p = &i.pace;
+        format!("state={state} queued={queued} steps={} mails={} errors={} step_ms={} step_mails={} rest_ms={} commit_s={commit_s} backfill={}",
+                p.steps.load(Ordering::SeqCst), p.mails.load(Ordering::SeqCst), p.errors.load(Ordering::SeqCst), p.step_ms.load(Ordering::SeqCst),
+                p.step_mails.load(Ordering::SeqCst), p.rest_ms.load(Ordering::SeqCst), u8::from(backfill))
+    }
+
+    /// IX1a, form e: the phone's rule on (no rest after a step while nobody acts) or off (a rest after every step, the Mac).
+    pub fn set_rest_after_acts_only(&self, on: bool) { self.inner.rest_after_acts_only.store(on, Ordering::SeqCst); }
+
+    /// IX1a: the owner acted; with the phone's rule, the steps of the next `quiet` rest as on the Mac (the list stays smooth under the finger).
+    pub fn owner_acted(&self, quiet: Duration) { *lock(&self.inner.acted_until) = Some(Instant::now() + quiet); }
 
     /// Tests only: after taking each job, the indexer waits `d` before running it (None: no wait).
     pub fn pause_after_take(&self, d: Option<Duration>) { *lock(&self.inner.pause_after_take) = d; }
@@ -259,6 +469,17 @@ impl Indexer {
         false
     }
 
+    /// Tests and diagnosis: what `settle` waits on now, counts and flags only (indexer_reopen prints it when a settle runs out, so a
+    /// slow indexer and a stuck one read differently).
+    pub fn settle_state(&self) -> String {
+        let (ids, rows, backfill, running) = { let w = lock(&self.inner.work); (w.ids.len(), w.rows.len(), w.backfill, w.running) };
+        let words = lock(&self.inner.text).as_ref().map(|t| (t.pending(), t.busy(), t.commits(), t.last_error().is_some()));
+        let phase = ["not started", "waiting for work", "in a job", "resting after a job", "ended"][self.inner.phase.load(Ordering::SeqCst).min(4) as usize];
+        format!("queued mails {ids}, queued rows {rows}, backfill {backfill}, running {running}, indexer busy {}, held {}, unmarked {}, thread made {}, thread {phase}, jobs taken {}, rule ({}, {}), word index (pending, busy, commits, error) {:?}, answer holds {}",
+                self.inner.busy.load(Ordering::SeqCst), self.inner.held.load(Ordering::SeqCst), lock(&self.inner.unmarked).len(), lock(&self.thread).is_some(),
+                self.inner.jobs.load(Ordering::SeqCst), self.inner.arrival_min.load(Ordering::SeqCst), self.inner.arrival_wait_s.load(Ordering::SeqCst), words, self.inner.answer_holds.load(Ordering::SeqCst))
+    }
+
     /// The word search over every stored body (empty until the word index is open).
     pub fn search_words(&self, query: &str, limit: usize) -> Vec<SearchHit> {
         let text = lock(&self.inner.text).clone();
@@ -273,6 +494,13 @@ impl Indexer {
         text.search_ranked(query, limit).map_err(|e| e.to_string())
     }
 
+    /// search-rank (unit T2.3): `search_words_ranked` that hands its first `first_page` hits to `on_first` as soon as they are read
+    /// (`TextIndex::search_ranked_paged`), when more are ranked; then returns the whole list.
+    pub fn search_words_ranked_paged(&self, query: &str, limit: usize, first_page: usize, on_first: &mut dyn FnMut(&[SearchHit])) -> Result<Vec<SearchHit>, String> {
+        let text = self.inner.text_index().ok_or_else(|| "the word index is not open".to_string())?;
+        text.search_ranked_paged(query, limit, first_page, on_first).map_err(|e| e.to_string())
+    }
+
     /// indexer-race, tests: opens the word index now with no work queued (what a search does on a launch with nothing new to index);
     /// true once it is open. A reopened index starts its exact comparison with the table at once.
     pub fn open_words(&self) -> bool { self.inner.text_index().is_some() }
@@ -283,12 +511,14 @@ impl Indexer {
     /// search-forms: the exact cosine of a query vector to each chunk's vector (keys: `chunk_vector_key` of the chunk ids), None for
     /// a chunk with no vector. Opens the meaning index when this launch has not yet. Ok(None): no model, so no meaning index.
     pub fn chunk_cosines(&self, query: &[f32], keys: &[u64]) -> Result<Option<Vec<Option<f32>>>, String> {
+        self.ask_now();   // arrivals: the search's own read of the vectors asks for the waiting mail too (the search screen's path, search_cmd.rs)
         let Some(vector) = self.inner.vector_index()? else { return Ok(None) };
         Ok(Some(vector.cosines(query, keys)))
     }
 
     /// The meaning search: the `k` closest chunks, each with its message's date, sender, folder, subject and the chunk's text.
     pub fn search_meaning(&self, query: &str, k: usize) -> Result<Vec<ChunkHit>, String> {
+        self.ask_now();   // arrivals: mail that waits for its meaning step is taken now; this answer holds what the index has, the next one the rest
         let Some(vector) = lock(&self.inner.vector).clone() else { return Ok(Vec::new()) };
         // over-ask: a vector whose chunk is gone (its message was deleted) is skipped until the next fold drops it
         let hits = vector.search(query, k.saturating_mul(2).max(k)).map_err(|e| e.to_string())?;
@@ -315,6 +545,7 @@ impl Indexer {
             let mut w = lock(&self.inner.work);
             w.ids.retain(|id| !gone.contains(id));
             w.queued.retain(|id| !gone.contains(id));
+            w.worded.retain(|id| !gone.contains(id));
         }
         let chunks: HashSet<i64> = chunk_ids.iter().copied().collect();
         lock(&self.inner.unmarked).retain(|id| !chunks.contains(id));
@@ -340,8 +571,43 @@ impl Inner {
 
     fn stopped(&self) -> bool { lock(&self.work).stop }
 
+    /// IX1a: held by the crawl's conditions (heat, battery, Low Power Mode) or by the app.
+    fn holding(&self) -> bool { self.held.load(Ordering::SeqCst) || self.app_held.load(Ordering::SeqCst) || self.answer_holds.load(Ordering::SeqCst) > 0 }   // LM1 S3b: an answer's hold too
+
+    /// IX1a: rows a held step did not reach go back to the queue's front, in their order (each once).
+    fn requeue(&self, rowids: Vec<i64>) {
+        let mut w = lock(&self.work);
+        for r in rowids.into_iter().rev() { if w.queued_rows.insert(r) { w.rows.push_front(r); } }
+    }
+
+    /// IX1b (2): the rows of the step just done whose vector failed go to the back of the queue once; a row that already had its retry
+    /// waits in `failed_left` (no loop: the run ends when the queue is empty). Each failure was counted in the pace line's errors.
+    fn retry_failed(&self) {
+        let failed = std::mem::take(&mut *lock(&self.failed_now));
+        if failed.is_empty() { return; }
+        let mut retried = lock(&self.retried);
+        let (again, left): (Vec<i64>, Vec<i64>) = failed.into_iter().partition(|r| retried.insert(*r));
+        drop(retried);
+        lock(&self.failed_left).extend(left);
+        let mut w = lock(&self.work);
+        for r in again { if w.queued_rows.insert(r) { w.rows.push_back(r); } }
+    }
+
+    /// IX1a, form e: the rest after a step of `worked`: none under the phone's rule while nobody acted within the quiet time.
+    fn rest_after(&self, worked: Duration) -> Duration {
+        let acted = lock(&self.acted_until).is_some_and(|u| Instant::now() < u);
+        if self.rest_after_acts_only.load(Ordering::SeqCst) && !acted { return Duration::ZERO; }
+        (worked * (100 - INDEX_DUTY_PCT) / INDEX_DUTY_PCT).min(Duration::from_millis(INDEX_REST_MAX_MS))
+    }
+
     /// The mails and chunk rows queued for the indexer now (a count for the log lines).
     fn waiting(&self) -> usize { let w = lock(&self.work); w.ids.len() + w.rows.len() }
+
+    fn waiting_by_rule(&self) -> usize {
+        if self.arrival_min.load(Ordering::SeqCst) == 0 || self.arrival_wait_s.load(Ordering::SeqCst) == 0 { return 0; }
+        let w = lock(&self.work);
+        if w.backfill || w.running || w.flush { 0 } else { w.ids.len() + w.rows.len() }
+    }
 
     /// Sleeps `d`, or less when the indexer is stopped.
     fn rest(&self, d: Duration) {
@@ -355,49 +621,98 @@ impl Inner {
         loop {
             if w.stop { return None; }
             let ready = w.backfill || !w.ids.is_empty() || !w.rows.is_empty();
-            if ready && !self.held.load(Ordering::SeqCst) { break; }
+            if !ready { w.running = false; w.flush = false; w.since = None; }   // the work ran out: the next arrival starts a new wait
+            if ready && !self.holding() {
+                // arrivals: an idle indexer waits for enough mail, or for the oldest to have waited long enough (see `batch_arrivals`)
+                let (min, wait_s) = (self.arrival_min.load(Ordering::SeqCst) as usize, self.arrival_wait_s.load(Ordering::SeqCst));
+                let waited = w.since.map_or(Duration::MAX, |t| t.elapsed());
+                let due = w.backfill || w.running || w.flush || min == 0 || wait_s == 0
+                    || w.ids.len() + w.rows.len() >= min || waited >= Duration::from_secs(wait_s);
+                if due { break; }
+                // the words of the waiting mail join the word index now: a search by words finds a new mail at once
+                let fresh: Vec<String> = w.ids.iter().filter(|id| !w.worded.contains(*id)).cloned().collect();
+                if !fresh.is_empty() {
+                    w.worded.extend(fresh.iter().cloned());
+                    self.busy.store(true, Ordering::SeqCst);
+                    return Some(Job::Words(fresh));
+                }
+                // one timer, only while mail waits: it ends when the oldest has waited `wait_s`
+                let left = Duration::from_secs(wait_s).saturating_sub(waited);
+                w = self.cv.wait_timeout(w, left).unwrap_or_else(|e| e.into_inner()).0;
+                continue;
+            }
             // no timer while idle: every change that can start a job (work, a model, a release, a stop) notifies
             w = self.cv.wait(w).unwrap_or_else(|e| e.into_inner());
         }
         // taken = busy, under the same lock that empties the queues
         self.busy.store(true, Ordering::SeqCst);
+        w.running = true;
         if w.backfill { w.backfill = false; return Some(Job::Backfill); }
         let n = EMBED_BATCH as usize;
         let ids: Vec<String> = (0..n).filter_map(|_| w.ids.pop_front()).collect();
         for id in &ids { w.queued.remove(id); }
+        let worded: HashSet<String> = ids.iter().filter(|id| w.worded.remove(*id)).cloned().collect();
         let rows: Vec<i64> = (0..n.saturating_sub(ids.len())).filter_map(|_| w.rows.pop_front()).collect();
         for r in &rows { w.queued_rows.remove(r); }
+        *lock(&self.step_worded) = worded;
         Some(Job::Step(ids, rows))
     }
 
     fn run(self: Arc<Self>) {
-        background_priority();
+        index_priority();
         let mut last_commit = Instant::now();
-        while let Some(job) = self.next_job() {
+        while let Some(job) = { self.phase.store(1, Ordering::SeqCst); self.next_job() } {
+            self.phase.store(2, Ordering::SeqCst);
+            self.jobs.fetch_add(1, Ordering::SeqCst);
             let pause = *lock(&self.pause_after_take);
             if let Some(d) = pause { std::thread::sleep(d); }
             // already set by `next_job`; kept so a step reads busy whatever took the job
             self.busy.store(true, Ordering::SeqCst);
             let t0 = Instant::now();
-            let done = match job { Job::Backfill => self.backfill(), Job::Step(ids, rows) => self.step(ids, rows) };
-            if let Err(e) = done { self.note(&e); }
+            let done = match job {
+                Job::Backfill => self.backfill(),
+                Job::Step(ids, rows) => {
+                    // UNIT IX1: the pace line's counters (counts and times only)
+                    let mails = self.pace.mails.load(Ordering::SeqCst);
+                    let done = self.step(ids, rows);
+                    self.retry_failed();   // IX1b (2)
+                    self.pace.steps.fetch_add(1, Ordering::SeqCst);
+                    self.pace.step_ms.store(t0.elapsed().as_millis() as u64, Ordering::SeqCst);
+                    self.pace.step_mails.store(self.pace.mails.load(Ordering::SeqCst) - mails, Ordering::SeqCst);
+                    done
+                }
+                Job::Words(ids) => { if let Some(t) = self.text_index() { t.reindex(ids); } Ok(()) }
+            };
+            if let Err(e) = done { self.pace.errors.fetch_add(1, Ordering::SeqCst); self.note(&e); }
             self.keep_vectors(&mut last_commit);
-            let drained = { let w = lock(&self.work); w.ids.is_empty() && w.rows.is_empty() && !w.backfill } && lock(&self.unmarked).is_empty();
+            // arrivals: the work ran out, so the next mail starts a new wait. Said here, at the end of the job, not only when the next job
+            // is asked for: the rest below lasts up to INDEX_REST_MAX_MS, and a mail that arrives during it must wait like any other
+            // (engine_index_arrivals.rs read 0 waiting for 2 while `running` was still set from the hand-over's backfill).
+            let empty = {
+                let mut w = lock(&self.work);
+                let empty = w.ids.is_empty() && w.rows.is_empty() && !w.backfill;
+                if empty { w.running = false; w.flush = false; w.since = None; }
+                empty
+            };
+            let drained = empty && lock(&self.unmarked).is_empty();
             if let Some(f) = lock(&self.after_step).as_ref() { f(drained); }
             // pieces: the model's tokenizer is held only while there is work (tens of MB); built again on the next step
             if drained && !self.pinned.load(Ordering::SeqCst) { *lock(&self.counter) = None; }
             self.busy.store(false, Ordering::SeqCst);
-            let worked = t0.elapsed();
-            let rest = worked * (100 - INDEX_DUTY_PCT) / INDEX_DUTY_PCT;
-            self.rest(rest.min(Duration::from_millis(INDEX_REST_MAX_MS)));
+            let rest = self.rest_after(t0.elapsed());   // IX1a: the phone's rule may give none
+            self.pace.rest_ms.store(rest.as_millis() as u64, Ordering::SeqCst);   // UNIT IX1
+            self.phase.store(3, Ordering::SeqCst);
+            if !rest.is_zero() { self.rest(rest); }
         }
+        self.phase.store(4, Ordering::SeqCst);
         if let Some(v) = lock(&self.vector).take() { self.commit_and_mark(&v); }
     }
 
     /// Writes the meaning index to disk, THEN marks the chunks whose vectors it now holds (a crash in between re-embeds them, never
     /// leaves a chunk marked whose vector was lost).
     fn commit_and_mark(&self, vector: &VectorIndex) {
-        if let Err(e) = vector.commit() { self.note(&format!("the meaning index was not kept: {e}")); return; }
+        if let Err(e) = vector.commit() { self.pace.errors.fetch_add(1, Ordering::SeqCst); self.note(&format!("the meaning index was not kept: {e}")); return; }
+        *lock(&self.pace.commit) = Some(Instant::now());   // UNIT IX1
         let ids = std::mem::take(&mut *lock(&self.unmarked));
         if ids.is_empty() { return; }
         if let Err(e) = self.store.mark_chunks_embedded(ids.clone(), now_ms()) {
@@ -414,7 +729,7 @@ impl Inner {
         if crate::rig::on(self.store.path(), crate::rig::RigMutant::IndexNeverWrites) { return None; }
         let mut slot = lock(&self.text);
         if slot.is_none() {
-            match TextIndex::open_with(&self.store, &self.dir.join("text"), TEXT_INDEX_HEAP_BYTES, TEXT_INDEX_THREADS, true) {
+            match TextIndex::open_with(&self.store, &self.dir.join("text"), TEXT_INDEX_HEAP_BYTES, TEXT_INDEX_THREADS, Some(index_qos())) {
                 Ok(t) => *slot = Some(Arc::new(t)),
                 Err(e) => if !self.text_failed.swap(true, Ordering::SeqCst) { self.note(&format!("the word index did not open: {e}")); },
             }
@@ -464,6 +779,7 @@ impl Inner {
             after = *last;
             let mut w = lock(&self.work);
             for rowid in page { if w.queued_rows.insert(rowid) { w.rows.push_back(rowid); } }
+            if w.since.is_none() { w.since = Some(Instant::now()); }
         }
         Ok(())
     }
@@ -550,7 +866,8 @@ impl Inner {
         rowids.extend(rows);
         let bodies = reads.index_rows(&rowids).map_err(|e| e.to_string())?;
         if bodies.is_empty() { return Ok(()); }
-        if let Some(t) = self.text_index() { t.reindex(bodies.iter().map(|b| b.message_id.clone()).collect()); }
+        let worded = std::mem::take(&mut *lock(&self.step_worded));   // arrivals: these went to the word index while they waited
+        if let Some(t) = self.text_index() { t.reindex(bodies.iter().filter(|b| !worded.contains(&b.message_id)).map(|b| b.message_id.clone()).collect()); }
         let Some(vector) = self.vector_index()? else {
             // stale-fix (item c1436f49): these mails cannot be cut now (no model, so no meaning index); the chunks they hold lose their
             // vector mark, so the next model hand-over's backfill queues them and this step cuts them again from today's text (`current`
@@ -563,8 +880,11 @@ impl Inner {
         let Some(embedder) = lock(&self.embedder).clone() else { return Ok(()) };
         self.wait_for_room();
         let tok = self.counter();
-        for b in bodies {
+        let mut left = bodies.into_iter();
+        while let Some(b) = left.next() {
             if self.stopped() { return Ok(()); }
+            // IX1a: a hold stops the step at its next mail (no GPU work after the phone app left the screen); its other mails wait their turn
+            if self.holding() { self.requeue(std::iter::once(b.rowid).chain(left.map(|r| r.rowid)).collect()); return Ok(()); }
             let have = reads.body_chunks(&b.message_id).map_err(|e| e.to_string())?;
             let text = text_of(b.body_text.as_deref(), b.body_html.as_deref(), &b.preview, &b.subject);
             // pieces: cleaned for the meaning model and cut in its tokens; each piece with the subject (cut) fits the model's input
@@ -583,7 +903,7 @@ impl Inner {
                 self.mark_held(&have, &vector);
                 have.into_iter().filter(|(id, _, marked)| !*marked && !vector.contains_message(chunk_vector_key(*id))).map(|(id, t, _)| (id, t)).collect()
             };
-            if !todo.is_empty() { self.embed_pieces(&b.message_id, cut.title, todo, tok.as_ref(), embedder.as_ref(), &vector); }
+            if !todo.is_empty() { self.embed_pieces(&b.message_id, cut.title, todo, tok.as_ref(), embedder.as_ref(), &vector, Some(b.rowid)); }
             // pieces (SPEC A152): the files of the mail whose text is on this Mac, under "<subject> · <file name>"
             self.file_pieces(&b.message_id, &b.subject, tok.as_ref(), embedder.as_ref(), &vector);
         }
@@ -620,7 +940,18 @@ impl Inner {
 
     /// pieces: embeds `todo` (chunk id, piece) of one mail or file under `title` and files each vector under its chunk's id. A piece
     /// that does not fit the model's input with its title (by the counter) is counted (`pieces_over_limit`) and named in one note.
-    fn embed_pieces(&self, owner: &str, title: Option<String>, todo: Vec<(i64, String)>, tok: &dyn Tokenizer, embedder: &dyn Embedder, vector: &VectorIndex) {
+    /// UNIT IX1: answers how many vectors it filed (the pace line's `mails` counts a mail with one or more); each failure is counted.
+    /// IX1 and IX1b (2): `mail` is the body's row (None for a file's pieces): a mail with one vector or more counts in the pace line's `mails`,
+    /// one with none goes to `failed_now` (tried again once, `retry_failed`). The call in `step` keeps its first line's text (proof g6/0c272b3c).
+    fn embed_pieces(&self, owner: &str, title: Option<String>, todo: Vec<(i64, String)>, tok: &dyn Tokenizer, embedder: &dyn Embedder, vector: &VectorIndex, mail: Option<i64>) -> usize {
+        let filed = self.embed_pieces_filed(owner, title, todo, tok, embedder, vector);
+        if let Some(row) = mail {
+            if filed > 0 { self.pace.mails.fetch_add(1, Ordering::SeqCst); } else { lock(&self.failed_now).push(row); }
+        }
+        filed
+    }
+
+    fn embed_pieces_filed(&self, owner: &str, title: Option<String>, todo: Vec<(i64, String)>, tok: &dyn Tokenizer, embedder: &dyn Embedder, vector: &VectorIndex) -> usize {
         let over = todo.iter().filter(|(_, t)| !pieces::fits(tok, title.as_deref(), t)).count() as u64;
         if over > 0 {
             self.over_limit.fetch_add(over, Ordering::SeqCst);
@@ -628,15 +959,17 @@ impl Inner {
         }
         let vectors = match embedder.embed_titled(title, todo.iter().map(|(_, t)| t.clone()).collect()) {
             Ok(v) if v.len() == todo.len() => v,
-            Ok(v) => { self.note(&format!("{owner}: the model returned {} vectors for {} chunks", v.len(), todo.len())); return; }
-            Err(e) => { self.note(&format!("{owner} was not embedded: {e}")); return; }
+            Ok(v) => { self.pace.errors.fetch_add(1, Ordering::SeqCst); self.note(&format!("{owner}: the model returned {} vectors for {} chunks", v.len(), todo.len())); return 0; }
+            Err(e) => { self.pace.errors.fetch_add(1, Ordering::SeqCst); self.note(&format!("{owner} was not embedded: {e}")); return 0; }
         };
+        let mut filed = 0;
         for ((id, _), v) in todo.iter().zip(vectors) {
             match vector.index_vector(chunk_vector_key(*id), &v) {
-                Ok(()) => lock(&self.unmarked).push(*id),
-                Err(e) => self.note(&format!("chunk {id} of {owner} was not filed: {e}")),
+                Ok(()) => { lock(&self.unmarked).push(*id); filed += 1; }
+                Err(e) => { self.pace.errors.fetch_add(1, Ordering::SeqCst); self.note(&format!("chunk {id} of {owner} was not filed: {e}")) }
             }
         }
+        filed
     }
 
     /// pieces (SPEC A152): each file of the mail with a text on this Mac (its read text, picture words and speech) is cut by the same
@@ -662,7 +995,7 @@ impl Inner {
             } else {
                 have.into_iter().filter(|(id, _, marked)| !*marked && !vector.contains_message(chunk_vector_key(*id))).map(|(id, t, _)| (id, t)).collect()
             };
-            if !todo.is_empty() { self.embed_pieces(&format!("{message_id} file {}", f.id), cut.title, todo, tok, embedder, vector); }
+            if !todo.is_empty() { self.embed_pieces(&format!("{message_id} file {}", f.id), cut.title, todo, tok, embedder, vector, None); }
         }
     }
 
@@ -700,7 +1033,10 @@ impl Inner {
             }
             match vector.compact(live) {
                 // the fold wrote a new base: the vectors filed since the last commit are on disk now
-                Ok(()) => { let ids = std::mem::take(&mut *lock(&self.unmarked)); if !ids.is_empty() { let _ = self.store.mark_chunks_embedded(ids, now_ms()); } }
+                Ok(()) => {
+                    *lock(&self.pace.commit) = Some(Instant::now());   // UNIT IX1: the fold wrote the index
+                    let ids = std::mem::take(&mut *lock(&self.unmarked)); if !ids.is_empty() { let _ = self.store.mark_chunks_embedded(ids, now_ms()); }
+                }
                 Err(e) => self.note(&format!("the meaning index was not folded: {e}")),
             }
             *last_commit = Instant::now();

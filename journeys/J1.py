@@ -137,11 +137,22 @@ def idx(s, mid):
     return order.index(mid) if mid in order else None
 
 
-def under_load(value, budget, strict=True):
+def under_load(value, budget, strict=True, main_cpu=None):
     """The shared load rule (journeys/lib/loadgate.py, lead 2026-11-13): at or below PERF_LOAD_MAX the timing is judged as always; above
-    it a timing inside its budget still passes (the load is printed) and one over its budget is NOT JUDGED with its number."""
+    it a timing inside its budget still passes (the load is printed) and one over its budget is NOT JUDGED with its number, unless the
+    act's main-thread time `main_cpu` (unit G1: ms, or a callable read only then) is over the budget too: then it is judged."""
     from lib import loadgate
-    return loadgate.under_load(value, budget, strict, Unreadable)
+    return loadgate.under_load(value, budget, strict, Unreadable, main_cpu=main_cpu)
+
+
+def act_main_cpu(s):
+    """Unit G1: the last act's main-thread processor time (`measure mac-main.interaction.phases`, its main.cpu phases summed); None when
+    the app serves none."""
+    from lib import loadgate
+    try:
+        return loadgate.main_cpu_ms((s.ctl.measure("mac-main.interaction.phases") or {}).get("phases"))
+    except Exception:            # a build that serves no phases: the rule before G1
+        return None
 
 
 def over_budget_with(s, phases_ax, value, limit):
@@ -348,7 +359,7 @@ def drive(j):
     s.expect("marked-read", lambda: s.ctl.core("message/msg-04/read"), True)
     # The budget is the commit of the Enter that opened the thread (docs/CONSTANTS.md INTERACTION_COMMIT_MS: `mac-main.interaction.commit`
     # is under it); there is no `mac-main.reader` measure. Judged only on a quiet machine, like J1.1.
-    s.expect_le("one-interaction-budget-ms", lambda: over_budget_with(s, "mac-main.interaction.phases", under_load(float(s.ctl.measure("mac-main.interaction.commit")["ms"]), const("INTERACTION_COMMIT_MS"), strict=False), const("INTERACTION_COMMIT_MS")), const("INTERACTION_COMMIT_MS"))
+    s.expect_le("one-interaction-budget-ms", lambda: over_budget_with(s, "mac-main.interaction.phases", under_load(float(s.ctl.measure("mac-main.interaction.commit")["ms"]), const("INTERACTION_COMMIT_MS"), strict=False, main_cpu=lambda: act_main_cpu(s)), const("INTERACTION_COMMIT_MS")), const("INTERACTION_COMMIT_MS"))
 
     # ------------------------------------------------------------------ J1.7 quick reply
     s = j.step("J1.7", "Reply with R, two lines, send with Cmd-Enter")

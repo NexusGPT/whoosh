@@ -1,6 +1,6 @@
 # iPhone parity: every decision made for the Mac, and what it means on the phone
 
-Owner, 2026-11-09 20:20: "are all the design decision we've picked for main app translated to iphone ?" Answer: no. The iPhone screens were picked on 7 and 8 November (inbox layout "mail-26", look "Paper and Glass"; the eight other screens inherit that pair). Every decision since then was written for the Mac. This table carries each one to the phone with a fate: **Same** (the engine or the rule applies as is), **Adapted** (the phone gets its own shape of the same decision, to be designed), **Mac only** (no phone counterpart). Owner, 20:30: "Stands, carry on (Recommended)". A corrected line later re-opens that phone screen's design round.
+Owner, 2026-11-09 20:20: [words not kept]. Answer: no. The iPhone screens were picked on 7 and 8 November (inbox layout "mail-26", look "Paper and Glass"; the eight other screens inherit that pair). Every decision since then was written for the Mac. This table carries each one to the phone with a fate: **Same** (the engine or the rule applies as is), **Adapted** (the phone gets its own shape of the same decision, to be designed), **Mac only** (no phone counterpart). Owner, 20:30: [words not kept]. A corrected line later re-opens that phone screen's design round.
 
 | Decision (spec row) | What the Mac got | iPhone fate | Phone shape, where adapted |
 |---|---|---|---|

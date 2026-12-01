@@ -1,11 +1,11 @@
 # Surface: mac-first-start (the first-start flow, J9)
 
 objective: on the first launch, teach the app in 8 steps and end with the first account connected (J9, signed 2026-11-09 11:19); a second launch never shows it.
-picked-layout: 1a Staged inbox — owner: "Staged inbox with AMAZING smooth animation and animated illustrations that perfectly loops" (card 2026-11-09 11:43; boards docs/design/boards/first-start-r1/, blind lane)
-picked-style: 2b Aurora stage, with 2a's real-row try-it on the keys step — LEAD DEFAULT under the owner's "Do everything on your own and choose default" (2026-11-09 14:29); reasons: the owner picked Aurora for the send wave and names dot art as a favourite, the stage carries the looping illustrations the pick asked for, every motion is transform/opacity within 260 ms; 2a is the more literal teacher and lends its real-row try-it; 2c (blind) is the heaviest in light mode. Boards docs/design/boards/first-start-r2/. The owner's word re-opens this pick.
+picked-layout: 1a Staged inbox — owner (card 2026-11-09 11:43; boards docs/design/boards/first-start-r1/, blind lane)
+picked-style: 2b Aurora stage, with 2a's real-row try-it on the keys step — LEAD DEFAULT under the owner's words (2026-11-09 14:29); reasons: the owner picked Aurora for the send wave and names dot art as a favourite, the stage carries the looping illustrations the pick asked for, every motion is transform/opacity within 260 ms; 2a is the more literal teacher and lends its real-row try-it; 2c (blind) is the heaviest in light mode. Boards docs/design/boards/first-start-r2/. The owner's word re-opens this pick.
 skip-at-step-6: "Open an empty inbox with an Add account button" — owner card 2026-11-09 11:43: steps 7 and 8 are skipped too; the import offer returns in Settings > Accounts.
 geometry: the main window's 1280x820 and 960x632 until docs/design/geometry/mac-first-start.json exists (the build writes it from the real add-account sheet size).
-welcome-card: 3a Icon hero — owner: "3a Icon hero" (card 2026-11-09 15:02; boards docs/design/boards/first-start-r3/, one blind): the app icon crowns the card, its blue field holding the envelope as liquid glass, ringed by a halo of aurora dots; entrance 550 ms, ambient loop 8 s. Consequence (the informed lane's note): the shipped app icon's glyph is redrawn as the same glass (A86 family).
+welcome-card: 3a Icon hero — owner (card 2026-11-09 15:02; boards docs/design/boards/first-start-r3/, one blind): the app icon crowns the card, its blue field holding the envelope as liquid glass, ringed by a halo of aurora dots; entrance 550 ms, ambient loop 8 s. Consequence (the informed lane's note): the shipped app icon's glyph is redrawn as the same glass (A86 family).
 
 ## Build
 

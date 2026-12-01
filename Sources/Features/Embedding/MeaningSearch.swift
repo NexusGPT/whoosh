@@ -36,7 +36,24 @@ public enum MeaningSearch {
 
     /// bg-hooks round 2: the ONE embedder (the same instance the ranker uses), for the shell's hand-over to the engine at launch.
     /// Building it loads nothing (the model loads on its first embed); `nil` while the weights are absent.
+    #if os(iOS)
+    public static var sharedEmbedder: (any Embedder)? { parts.map { PhoneEmbedderTurn(inner: $0.ranker.embedder) } }   // UNIT LM1 S3c: one model at a time
+    #else
     public static var sharedEmbedder: (any Embedder)? { parts?.ranker.embedder }
+    #endif
+    #if os(iOS)
+    /// UNIT LM1 S3a: the search model leaves memory now (after an embed in flight). Builds nothing: false when no model was built or none is loaded.
+    @discardableResult
+    public static func unloadNow() async -> Bool {
+        #if canImport(MLXEmbedders) && canImport(Tokenizers)
+        let made = built.lock.withLock { built.value }
+        guard let gemma = made?.ranker.embedder as? GemmaEmbedder else { return false }
+        return await gemma.unloadNow()
+        #else
+        return false
+        #endif
+    }
+    #endif
 
     /// The weights are on this Mac (a few file sizes, no load).
     public static var weightsPresent: Bool {
@@ -151,10 +168,16 @@ public enum MeaningSearch {
 /// WHOOSH_EMBED_MUTANT=launch: the model loads at launch (`MeaningSearch.preload`), so the gate's "memory at idle" goes red.
 enum EmbedRigSwitches {
     static var env: [String: String] { ProcessInfo.processInfo.environment }
+    #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
     static var isTestCopy: Bool { !(env["WHOOSH_SOCKET_DIR"] ?? "").isEmpty }
     static var mutant: String { isTestCopy ? (env["WHOOSH_EMBED_MUTANT"] ?? "") : "" }
     static var idleUnloadSeconds: Int {
         guard isTestCopy, let s = env["WHOOSH_EMBED_IDLE_UNLOAD_S"], let n = Int(s), n > 0 else { return WhooshConstants.EMBED_IDLE_UNLOAD_S }
         return n
     }
+    #else
+    static var isTestCopy: Bool { false }
+    static var mutant: String { "" }
+    static var idleUnloadSeconds: Int { WhooshConstants.EMBED_IDLE_UNLOAD_S }
+    #endif
 }

@@ -1,34 +1,100 @@
-# xcodegen spec for the iPhone shell. Builds for the simulator at this commit (no signing identity).
+# xcodegen spec for the iPhone shell. The simulator build (scripts/build-ios.sh, Debug) is unsigned; a build for a real iPhone
+# (scripts/build-ios-device.sh) signs all four targets with the team, automatically (root round 15).
+# Root cut (18 Nov 2026): the app embeds three extensions, each from its part's folder (docs/lane-dag.json): the Home widgets
+# (apps/ios/Widgets/Home, part widgets), the Live Activity (apps/ios/Widgets/LiveActivity, part liveactivity), the share extension
+# (apps/ios/ShareExtension, part share); and the Settings bundle (apps/ios/SettingsBundle, part systemsettings). The two widget
+# kinds are two extension targets so no source file is shared by two parts. Each extension's Info.plist and the app's entitlements
+# are hand-kept in apps/ios/App/Config (root), never generated, so a build never dirties the tree.
+# Round 5: ONE app group, group.io.nexus.whoosh, for the app and its three extensions (each its own .entitlements in App/Config); each
+# extension compiles Sources/App/PhoneSharedFolder.swift, the one function both sides call to find the shared folder.
 name: Whoosh
 options:
   bundleIdPrefix: io.nexus
   deploymentTarget:
     iOS: "18.0"
+# Root round 15: the ONE place of the version and the build number; every Info.plist of the app and its extensions reads
+# $(MARKETING_VERSION) and $(CURRENT_PROJECT_VERSION). The team and the automatic style for every target; each target says itself
+# that the simulator is never signed and a real iPhone always is (its two CODE_SIGNING_ALLOWED lines, by sdk), so the simulator test
+# copies stay exactly as before.
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: G89J5K6XM6
+    CODE_SIGN_STYLE: Automatic
 packages:
   Whoosh:
     # absolute: the project is generated into the build tree (scripts/build-ios.sh exports WHOOSH_ROOT)
     path: ${WHOOSH_ROOT}
+# Round 6: the design tokens both widget extensions draw with, listed ONCE; a target takes them by `templates: [WhooshExtensionTokens]`
+# (xcodegen appends a template's sources to the target's own).
+targetTemplates:
+  WhooshExtensionTokens:
+    sources:
+      - path: ../../Sources/Design/ThemeColor.swift
+      - path: ../../Sources/Design/WhooshPalette.swift
 targets:
   Whoosh:
     type: application
     platform: iOS
     sources:
       - path: App
+        excludes:
+          - "Config/**"
+          - "PrivacyInfo.xcprivacy"   # listed below as a resource, once
       - path: ../../docs/design/fixtures/mac-main-sample.json
         buildPhase: resources
+      - path: SettingsBundle/Settings.bundle
+        buildPhase: resources
+      # W1b (the lead's order of 29 Nov 13:29): the catalogue and the App Shortcuts table in the app's own bundle, where Siri and Shortcuts read the
+      # intents' texts (a bare LocalizedStringResource resolves in the main bundle); written as the widget target's entry
+      - path: ../../Sources/Resources/Localizable.xcstrings
+        buildPhase: resources
+      - path: ../../Sources/Resources/AppShortcuts.xcstrings
+        buildPhase: resources
+      # the quick start's mark is the app's own icon as drawn (the envelope with its flap): the icon set's one file, copied into the bundle as
+      # itself, because the asset catalog keeps it only as the home-screen icon (Sources/Features/WelcomePhone/WelcomeAppIcon.swift)
+      - path: App/Assets.xcassets/AppIcon.appiconset/icon_1024.png
+        buildPhase: resources
+      # Root round 15: the privacy manifest (the required-reason APIs the app calls; the extensions call none of them). Round 15c: it lives in App/,
+      # never beside this file: the project is generated into the build folder (scripts/build-ios.sh --project), and xcodegen puts a file of this
+      # file's own folder in the project's root group, whose path is the build folder, so the copy looked for <build>/project/PrivacyInfo.xcprivacy.
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      # the Live Activity's Undo pill runs its intent in this process (liveactivity part, round 6)
+      - path: Widgets/LiveActivity/UndoSendIntent.swift
     dependencies:
       - package: Whoosh
         product: WhooshUI
+      - target: WhooshHomeWidgets
+      - target: WhooshLiveActivity
+      - target: WhooshShare
+      - target: WhooshNotificationService
     info:
       path: ${WHOOSH_ROOT}/apps/ios/App/Info.plist
       properties:
         CFBundleDisplayName: Whoosh
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # export compliance (root round 15): the app's encryption is standard and serves its own mail and push traffic only (dossier round 15)
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: "Whoosh listens only while you hold the dictation key, to turn your voice into text on this device."
         NSSpeechRecognitionUsageDescription: "Whoosh turns your dictation into text. With the on-device engine nothing leaves this device."
+        NSCameraUsageDescription: "Whoosh uses the camera only when you take a photo or scan a paper for a message you are writing."
         CFBundleLocalizations: [en, fr, nl, de, es, it, pt, pl, sv, da, nb, fi, ja, zh-Hans]
+        # the send countdown's Live Activity (screen 69)
+        NSSupportsLiveActivities: true
+        # Communication Notifications (SPEC A188): a notice drawn with its sender's picture is a communication notice, donated as a sent-message intent
+        NSUserActivityTypes: [INSendMessageIntent]
+        # the app's links (round 5): one scheme, declared once here; each host is registered in Swift (Sources/App/PhoneLinks.swift):
+        # whoosh://message/<id> (a notice, the Mac), whoosh://search (the Home widget), whoosh://share/<id> (the share extension)
+        CFBundleURLTypes:
+          - CFBundleURLName: io.nexus.whoosh
+            CFBundleURLSchemes: [whoosh]
+        # unit IX1b: the meaning index's two background tasks (BackgroundTasks.framework: the continued task's identifier as a wildcard)
+        BGTaskSchedulerPermittedIdentifiers: [io.nexus.whoosh.index.charger, "io.nexus.whoosh.index.continued.*"]
+        UIBackgroundModes: [processing]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.nexus.whoosh
@@ -36,7 +102,112 @@ targets:
         INFOPLIST_FILE: ${WHOOSH_ROOT}/apps/ios/App/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
-        CODE_SIGNING_ALLOWED: NO
+        # trial/root-simsign (lead, 20 Nov): the APP's simulator build is signed AD HOC ("Sign to Run Locally": identity "-", manual style, no team, no
+        # profile), so the simulator's Keychain accepts the app's own items (the round showed status -34018, "a required entitlement is not present",
+        # on every password write). An ad hoc signature uses no key: no Keychain, no Apple account, no team is read. The three extensions stay unsigned.
+        "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "YES"
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+        "CODE_SIGN_STYLE[sdk=iphonesimulator*]": Manual
+        "DEVELOPMENT_TEAM[sdk=iphonesimulator*]": ""
+        "PROVISIONING_PROFILE_SPECIFIER[sdk=iphonesimulator*]": ""
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": ${WHOOSH_ROOT}/apps/ios/App/Config/Whoosh-Simulator.entitlements
+        "CODE_SIGNING_ALLOWED[sdk=iphoneos*]": "YES"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+        # the Communication Notifications capability (SPEC A188). With no signing identity (CODE_SIGNING_ALLOWED NO) the simulator build
+        # carries the file but no signature applies it: the notices check reports NOT JUDGED naming the capability until a signed build.
+        # Root round 15: the simulator build stays unsigned; a build for a real iPhone (sdk iphoneos) signs with the entitlements below.
+        CODE_SIGN_ENTITLEMENTS: ${WHOOSH_ROOT}/apps/ios/App/Config/Whoosh.entitlements
+      # Root round 15: the test engine's sample mail never ships in a Release build (the Debug test copies keep it)
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: mac-main-sample.json
+  WhooshHomeWidgets:
+    type: app-extension
+    platform: iOS
+    templates: [WhooshExtensionTokens]
+    sources:
+      - path: Widgets/Home
+      # the widget views, drawn once and compiled by the app's package too (outsidepreviews part): the plain SwiftUI views of screen 70
+      - path: ../../Sources/Features/OutsidePreviews/HomeWidgetViews.swift
+      - path: ../../Sources/Features/PhoneFrame/PhoneTime.swift
+      - path: ../../Sources/Features/OutsidePreviews/HomeWidgetNames.swift
+      - path: ../../Sources/App/PhoneSharedFolder.swift
+      # the colour tokens come from the template WhooshExtensionTokens (no colour is typed in the extension); the sample the preview reads, the catalogue its words come from
+      - path: ../../docs/design/fixtures/mac-main-sample.json
+        buildPhase: resources
+      - path: ../../Sources/Resources/Localizable.xcstrings
+        buildPhase: resources
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ${WHOOSH_ROOT}/apps/ios/App/Config/HomeWidgets.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: io.nexus.whoosh.homewidgets
+        PRODUCT_NAME: WhooshHomeWidgets
+        INFOPLIST_FILE: ${WHOOSH_ROOT}/apps/ios/App/Config/HomeWidgets-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "6.0"
+        "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "NO"
+        "CODE_SIGNING_ALLOWED[sdk=iphoneos*]": "YES"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+  WhooshLiveActivity:
+    type: app-extension
+    platform: iOS
+    templates: [WhooshExtensionTokens]
+    sources:
+      # Widgets/LiveActivity includes UndoSendIntent.swift: the button's intent is compiled into the extension AND the app (Whoosh target above)
+      - path: Widgets/LiveActivity
+      - path: ../../Sources/App/PhoneSharedFolder.swift
+      # screen 69's views, metrics, typography and brand shape, compiled from the package's files so the extension needs no WhooshUI link
+      # (liveactivity part, round 6); its colour tokens come from the template WhooshExtensionTokens
+      - path: ../../Sources/Features/LiveActivityPhone/SendCountdownAttributes.swift
+      - path: ../../Sources/Features/LiveActivityPhone/SendCountdownMetrics.swift
+      - path: ../../Sources/Features/LiveActivityPhone/SendCountdownView.swift
+      - path: ../../Sources/Design/WhooshTypography.swift
+      - path: ../../Sources/Features/Components/EnvelopeShape.swift
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ${WHOOSH_ROOT}/apps/ios/App/Config/LiveActivity.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: io.nexus.whoosh.liveactivity
+        PRODUCT_NAME: WhooshLiveActivity
+        INFOPLIST_FILE: ${WHOOSH_ROOT}/apps/ios/App/Config/LiveActivity-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "6.0"
+        "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "NO"
+        "CODE_SIGNING_ALLOWED[sdk=iphoneos*]": "YES"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+  WhooshShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: ../../Sources/App/PhoneSharedFolder.swift
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ${WHOOSH_ROOT}/apps/ios/App/Config/Share.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: io.nexus.whoosh.share
+        PRODUCT_NAME: WhooshShare
+        INFOPLIST_FILE: ${WHOOSH_ROOT}/apps/ios/App/Config/Share-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "6.0"
+        "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "NO"
+        "CODE_SIGNING_ALLOWED[sdk=iphoneos*]": "YES"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+  WhooshNotificationService:
+    type: app-extension
+    platform: iOS
+    # the notification service extension (notices part, apps/ios/NotificationService): draws a push by the weights, with the sender's emblem
+    sources:
+      - path: NotificationService
+        excludes: [Package.swift, Tests, Info.plist, NotificationService.entitlements]
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ${WHOOSH_ROOT}/apps/ios/NotificationService/NotificationService.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: io.nexus.whoosh.notificationservice
+        PRODUCT_NAME: WhooshNotificationService
+        INFOPLIST_FILE: ${WHOOSH_ROOT}/apps/ios/NotificationService/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "6.0"
+        "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "NO"
+        "CODE_SIGNING_ALLOWED[sdk=iphoneos*]": "YES"
         IPHONEOS_DEPLOYMENT_TARGET: "18.0"
 schemes:
   Whoosh:

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// A hidden test copy (a rig) never sends a pasted provider key outside this Mac (owner: "nothing leaves this Mac except the relay").
+// A hidden test copy (a rig) never sends a pasted provider key outside this Mac (owner).
 // Found 2026-11-11 (rig network audit, gap 1): `fixture provider-endpoint <provider> <url>` took any url and the key check POSTed the key
 // to it as a Bearer token. `RigNet` (Sources/CoreBridge/CoreHost.swift) is the one rule; the verb and the POST both ask it. No test opens a socket.
 

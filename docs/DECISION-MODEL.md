@@ -20,7 +20,7 @@ Settings › Decisions › **Engine** (one short section at the top of the Decis
 ## 3. Teaching lives on each decision page
 When you move a message to another tab or toggle Needs reply, the page records it: "7 corrections since Monday". The page then offers the two fixes in order: "Make a rule from these" (when the corrections share a sender, domain or list) or "Refit the model" (Laya: after 35 examples, on this Mac; Jev: no refit, so only rules). A **Preview** button on each page runs the whole list on the last 20 messages and shows, per message, which entry decided and whether it differs from today.
 
-SIGN-OFF (v2): Assem Chammah, 2026-11-07 19:16, owner: "Yes, build it this way" (card on the redrawn screens docs/design/boards/settings-decision/v2).
+SIGN-OFF (v2): Assem Chammah, 2026-11-07 19:16, owner (card on the redrawn screens docs/design/boards/settings-decision/v2).
 
 ## 4. What this replaces
 Two pages (Rules; Decision model) become one Decisions section organised by outcome; the provider settings shrink to the Engine block; the rule grammar, the question wording, the floors, the teaching loop and the providers keep the grounded facts of version 1 (appendix).
@@ -28,7 +28,7 @@ Two pages (Rules; Decision model) become one Decisions section organised by outc
 ## Appendix: version 1 (rejected 2026-11-07 18:30), kept for its sources
 # How Whoosh decides where a message goes (rules first, then the decision model)
 
-Owner asks, verbatim: "have ability to connect or configure a local decision model like laya or Jev with the API key and be able to properly configure it" and "you need to look much better into decision models to know how they will ACTUALLY need to be 'prompted' or configured and be able to add fixed rules for categorization (e.g., email recipients, domains, content of subject or body, etc.). This needs to go one step further."
+Owner asks, verbatim: [words not kept].
 Grounding: research/decision-config.md (Laya card and README, TypeSafe Jev docs, the org's own Jev client and question builders, Gmail help, RFC 5228 Sieve), research/decision-model.md. Every field below names its source there; a field with no source is marked proposed.
 
 ## 1. Three layers, in this order, and every message says why

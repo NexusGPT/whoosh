@@ -119,7 +119,7 @@ public final class MessageBodyModel {
     }
     func refresh() { remeasure() }
 
-    /// A caller's own rule for this viewing's pictures (the notch's full mail: owner, 14 Nov 2026, "Full email load pictures by default", with its
+    /// A caller's own rule for this viewing's pictures (the notch's full mail: owner, 14 Nov 2026, with its
     /// own switch in Settings); nil = the reader's rule (the General setting, the Always list, Junk asks first).
     fileprivate var picturesOverride: Bool?
 

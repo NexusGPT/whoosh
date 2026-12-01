@@ -8,7 +8,7 @@ public struct ReplyRecipient: Equatable, Sendable, Identifiable {
     public let address: String
 }
 
-/// The reply box's header (board cards-s3; owner 22:03 "same for reply"): compact, it is one line, "Répondre à <x>"
+/// The reply box's header (board cards-s3; owner 22:03): compact, it is one line, "Répondre à <x>"
 /// while the field is empty and "Brouillon à <x>" once there are words; open (chevron or ⇧H) it shows the To chips,
 /// Cc, Cci and Objet rows. Everything here is the header's own state; the words go out with the send.
 @MainActor @Observable

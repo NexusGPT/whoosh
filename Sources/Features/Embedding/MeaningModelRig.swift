@@ -18,8 +18,12 @@ public struct MeaningModelRig: Sendable {
 
     /// The rig's models folder (also searched by `GemmaWeights.candidates`), or nil on the owner's copy.
     public static func runModelsFolder(environment: [String: String]) -> URL? {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard let run = environment["WHOOSH_SOCKET_DIR"], !run.isEmpty else { return nil }
         return URL(fileURLWithPath: run, isDirectory: true).appendingPathComponent("models/embeddinggemma-2/\(MlxModelSpec.embeddingGemma2Revision)", isDirectory: true)
+        #else
+        return nil
+        #endif
     }
 
     public static func current(environment: [String: String] = ProcessInfo.processInfo.environment) -> MeaningModelRig {
@@ -28,6 +32,7 @@ public struct MeaningModelRig: Sendable {
             // the folder follows the environment this call was given, not the process's own (a test passes one)
             return MeaningModelRig(spec: pinned, directory: ModelsFolder.root(env: environment).appendingPathComponent(pinned.folderName, isDirectory: true), blocked: nil)
         }
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard let text = environment["WHOOSH_RIG_EMBED_BASE"], let base = URL(string: text), loopback(base) else {
             return MeaningModelRig(spec: pinned, directory: folder, blocked: Words.text("This test copy downloads only from a loopback address (WHOOSH_RIG_EMBED_BASE). Nothing was asked."))
         }
@@ -36,5 +41,8 @@ public struct MeaningModelRig: Sendable {
         let files = FileManager.default.contents(atPath: run + "/embed-fixture.json").flatMap { try? JSONDecoder().decode(Fixture.self, from: $0).files } ?? pinned.files
         let spec = MlxModelSpec(name: pinned.name, licence: pinned.licence, baseURL: base, files: files, folderName: pinned.folderName)
         return MeaningModelRig(spec: spec, directory: folder, blocked: nil)
+        #else
+        return MeaningModelRig(spec: pinned, directory: folder, blocked: nil)   // never reached: runModelsFolder is nil here
+        #endif
     }
 }

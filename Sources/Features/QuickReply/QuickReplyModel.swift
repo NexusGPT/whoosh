@@ -33,13 +33,11 @@ public final class QuickReplyModel {
     /// The field holds the keyboard focus (the draft card collapses to one line then).
     public var fieldFocused = false
     /// Moves on every door that must put the cursor in the reply's text (R, a draft card opened, an edit of a failed send): the bar takes the
-    /// keyboard on each move, also when it was already drawn (hid-compose round 20, owner 07:28: "when hitting R I should have cursor INSIDE
-    /// the answer ... it stays on list").
+    /// keyboard on each move, also when it was already drawn (hid-compose round 20, owner 07:28).
     public internal(set) var focusSerial = 0
     /// The reply was given the keyboard (R, Return on a row, Z after a cancelled send, a draft reopened, a click in its text) and the owner has
     /// not left it (a send, Esc, a click outside the reply). While it is true a typed key is never lost: the shell's key monitor puts the cursor
-    /// back in the reply's text before the key is delivered (`ReplyKeyboard.reclaim`). Lead, 13 Nov (owner 07:28 "when hitting R I should have
-    /// cursor INSIDE the ansser, and here I cannot type"; the reply check on main124: the mail's body took the keyboard after R and "456" was lost).
+    /// back in the reply's text before the key is delivered (`ReplyKeyboard.reclaim`). Lead, 13 Nov (owner 07:28; the reply check on main124: the mail's body took the keyboard after R and "456" was lost).
     public internal(set) var wantsKeys = false
     /// The reply box is drawn: open, and no send of its own in its window (owner, 13 Nov, picture 206: one object is shown once; the sending
     /// card alone carries the countdown and Cancel Z, the box folds at the send).
@@ -150,10 +148,12 @@ public final class QuickReplyModel {
         if let stray = header.strayWord { header.refuse(stray); return true }
         let body = context.signature.isEmpty ? text : text + "\n\n" + context.signature
         let account = context.accountId.isEmpty ? nil : context.accountId
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         if m.host.kind == .fixture, let armed = FixtureFaults.take(header.isExpandedSend ? "send" : FixtureFaults.op(of: plainCommand(threadId, body))) {
             let (reason, code) = Self.splitCode(armed)
             guard let fx = m.core as? FixtureCore, fx.failNext("send", reason: reason, code: code) else { phase = .failed(words: armed); return true }
         }
+        #endif
         do {
             let outcome: CommandOutcome
             if header.isExpandedSend {
@@ -267,7 +267,7 @@ public final class QuickReplyModel {
         guard (try? m.core.run(command: .cancelSend(outboxId: id))) != nil else { return false }
         draft = sentText
         phase = .editing
-        // hid-compose round 20 (owner 2026-11-13 07:26, "impossible to delete"): the real engine puts a cancelled send back among the
+        // hid-compose round 20 (owner 2026-11-13 07:26): the real engine puts a cancelled send back among the
         // drafts (core/crates/outbox/src/usecases/cancel_send.rs: DraftEffect::Restore), a new copy each time, while these same words came
         // back to the field. The thread then drew that copy as a draft card under the open reply, one more per send and undo, and Delete
         // took one copy off while the next showed the same words. The field now holds that draft: no card while the reply is open, the

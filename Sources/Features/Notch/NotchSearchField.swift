@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The list's first line: the search field (owner's pick 3A, 14 Nov 2026: "in the search field"). The pointer alone never puts the cursor in
+/// The list's first line: the search field (owner's pick 3A, 14 Nov 2026). The pointer alone never puts the cursor in
 /// it: the notch's key, "/" and a click on the field do, and each takes the keyboard for the notch (NotchModel.focusSearch). What is typed
 /// replaces the list with the search's answer; Down leaves the field for the mails, Return opens the answer's first mail, Escape empties it.
 struct NotchSearchField: View {

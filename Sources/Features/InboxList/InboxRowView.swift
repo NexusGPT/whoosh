@@ -155,7 +155,7 @@ struct InboxRowView: View, nonisolated Equatable {
     }
 
     /// Where the row's time or action strip stands. In the two-line row the strip comes in three widths and the first that leaves the sender's name whole is drawn
-    /// (full, archive-snooze-label, then the time): a name is never cut for a control (owner rule, round 20: "plain one-line text, nothing cut where a shorter layout holds it").
+    /// (full, archive-snooze-label, then the time): a name is never cut for a control (owner rule, round 20).
     @ViewBuilder private func lineOneRow(strip: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: WhooshSpacing.s6) {
             Text(row.senderName).font(WhooshTypography.body.font(emphasized: row.unread)).foregroundStyle(senderInk).lineLimit(1)

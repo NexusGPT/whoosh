@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sweep-settingscalendars: the control sweep of Settings > Agendas (`mac-settings-calendars`). Owner, 2026-11-11: "you haven't properly tested every button/feature".
+"""sweep-settingscalendars: the control sweep of Settings > Agendas (`mac-settings-calendars`). Owner, 2026-11-11: [words not kept].
 
 ONE case per control, clicked once through its door and read through the rows the pane serves: the Agendas row of the Settings sidebar (the window's door
 `mac-settings-window.pane-row.agendas`), Allow access (`mac-settings-calendars.access.ask`), Open System Settings (`.access.open-settings`) and the link

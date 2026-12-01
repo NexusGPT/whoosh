@@ -26,7 +26,29 @@ public enum BackgroundWork {
     /// Reads the battery and heat, tells the engine, and listens for changes. Idempotent; the feature's launch hook calls it.
     public static func start() { _ = launched }
     // a search model download the app quit in the middle of continues at launch (MeaningModelStore.resumeIfInterrupted; lane hid-search round 14)
-    private static let launched: Void = { parts.conditions.start(); parts.handOver.start(); MeaningModelStore.shared.resumeIfInterrupted() }()
+    private static let launched: Void = {
+        if let reading = rigPower() { parts.conditions.script(reading) }
+        parts.conditions.start(); parts.handOver.start(); MeaningModelStore.shared.resumeIfInterrupted()
+        #if os(iOS)
+        PhoneIndexWatch.install()   // IX1a (the lead's correction 1, 12:52): the phone's index watch: Low Power Mode, the app's moves, the clean stop
+        #endif
+    }()
+
+    /// A test copy only (it has WHOOSH_SOCKET_DIR, its run folder): WHOOSH_RIG_POWER=<0-100>,<charging|battery>,<nominal|fair|serious|critical>
+    /// scripts the battery and heat reading from the first read on, as `fixture power` does on the fixture core. The real-engine proofs
+    /// give it (17 Nov 2026: the Mac was on battery at 28 %, the engine held its indexing under the 50 % floor, and the arrival proof judged
+    /// nothing). The owner's copy has no run folder and never reads the variable; a malformed value is ignored (the real reading stays).
+    static func rigPower(_ env: [String: String] = ProcessInfo.processInfo.environment) -> PowerConditions? {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
+        guard let run = env["WHOOSH_SOCKET_DIR"], !run.isEmpty, let text = env["WHOOSH_RIG_POWER"] else { return nil }
+        let p = text.split(separator: ",").map(String.init)
+        guard p.count == 3, let pct = Int(p[0]), (0...100).contains(pct), ["charging", "battery"].contains(p[1]),
+              ["nominal", "fair", "serious", "critical"].contains(p[2]) else { return nil }
+        return PowerConditions(batteryPercent: pct, charging: p[1] == "charging", thermalSerious: p[2] == "serious" || p[2] == "critical")
+        #else
+        return nil
+        #endif
+    }
 
     /// The owner pressed a key or clicked and a command ran. Cheap and never blocking: a counter, one clock read, and at most one
     /// hop per OWNER_NOTE_MIN_INTERVAL_S to a utility queue that calls the engine.
@@ -132,9 +154,13 @@ final class EmbedderHandOver: @unchecked Sendable {
     /// gives 0 whatever the variable says, and so does an absent, empty, negative or non-numeric value. Capped at `rigDelayMaxMs`.
     static func rigDelayMs(env: [String: String] = ProcessInfo.processInfo.environment,
                            bundleId: String? = Bundle.main.bundleIdentifier, arguments: [String] = CommandLine.arguments) -> Int {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard CorePlace.isRig(env: env, bundleId: bundleId, arguments: arguments),
               let text = env["WHOOSH_RIG_EMBED_HANDOVER_DELAY_MS"], let ms = Int(text), ms > 0 else { return 0 }
         return min(ms, rigDelayMaxMs)
+        #else
+        return 0
+        #endif
     }
 
     func look() { queue.async { [self] in lookHere() } }

@@ -27,6 +27,7 @@ struct RepliesScaffold<Trailing: View, Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if page.parent == nil { RepliesHeader(page: page) { trailing } }
+                RepliesSetupMarks()
                 content
                 SettingsNotice(text: store.error, ax: RepliesAx.id("error"))
             }
@@ -132,5 +133,30 @@ struct RepliesRowIcon: View {
         Image(systemName: symbol).font(.system(size: 14, weight: .regular))
             .foregroundStyle(ai ? WhooshPalette.accent : WhooshPalette.secondaryLabel)
             .frame(width: 18, height: 18)
+    }
+}
+
+/// The missing-setup mark on every Replies page (design W1, SPEC A128): a reply is written by the writing model, and its Sources are found by the
+/// search model. While one of them is missing the page says it in one line with the button that fixes it, above its cards; the sidebar row
+/// carries the dot (SettingsSidebar). Nothing is drawn and no room is kept when both are set up.
+/// Sentences: the writing need says its status ("No writing model is connected."), the search model its consequence (it names the model).
+struct RepliesSetupMarks: View {
+    static let ax = RepliesAx.id("setup")
+    @State private var status = AISetupStatus.shared
+
+    private func sentence(_ need: AINeed) -> MissingSetupSentence { need == .writing ? .status : .consequence }
+
+    var body: some View {
+        let needs = SettingsPane.replies.aiNeeds.filter { n in let x = status.status(n); return x.state == .working || !x.usable }
+        if !needs.isEmpty {
+            VStack(alignment: .leading, spacing: WhooshSpacing.s2) {
+                ForEach(needs, id: \.self) { n in
+                    MissingSetupMark(need: n, sentence: sentence(n), id: "\(Self.ax).\(n.rawValue)")
+                }
+            }
+            .padding(.horizontal, SettingsMetrics.rowSideX).padding(.bottom, WhooshSpacing.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .whooshAx(Self.ax)   // main210: with an accessibility identifier alone a check's `measure` found no frame (probes-check: 6 of 7 places drawn)
+        }
     }
 }

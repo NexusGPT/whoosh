@@ -57,7 +57,7 @@ pub(crate) fn transient_break(f: &ActionFailed) -> bool {
 }
 
 /// A "try later" ANSWER of the server: a reply code 4xx (send/src/smtp.rs writes it as "451 4.7.0"). The server did not accept the message,
-/// so another try cannot make a second copy. Lead, 13 Nov (owner picture 208, "mail cannot be sent"): Microsoft 365 answered
+/// so another try cannot make a second copy. Lead, 13 Nov (owner picture 208): Microsoft 365 answered
 /// `451 4.7.0 Temporary server error. Please try again later.` at AUTH and the entry stayed failed, waiting for the owner's Retry.
 pub(crate) fn transient_answer(f: &ActionFailed) -> bool {
     f.retryable && f.code.as_deref().is_some_and(|c| c.len() >= 3 && c.as_bytes()[0] == b'4' && c.as_bytes()[..3].iter().all(u8::is_ascii_digit))

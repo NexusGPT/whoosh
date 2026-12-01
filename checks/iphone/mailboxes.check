@@ -1,0 +1,4 @@
+# The phone's Mailboxes screens 16 and 17 (IP-mailboxes-1 and IP-mailboxes-2). The round runs the phone launch; the closed Duo's pictures are the lead's (docs/lanes/mailboxes.md).
+mailboxesphone|p|python3 checks/mailboxesphone-check.py
+# The add on the REAL engine against the rig's loopback mail server (kind s, as the quick start's welcomephone-add): the account added on the welcome is on a chip of screen 16 and its chip opens its mail.
+mailboxesphone-add|s|python3 checks/mailboxesphone-check.py --add

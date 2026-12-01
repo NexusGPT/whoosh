@@ -1,0 +1,3 @@
+# AI settings of the iPhone (screens 56 to 62, IP-settingsai-1 to 3). Two launches: the second is the search model line when its download was started by another door (what a relaunch leaves).
+settingsai|p|python3 checks/settingsaiphone-check.py
+settingsai-relaunch|p|python3 checks/settingsaiphone-check.py --relaunch

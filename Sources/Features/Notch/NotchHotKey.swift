@@ -49,8 +49,7 @@ enum NotchHotKey {
     /// The key as its caps ("⌥M"); nil when there is none.
     static var words: String? { KeyboardShortcuts.getShortcut(for: .notch).map { $0.description } }
 
-    /// A new key from the recorder: one of Command, Option or Control with one other key (the owner's rule of 7 Nov 2026: "dont be having
-    /// complex shortcuts"). nil when the key is saved; else why it is not, in words.
+    /// A new key from the recorder: one of Command, Option or Control with one other key (the owner's rule of 7 Nov 2026). nil when the key is saved; else why it is not, in words.
     static func set(_ shortcut: KeyboardShortcuts.Shortcut) -> String? {
         let held = shortcut.modifiers.intersection([.command, .option, .control, .shift])
         guard held == [.command] || held == [.option] || held == [.control] else {

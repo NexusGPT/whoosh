@@ -21,8 +21,13 @@ public enum PalettePhoneFeature: FeatureModule {
             },
             "iphone-palette.state": { _ in
                 let n = m.flat.count
-                return [["ax": "iphone-palette.state", "open": m.isOpen, "query": m.query, "count": n, "empty": n == 0,
+                return [["ax": "iphone-palette.state", "open": m.isOpen, "query": m.query, "count": n, "empty": n == 0, "moving": m.moving,
                          "words": n == 0 ? PalettePhoneWords.noMatch(m.query) : "", "line": m.line ?? ""]]
+            },
+            // the accounts "Move to another account" lists (only while it is open)
+            "iphone-palette.move": { _ in
+                guard m.moving else { return [] }
+                return PhoneAccounts.all(AppModel.shared).enumerated().map { i, a in ["ax": "iphone-palette.move.\(i)", "id": a.id, "title": a.name, "detail": a.address] }
             },
             "iphone-palette.last": { _ in
                 guard let r = m.last else { return [] }
@@ -39,7 +44,8 @@ public enum PalettePhoneFeature: FeatureModule {
             /// The keyboard's Go key: runs the first line.
             "iphone-palette.submit": { _ in m.isOpen && m.runFirst() },
         ]
-        for i in 0..<m.flat.count { t["iphone-palette.results.\(i)"] = { _ in m.isOpen && m.run(i) } }
+        for i in 0..<m.flat.count { t["iphone-palette.results.\(i)"] = { _ in m.isOpen && !m.moving && m.run(i) } }
+        if m.moving { for i in 0..<PhoneAccounts.all(AppModel.shared).count { t["iphone-palette.move.\(i)"] = { _ in m.pickAccount(i) } } }
         return t
     }
 }

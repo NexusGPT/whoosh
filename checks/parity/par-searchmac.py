@@ -570,7 +570,7 @@ def line_title(head, stage, old_close=False):
 
 
 def count_line(c):
-    """The count line (SPEC A149, owner 2026-11-11: "makes no sense to have 1 match every time"): `count` says the exact matches alone ("N matches",
+    """The count line (SPEC A149, owner 2026-11-11): `count` says the exact matches alone ("N matches",
     "1 match", "No match") with nothing about the other mails, `matches` is that number, `close` counts the rest, the old `close_line` is gone, and
     the close rows are all after the exact ones. Read after the meaning query ran. (Before lane match-evidence: "N matches" then "· M close in meaning".)"""
     rows = c.rows(RES)
@@ -780,7 +780,7 @@ def from_prefix_people(c):
 
 FROM_EXPECT = ([], sorted(EXP["people_addresses"]), [])
 PERF_CASES = ("par-suggestions-under-50-ms-after-a-typed-letter", "par-first-result-rows-under-50-ms-after-return")
-PERF_BUDGET_KEY = "INTERACTION_COMMIT_MS"      # owner 2026-11-10: "The objective is <50ms for any operation"; docs/CONSTANTS.md INTERACTION_COMMIT_MS = 50
+PERF_BUDGET_KEY = "INTERACTION_COMMIT_MS"      # owner 2026-11-10; docs/CONSTANTS.md INTERACTION_COMMIT_MS = 50
 
 
 def under_load(value, budget, strict=True):
@@ -792,7 +792,7 @@ def under_load(value, budget, strict=True):
 
 def judge_timing(fn, c):
     """One timing case: (under the budget, the measure in ms, the detail line). The detail carries the NUMBER on a pass as on a fail, so the printed case
-    line shows the measure (owner: "The objective is <50ms for any operation"); a measure that cannot be taken raises Unreadable (NOT JUDGED)."""
+    line shows the measure (owner); a measure that cannot be taken raises Unreadable (NOT JUDGED)."""
     got = fn(c)
     limit = const(PERF_BUDGET_KEY)
     return got < limit, got, "%.1f ms, expected < %s ms" % (got, limit)
@@ -2030,7 +2030,7 @@ def return_selftest():
     return bad
 
 
-# lane miss-search-bar (owner: "every control with a bound key shows it", "shortcuts are contextual"): the bottom key bar during a search shows the search's keys
+# lane miss-search-bar (owner): the bottom key bar during a search shows the search's keys
 FOOT = "mac-main.foot.hints"
 BAR_CASES = ("par-bar-shows-search-keys-during-search", "par-bar-is-the-list-set-after-search-closes")
 BAR_COMPOSER = {"send", "ai-reply", "discard-draft", "popout-draft"}   # the composer set's commands (MacFootHints.sets[.composer])
@@ -2145,7 +2145,7 @@ def bar_selftest():
 
 
 # ---- lane reader-result (SPEC A148): the reader shows the selected result wherever the mail is; Enter opens it with the results kept ----
-# Owner 2026-11-11: "when I go enter on this email , it doesn't open it, it just goes straight to no search"; "we don't even see email".
+# Owner 2026-11-11: [words not kept].
 # `to:fay` on the test engine lists its sent seed (FixtureSearchBook.sentSeed): three mails in NO inbox tab, so no result is a loaded inbox row.
 # Only the launch corpus carries the seed (FixtureCore.resetMessages), so the step runs after `fixture reset`.
 FAY_QUERY = "to:fay"
@@ -2315,7 +2315,7 @@ def result_selftest():
     return bad
 
 
-# ---- lane reader-passage (SPEC A152, owner 2026-11-11: "it's subject+body+attachment and they should be all related"; "+thread too btw"; card "P1 The passage on the
+# ---- lane reader-passage (SPEC A152, owner 2026-11-11; card "P1 The passage on the
 # row"): the reader opens at the mail that holds the selected result's passage and marks it. The reader serves `mac-main.reader.passage` (one row): `marked`, `text`,
 # `source` (text, attachment, thread), `mail_id` (the mail that holds the passage), `file`/`ring` (an attachment's file name and its ringed tile), `pieces` (the marked
 # text), `earlier_index` (the earlier mail of the thread that holds it, else null). The expected values are the RESULT ROW's own (`passage_line`, `source`, `hit_id`),
@@ -2975,7 +2975,7 @@ def to_list_row(c):
 
 
 def real_return_in_field(c):
-    """The owner's A113 ("when pressing cmd+k enter is to validate the search") with REAL key events: the list's last row has the keys, ⌘K opens the search, the letters of
+    """The owner's A113 with REAL key events: the list's last row has the keys, ⌘K opens the search, the letters of
     REAL_WORDS and Return are real key events typed into the field. The field's own handler (SearchField.onSubmit / onKeyPress(.return)) runs: the bar says the words
     were launched, and no quick reply opened under the list. NOT JUDGED when the field has no cursor or the real letters did not land (the Return would prove nothing)."""
     to_list_row(c)
@@ -3500,7 +3500,7 @@ def drive(j):
     s.key("Escape")                                   # the search closes: the inbox again
     s._act(lambda: s.ctl.key("Escape"))
 
-    # lane search-return (owner: "WHEN pressing cmd+k enter is to validate the search"): Return runs the typed words; a pointer resting on a row never changes it
+    # lane search-return (owner): Return runs the typed words; a pointer resting on a row never changes it
     s = j.step("J2.1", "Return in the field runs the typed words")
     for k in RETURN_CASES:
         s.expect(k, lambda k=k: RETURN_JUDGE[k](s.ctl), RETURN_EXPECT[k])
@@ -3573,7 +3573,7 @@ MUTANTS = """# J2.1/arrives-by-control | the search key opens nothing
 # J2.5/par-folder-count-follows-an-archive | the folder's count is kept from the save: an archived row stays in the count (the `s.syncFolders()` call in SearchMacRows.folderRows deleted)
 # J2.1/par-skeleton-fills-the-pane | the skeleton rows cannot be measured or draw outside the list pane (`.whooshAx("mac-search.skeleton")` back to `.accessibilityIdentifier` in SearchSkeleton.swift)
 # J2.2/par-results-view-served | the header, the divider's words for the stage or the footer row of the results pane is not served (the `mac-search.header` or `mac-search.sections` entry of SearchMacRows deleted)
-# J2.2/par-count-line-says-matches-and-close-in-meaning | the count line counts every row as a match (`matchedConversations` read as `results.count`), or says "N matches · M close in meaning" again with a `close_line` row (the owner's A149: "makes no sense to have 1 match every time"), or `close` is dropped from `mac-search.header`, or an exact hit sits after the first close one
+# J2.2/par-count-line-says-matches-and-close-in-meaning | the count line counts every row as a match (`matchedConversations` read as `results.count`), or says "N matches · M close in meaning" again with a `close_line` row (the owner's A149), or `close` is dropped from `mac-search.header`, or an exact hit sits after the first close one
 # J2.2/par-every-match-shows-its-evidence | a row of the match group serves `evidence_in` "none" or no `evidence_bold` (the evidence of SearchHits.fromHits not computed, or the `evidence_in`/`evidence_bold` fields of SearchMacRows `mac-search.results` dropped)
 # J2.2/par-divider-starts-the-close-group-and-follows-the-stage | the divider says "Close in meaning" when no model answered (SearchResultsList.dividerTitle ignores the stage), or the stage is not read from `search/last/stage`
 # J2.2/par-typed-words-make-no-pill | typed words become a pill again ("from" before a word, "has attachment", "before June": the word branches of SearchQuery.typed), or the launched query differs from the field's text

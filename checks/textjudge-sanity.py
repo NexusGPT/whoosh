@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""textjudge-sanity: can the on-device LANGUAGE model judge the labels the decision model (Laya) cannot? (the owner's "AI filter seeing 0 messages";
+"""textjudge-sanity: can the on-device LANGUAGE model judge the labels the decision model (Laya) cannot? (the owner's words;
 hid-ai round 10). The lead's laya-sanity on main100: 0 of 12 obvious-yes reach 0.80 with any wording, and for 3 of 4 labels an obvious no scores
 above an obvious yes. This check asks the TEXT backends the same question with the SAME 12 mails, 4 labels and markings (imported from
 checks/laya-sanity.py, never copied): per mail, the label flow's own state (decision/src/adapters/wire.rs `state_text`: from, to, cc, subject,

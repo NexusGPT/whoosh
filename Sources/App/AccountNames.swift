@@ -1,7 +1,7 @@
 import Foundation
 
 /// The one rule for an account's NAME on screen. The core makes a local catch-all account for imported mail no address
-/// matches; its stored name is the English "Imported". The owner's rule is "don't mix languages", so that one account's
+/// matches; its stored name is the English "Imported". The owner's rule is [words not kept], so that one account's
 /// name goes through the catalogue wherever an account is named; every other account shows the name the owner gave it.
 /// The address and the id are never touched.
 public enum AccountNames {

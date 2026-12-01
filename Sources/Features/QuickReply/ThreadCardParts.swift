@@ -122,7 +122,7 @@ enum ThreadCardCopy {
     static var send: String { Words.text("Send") }
     static let sendCap = QuickReplyCopy.sendCap   // one constant for every reply send control (⌘↵)
     static var delete: String { Words.text("Delete") }
-    static let deleteCap = "⌘⌫"   // owner, 13 Nov: "cmd+del not just del it would clash"
+    static let deleteCap = "⌘⌫"   // owner, 13 Nov: [words not kept]
     static var draftDeleted: String { Words.text("Draft deleted") }
     static var notSent: String { Words.text("Not sent") }
     static var retry: String { Words.text("Retry") }

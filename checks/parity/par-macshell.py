@@ -306,7 +306,7 @@ def drive(j):
             except Exception:
                 return None
         rowids = lambda: [r["id"] for r in s.ctl.rows("mac-main.list")]
-        # Row caps while ⌘ is held (owner 23:08, "floating better"): each cap floats directly above its own icon, no pill.
+        # Row caps while ⌘ is held (owner 23:08): each cap floats directly above its own icon, no pill.
         acts = lambda: [h2 for h2 in hs() if ".act." in h2["ax"] and not h2["ax"].endswith(".icon")]   # a pill's icon copies are not caps
         own_id = lambda ax: ax[len("mac-main.list.row."):].split(".act.")[0]
         bands = lambda: s.ctl.rows("mac-main.hints.bands")

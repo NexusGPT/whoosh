@@ -13,13 +13,16 @@
 //! has put the model folders in place, so the thread waits for it (`WAIT_FOR_CASES_S`, `WAIT_FOR_EMBEDDER_S`: a check's numbers with no product
 //! meaning). Records: `label <tab> id <tab> name <tab> description`; `form <tab> key <tab> label id <tab> statement`;
 //! `mail <tab> id <tab> from <tab> subject <tab> body <tab> list (yes|no)`.
+#![cfg_attr(not(feature = "test-hooks"), allow(dead_code, unused_imports))]   // root round 15e (A204): a hidden check's seed, unused without the test hooks
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use contracts::{default_ai_reads, DecisionAnswer, DecisionPort, DecisionQuestion, Embedder};
 
+#[cfg(feature = "test-hooks")]   // root round 15e (A204)
 const CASES_VARIABLE: &str = "WHOOSH_CORE_CHECK_LAYA";
+#[cfg(feature = "test-hooks")]
 const OUT_VARIABLE: &str = "WHOOSH_CORE_CHECK_LAYA_OUT";
 const WAIT_FOR_CASES_S: u64 = 300;
 const WAIT_FOR_EMBEDDER_S: u64 = 180;
@@ -30,6 +33,9 @@ const FORM_TODAY: &str = "a";
 pub(crate) type EmbedderSource = Box<dyn Fn() -> Option<Arc<dyn Embedder>> + Send>;
 
 /// Starts the run on its own thread when this is a rig copy and both variables are set; else nothing.
+#[cfg(not(feature = "test-hooks"))]
+pub(crate) fn start(_rig: bool, _port: Option<Arc<dyn DecisionPort>>, _embedder: EmbedderSource) {}
+#[cfg(feature = "test-hooks")]
 pub(crate) fn start(rig: bool, port: Option<Arc<dyn DecisionPort>>, embedder: EmbedderSource) {
     if !rig {
         return;

@@ -114,14 +114,14 @@ pub fn is_vip(vips: &VipList, address: &str) -> bool {
     vips.addresses.iter().any(|v| v.trim().eq_ignore_ascii_case(&a)) || vips.domains.iter().any(|d| crate::cond::domain_matches(&domain, d))
 }
 
-/// What the mailbox says about `address` as of `before_ms`.
+/// What the mailbox says about `address` as of `before_ms`. Two index lookups (unit S1, migration 0034): the count is a search of
+/// `message_by_sender_lower` (its expression is the WHERE's `lower(from_address)`, word for word), and "the owner wrote to it" is one key of
+/// `sent_recipient` (the earliest time each account address wrote to it in to_json, kept by the store's triggers). Before 0034 both walked
+/// the mail table for every filed mail; the answers are the same (tests/sender_history_s1.rs keeps the old statements as the reference).
 pub fn sender_history(conn: &Connection, address: &str, before_ms: i64) -> rusqlite::Result<SenderHistory> {
     let received: i64 = conn.prepare_cached("SELECT count(*) FROM message WHERE lower(from_address) = lower(?1) AND received_at_ms < ?2")?.query_row(params![address, before_ms], |r| r.get(0))?;
     let wrote: i64 = conn
-        .prepare_cached(
-            "SELECT EXISTS (SELECT 1 FROM message s, json_each(s.to_json) j \
-             WHERE s.from_address IN (SELECT address FROM account) AND lower(j.value) = lower(?1) AND s.received_at_ms < ?2)",
-        )?
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM sent_recipient WHERE address = lower(?1) AND first_ms < ?2)")?
         .query_row(params![address, before_ms], |r| r.get(0))?;
     Ok(SenderHistory { received_before: received.max(0) as u32, owner_wrote_to: wrote != 0 })
 }

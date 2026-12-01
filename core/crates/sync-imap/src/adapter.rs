@@ -11,7 +11,7 @@ use async_imap::{error::Error as ImapError, Client, Session};
 use async_trait::async_trait;
 use contracts::{ActionFailed, CoreError, SyncCursor};
 use futures::future::BoxFuture;
-use imap_proto::{AttributeValue, Capability, Response, ResponseCode, Status};
+use imap_proto::{AttributeValue, Capability, MailboxDatum, Response, ResponseCode, Status, StatusAttribute};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::{
@@ -80,7 +80,8 @@ const OPENED_KEPT: usize = 64;
 
 pub(crate) struct Sess { pub(crate) s: Session<Conn>, pub(crate) caps: Caps }
 
-pub(crate) enum E { Imap(ImapError), Words { words: String, retryable: bool } }
+/// `SignIn` (unit N1d): the server refused the sign-in (LOGIN or AUTHENTICATE, `Step::ImapLogin`), with its own response code (`sign_in_code`).
+pub(crate) enum E { Imap(ImapError), Words { words: String, retryable: bool }, SignIn { words: String, code: String } }
 impl From<ImapError> for E { fn from(e: ImapError) -> Self { E::Imap(e) } }
 impl From<std::io::Error> for E { fn from(e: std::io::Error) -> Self { E::Words { words: e.to_string(), retryable: true } } }
 fn words(w: impl Into<String>) -> E { E::Words { words: w.into(), retryable: false } }
@@ -218,18 +219,22 @@ impl ImapAdapter {
     pub fn transcript(&self) -> Arc<Transcript> { self.transcript.clone() }
 
     pub(crate) fn core_err(&self, e: E) -> CoreError {
-        let (reason_words, retryable) = match e {
-            E::Words { words, retryable } => (words, retryable),
-            E::Imap(ImapError::No(s)) | E::Imap(ImapError::Bad(s)) => (s, false),
-            E::Imap(e @ (ImapError::Io(_) | ImapError::ConnectionLost)) => (e.to_string(), true),
-            E::Imap(e) => (e.to_string(), false),
+        let (reason_words, retryable, code) = match e {
+            E::Words { words, retryable } => (words, retryable, None),
+            E::SignIn { words, code } => (words, false, Some(code)),   // unit N1d: the phone tells a refused sign-in by this code
+            E::Imap(ImapError::No(s)) | E::Imap(ImapError::Bad(s)) => (s, false, None),
+            E::Imap(e @ (ImapError::Io(_) | ImapError::ConnectionLost)) => (e.to_string(), true, None),
+            E::Imap(e) => (e.to_string(), false, None),
         };
-        CoreError::Action { failure: ActionFailed { account_name: self.cfg.account_name.clone(), reason_words, retryable, code: None } }
+        CoreError::Action { failure: ActionFailed { account_name: self.cfg.account_name.clone(), reason_words, retryable, code } }
     }
 
     async fn connect(&self) -> Result<Sess, E> {
         let dial = Dial { host: &self.cfg.host, port: self.cfg.port, security: self.cfg.security, username: &self.cfg.username, auth: &self.cfg.auth, extra_roots_der: &self.cfg.extra_roots_der };
-        let sess = open_session(&dial, &Some(self.transcript.clone())).await.map_err(|f| E::Words { words: f.raw, retryable: f.retryable })?;
+        let sess = open_session(&dial, &Some(self.transcript.clone())).await.map_err(|f| match sign_in_code(&f) {
+            Some(code) => E::SignIn { words: f.raw, code },   // unit N1d: the step is kept as the server's code
+            None => E::Words { words: f.raw, retryable: f.retryable },
+        })?;
         let mut opened = self.opened.lock().expect("opened lock");
         if opened.len() >= OPENED_KEPT { opened.remove(0); }
         opened.push(sess.caps.compressed);
@@ -287,6 +292,26 @@ pub(crate) struct Dial<'a> {
 /// server's or system's raw text (what the sync engine logs).
 pub(crate) struct OpenFail { pub step: Step, pub words: String, pub raw: String, pub retryable: bool }
 
+/// unit N1d (the lead's ruling 2 of 29 Nov 12:49): the code of a refused sign-in, None for any other failure. A failure at the sign-in step
+/// (`Step::ImapLogin`: LOGIN, AUTHENTICATE PLAIN and AUTHENTICATE XOAUTH2 alike, `open_session`) that is not a broken connection keeps the server's
+/// own response code, whatever it is: an RFC 5530 code the parser does not know stays in the text, `[AUTHENTICATIONFAILED] …`; one it knows is
+/// named in `code: Some(Name)`. A NO with no code at that step is AUTHENTICATIONFAILED.
+fn sign_in_code(f: &OpenFail) -> Option<String> {
+    if f.step != Step::ImapLogin || f.retryable {
+        return None;
+    }
+    let atom = |t: &str| -> String { t.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>().to_ascii_uppercase() };
+    if let Some(i) = f.raw.find("code: Some(") {
+        let name = atom(&f.raw[i + "code: Some(".len()..]);
+        if !name.is_empty() { return Some(name); }
+    }
+    if let Some(i) = f.raw.find('[') {
+        let name = atom(&f.raw[i + 1..]);
+        if !name.is_empty() { return Some(name); }
+    }
+    Some("AUTHENTICATIONFAILED".into())
+}
+
 pub(crate) fn imap_fail(step: Step, e: ImapError) -> OpenFail {
     let retryable = matches!(e, ImapError::Io(_) | ImapError::ConnectionLost);
     let raw = match e { ImapError::No(s) | ImapError::Bad(s) => s, other => other.to_string() };
@@ -302,6 +327,7 @@ pub(crate) fn imap_fail(step: Step, e: ImapError) -> OpenFail {
 pub(crate) fn step_fail(step: Step, e: E) -> OpenFail {
     match e {
         E::Imap(e) => imap_fail(step, e),
+        E::SignIn { words: raw, .. } => OpenFail { step, words: format!("The server refused the sign-in: {raw}"), raw, retryable: false },
         E::Words { words: raw, retryable } => {
             let words = match step {
                 Step::ImapList => format!("The server refused the folder list: {raw}"),
@@ -632,6 +658,28 @@ impl ImapMailAdapter for ImapAdapter {
             let mb = select(s, &f).await?;
             let uid_validity = mb.uid_validity.ok_or_else(|| words("the server gave no UIDVALIDITY"))?;
             Ok(ImapFolderState { folder: f, uid_validity, highest_modseq: mb.highest_modseq, exists: mb.exists, condstore: s.caps.condstore, qresync: s.caps.qresync })
+        })).await
+    }
+
+    async fn folder_counters(&self, folder: &str) -> Result<Option<FolderCounters>, CoreError> {
+        let f = folder.to_string();
+        self.run(move |s| Box::pin(async move {
+            let items = if s.caps.condstore { "(MESSAGES UIDNEXT UIDVALIDITY HIGHESTMODSEQ)" } else { "(MESSAGES UIDNEXT UIDVALIDITY)" };
+            let mut c = FolderCounters::default();
+            checked::run_to_end(s, &format!("STATUS {} {items}", quote_mailbox(&f)?), |r| {
+                if let Response::MailboxData(MailboxDatum::Status { status, .. }) = r {
+                    for a in status {
+                        match a {
+                            StatusAttribute::Messages(n) => c.messages = *n,
+                            StatusAttribute::UidNext(n) => c.uid_next = *n,
+                            StatusAttribute::UidValidity(v) => c.uid_validity = Some(*v),
+                            StatusAttribute::HighestModSeq(m) => c.highest_modseq = Some(*m),
+                            _ => {}
+                        }
+                    }
+                }
+            }).await?;
+            Ok(Some(c))
         })).await
     }
 

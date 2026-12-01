@@ -28,8 +28,8 @@ final class SendWaveRecorder {
             let frame = ZStack {
                 Image(decorative: shot, scale: CGFloat(shot.width) / m.size.width).resizable()
                 Image(decorative: shot, scale: CGFloat(shot.width) / m.size.width).resizable()
-                    .layerEffect(SendWaveShader.make(t: t, size: m.size, origin: m.origin, hole: m.hole, dark: m.dark, reach: m.reach),
-                                 maxSampleOffset: SendWaveShader.maxOffset)
+                    .layerEffect(SendWaveShader.cyber(t: t, size: m.size, origin: m.origin, hole: m.hole, dark: m.dark, reach: m.reach, hue: SendWaveHue.mac),
+                                 maxSampleOffset: SendWaveShader.cyberMaxOffset)
             }
             .frame(width: m.size.width, height: m.size.height)
             let renderer = ImageRenderer(content: frame)
@@ -38,10 +38,15 @@ final class SendWaveRecorder {
             let title = String((g.title.isEmpty ? "w\(i)" : g.title).filter { $0.isLetter || $0.isNumber })
             let url = folder.appendingPathComponent(String(format: "%02d-%@-%04d.png", run, title, Int((elapsed * 1000).rounded())))
             let box = SendWaveImageBox(img)
+            // beside each frame, what the reference maths needs to render the same field on the first (rest) frame: origin in the window's points, size, the one wave's reach, dark, t
+            let side: [String: Any] = ["origin": [m.origin.x, m.origin.y], "size": [m.size.width, m.size.height], "reach": m.reach, "dark": m.dark, "t": t]
+            let sideData = (try? JSONSerialization.data(withJSONObject: side)) ?? Data()
+            let sideURL = url.deletingPathExtension().appendingPathExtension("json")
             Task.detached(priority: .utility) {
                 guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
                 CGImageDestinationAddImage(dest, box.image, nil)
                 CGImageDestinationFinalize(dest)
+                try? sideData.write(to: sideURL)
             }
         }
     }

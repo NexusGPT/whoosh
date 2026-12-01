@@ -39,9 +39,20 @@ public enum AddAccountFeature: FeatureModule {
         return out
     }
 
+    /// The phone's screen word before the sheet's first door (root part, round 10c): `close()` puts it back on iOS, so the phone's welcome keeps
+    /// its own word and takes its typed code (WelcomePhoneFeature.hasFocus). The Mac never reads it.
+    @MainActor static var wordBeforeSheet: String?
+
     /// Every click opens the sheet first (the surface becomes mac-add-account), then does what the control does.
     public static func clickTargets() -> [String: (AppModel) -> Bool] {
-        func go(_ body: @escaping @MainActor () -> Bool) -> (AppModel) -> Bool { { m in m.surface = A; return body() } }
+        func go(_ body: @escaping @MainActor () -> Bool) -> (AppModel) -> Bool {
+            { m in
+                #if os(iOS)
+                if m.surface != A { wordBeforeSheet = m.surface }
+                #endif
+                m.surface = A; return body()
+            }
+        }
         let model = { AddAccountModel.shared }
         var out: [String: (AppModel) -> Bool] = [
             "\(A).open": go { true },

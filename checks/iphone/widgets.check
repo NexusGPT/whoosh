@@ -1,0 +1,2 @@
+# Home widgets (screen 70): the count widget and the search widget; the search link opens the phone app with the field up
+widgets-phone|p|python3 checks/widgetsphone-check.py

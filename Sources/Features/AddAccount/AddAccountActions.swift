@@ -95,7 +95,13 @@ extension AddAccountModel {
     /// Ends the flow. The accounts added in this session are forgotten with the sheet; the next opening starts clean.
     public func close() {
         startOver(); added = []
+        #if os(iOS)
+        // the phone: the word that was on screen before the sheet's first door (round 10c: mac-main here left the welcome with no taker for its code)
+        if AppModel.shared.surface == AddAccountWords.surface { AppModel.shared.surface = AddAccountFeature.wordBeforeSheet ?? SurfaceSlot.macMain.id }
+        AddAccountFeature.wordBeforeSheet = nil
+        #else
         if AppModel.shared.surface == AddAccountWords.surface { AppModel.shared.surface = SurfaceSlot.macMain.id }
+        #endif
         onClose?()
     }
 

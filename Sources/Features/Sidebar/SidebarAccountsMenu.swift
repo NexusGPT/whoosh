@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The accounts menu at the sidebar foot (owner: "a pull up / pull down submenu"). Collapsed it is one bar,
+/// The accounts menu at the sidebar foot (owner). Collapsed it is one bar,
 /// SIDEBAR_FOOT_PX tall: the account marks in a row, the sync line under them. A click or a drag up pulls it up as a
 /// panel over the sidebar; a click on the bar, a drag down, Escape or a click outside pulls it down. The panel follows
 /// the drag, settles on the system spring in ACCOUNTS_MENU_MS and can be reversed mid-way; nothing waits for it.

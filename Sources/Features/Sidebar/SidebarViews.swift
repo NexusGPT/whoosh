@@ -1,7 +1,6 @@
 import Foundation
 
-/// Round 11 (docs/PRD.md "A91 shape", owner card 2026-11-09 16:30: "Main is primary, so keep primary, just don't make it a Label
-/// because it is confusing ... 'All' (again not a label)"). Primary and All are VIEWS of the inbox (contract delta 16): the Labels
+/// Round 11 (docs/PRD.md "A91 shape", owner card 2026-11-09 16:30). Primary and All are VIEWS of the inbox (contract delta 16): the Labels
 /// section holds labels only, and the two views are reached by the Go-to keys. This file holds what the sidebar does for a view:
 /// open it, refuse in words anything that would treat it as a label, and answer the socket.
 enum ViewRefusal {

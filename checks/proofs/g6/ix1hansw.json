@@ -1,0 +1,27 @@
+{
+ "item": "ix1hansw",
+ "full_id": null,
+ "title": "The index pace line names an answer's hold (held-answer, after the app's hold)",
+ "state": "prove",
+ "proofs": [
+  {
+   "kind": "cargo",
+   "run": "-p engine --release --test engine_index_pace an_answer_s_hold_reads_held_answer_after_the_app_s_hold",
+   "pass": "test an_answer_s_hold_reads_held_answer_after_the_app_s_hold \\.\\.\\. ok",
+   "fail": "FAILED|panicked",
+   "timeout_s": 1800
+  }
+ ],
+ "mutants": [
+  {
+   "file": "core/crates/engine/src/indexer.rs",
+   "find": "else if i.answer_holds.load(Ordering::SeqCst) > 0 { \"held-answer\" }",
+   "replace": "",
+   "proof": 0,
+   "red": "an_answer_s_hold_reads_held_answer_after_the_app_s_hold \\.\\.\\. FAILED|thread 'an_answer_s_hold_reads_held_answer_after_the_app_s_hold' panicked"
+  }
+ ],
+ "gap": null,
+ "owner": null,
+ "notes": "join-ak (the lead's ruling 1 of JN2): the arm at core/crates/engine/src/indexer.rs line 433 (pace_line); the test at core/crates/engine/tests/engine_index_pace.rs line 272. The broken copy takes the arm out: under an answer's hold the line then reads idle. No task-board item holds this state: the file's name ix1hansw is a local name (not a board id), full_id null; the lead may give it the board's id."
+}

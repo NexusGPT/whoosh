@@ -47,7 +47,8 @@ def expected():
 PATHS = ("quick-reply", "composer", "notch")
 FIELD = "mac-main.quickreply.field"
 OPEN_FULL = "mac-main.reader.open-full-composer"
-NOTCH_OPEN = ("mac-notch.stage.reset", "mac-notch.stage.sample", "mac-notch.stage.hover", "mac-notch.list.row.1")
+# 18 Nov: a row click opens the mail with no reply; the reply (and with it the From row) opens on its own button (see undo-window.py).
+NOTCH_OPEN = ("mac-notch.stage.reset", "mac-notch.stage.sample", "mac-notch.stage.hover", "mac-notch.list.row.1", "mac-notch.open.reply")
 
 
 def read(c, p):

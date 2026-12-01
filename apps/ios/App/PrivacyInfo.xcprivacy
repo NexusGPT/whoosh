@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The privacy manifest of the iPhone app (root round 15). Whoosh tracks nobody and collects nothing: mail stays on the phone and on the
+  owner's mail servers. Each required-reason API below is one the app's code calls, with the reason that call has:
+    UserDefaults      UserDefaults.standard (settings of the app itself, e.g. Sources/Features/ComposerPhone/PhoneSpeech.swift)        CA92.1
+                      UserDefaults(suiteName: "group.io.nexus.whoosh") (Sources/Features/NoticesPhone/NoticeSettings.swift:29)         1C8F.1
+    File timestamp    the share inbox's sweep reads the age of its own folders in the app group (Sources/App/ShareInbox.swift:54-56);
+                      the Rust engine reads file dates under the app's container (std::fs::metadata)                                   C617.1
+    Disk space        the on-device model installer checks the free space before it writes a model (Sources/Features/OnDeviceAI/Core/
+                      ModelDisk.swift:34, called from ModelInstaller.swift:70)                                                         E174.1
+    System boot time  ProcessInfo.systemUptime and monotonic clocks measure time between two events inside the app
+                      (e.g. Sources/Features/Embedding/MeaningIndexBuilder.swift:50)                                                   35F9.1
+  The three extensions (Home widgets, Live Activity, share) call none of these APIs: no manifest of their own.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

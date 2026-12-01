@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Recherche: how Whoosh finds in the sources what it must know to reply. The prompt that writes the questions, the excerpts and what comes with
-/// each, the sorting and the AI filter after (owner: "basically all retrieval strategies").
+/// each, the sorting and the AI filter after (owner).
 struct RetrievalPane: View {
     @State private var store = RepliesStore.shared
     private let P = RepliesAx.id("retrieval")

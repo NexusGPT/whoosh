@@ -1,7 +1,7 @@
 surface: mac-notch
 inherited from docs/DESIGN.md (the app-level pair; named on its inherits: line by the P1 plan, 2026-11-07)
-picked-layout: three-pane — owner: "Classic three-pane", 2026-11-07 (inherited: the notch: new mail, login codes, buttons; hidden from screen shares; the pane spine applies where a pane exists, a sheet or window otherwise) ; re-stated 2026-11-08 03:00 unchanged (the app lock did not move; two false app rounds came from a per-screen note carrying the app-lock token in DESIGN.md)
-picked-style:  native-glass — owner: "Native-glass is the best. Probably need to (i) be able to tweak the categories at the top (ii) have ability to connect or configure a local decision model like laya (https://huggingface.co/convaiinnovations/laya) or Jev with the API key and be able to properly configure it (iii) improve the 'account' at the bottom (iv) have a better view of each account on each email in the "all inbox" (this isn't clear) maybe for example deciding on a specific simple icon for each account (from a preloaded account library or an uploaded image + color for each account) etc.", 2026-11-07 (inherited) ; re-stated 2026-11-08 03:00 unchanged (the app lock did not move; two false app rounds came from a per-screen note carrying the app-lock token in DESIGN.md)
+picked-layout: three-pane — owner, 2026-11-07 (inherited: the notch: new mail, login codes, buttons; hidden from screen shares; the pane spine applies where a pane exists, a sheet or window otherwise) ; re-stated 2026-11-08 03:00 unchanged (the app lock did not move; two false app rounds came from a per-screen note carrying the app-lock token in DESIGN.md)
+picked-style:  native-glass — owner, 2026-11-07 (inherited) ; re-stated 2026-11-08 03:00 unchanged (the app lock did not move; two false app rounds came from a per-screen note carrying the app-lock token in DESIGN.md)
 layout-alternatives: inherited
 layout-axis:         inherited
 style-alternatives:  inherited
@@ -13,13 +13,13 @@ links-in:      see docs/JOURNEYS.md screen links for mac-notch
 links-out:     see docs/JOURNEYS.md screen links for mac-notch
 state: picked-on-localhost (inherited); locked-on-build when its first build is measured
 
-## Notch look (screen round, night default 2026-11-09 02:50, Cue under the owner's rule "Default pick, re-opened tomorrow")
+## Notch look (screen round, night default 2026-11-09 02:50, Cue under the owner's rule [words not kept])
 style-alternatives: 3 (a Continuum: the camera housing grows into the card, one continuous black shape · b Lantern: a glass card hung from a thin black lip · c Marquee: a wide black bar under the menu bar), boards http://127.0.0.1:8792/design/boards/notch/{a,b,c}/
 picked-style-default: a Continuum — Cue: the notch idiom the owner named (GotMail, Nutshell: the housing and the card are one object; a Dynamic-Island reading); b Lantern is the Native Glass runner-up (a seam between black hardware and glass content); c covers the top strip of the front app. The owner re-opens this in the morning; the boards stay served.
 
-## Redesign of five states (owner, 14 Nov 2026: "We need to redesign multiple states in notch: New notifications (and settings on how to notify) · Opening a message · Replying to a message · Going to main app · Searching a message")
+## Redesign of five states (owner, 14 Nov 2026)
 state: layout PICKED 14 Nov 2026 09:4x; style round open; the picked look above (a Continuum) stays until the style round
-redesign-picked-layout: L1 one card that grows — owner: "L1 is fine"
+redesign-picked-layout: L1 one card that grows — owner: [words not kept]
 not covered by that answer: the settings layout (Settings > Notifications) and the draft of what each state must let the owner do; both are carried into the style round as drawn
 layout-alternatives: 3 (0 blind: the owner's rule is that Cue draws the design rounds itself, and Cue had seen the built notch; L3 was drawn from the goal, search first)
 layout-axis:         what the notch IS: L1 one card that grows (one mail at a time) · L2 list and message side by side (a small main window) · L3 a search bar whose rows grow (keyboard and search first)
@@ -33,19 +33,19 @@ style-alternatives: 3 (0 blind, as above) · style-axis: what carries the meanin
 one change to the geometry limit, drawn and said on the page: the reply state is 372 pt high (limit today 320 pt)
 motion (as written on the page per style): enters: the housing springs open into the card under 260 ms, words fade in behind the edge · transitions: the same shape resizes, the mail folds to two lines while the reply rises · responds: buttons brighten, a pressed key flashes · stays still: no text slides; at rest only the time line moves (S2: the rim light runs once on arrival and drains over the hold; S3: the sheet rises 8 pt)
 style boards: http://127.0.0.1:8792/design/boards/notch-r3-style/ (built from build.py and style.css in that folder; static, no script)
-owner, 14 Nov 2026, on the style round: "You need to make me design alterantive with emails (real ones) that have different images/html/etc. so I know hwo you can easily handle them and only display necessary information" · "Not sure how you access search as well" · "Also in settings different notification style (colored bar, opening mail, etc.)"
+owner, 14 Nov 2026, on the style round: [words not kept]
 round on the owner's mail: OPEN since 14 Nov 2026. Served on this Mac only, http://127.0.0.1:8794/ (built by a script from 7 stored mails picked by shape; the lead read a twin with every letter replaced, never the mail text; removed after the pick; nothing of it is in this repo)
 content-alternatives: 3, axis: what the notch shows of a mail: A its words (the engine's new text; folded parts as one line) · B its gist (one short line, the mail's main button, its files; depends on the AI summary, none kept in the store today) · C its page (the sender's page made smaller, pictures on request)
 way to search, as drawn: the list (pointer on the notch, or the notch's key from any app) opens with the search field first; typing in the list searches; / from a card or an open mail; Return opens here, Cmd+O in Whoosh
 notification styles, as drawn: light (the account's colour, no words) · one line · card · the mail opened · nothing; one default and one per kind of mail (VIPs, Primary, Updates, Promotions, sign-in codes), in Settings > Notifications
 data that must exist for it (added): the notch's key from any app; a notification style per kind of mail; the kept thread summary for B
-redesign-picked-content: A its words by default, with a button on the open mail that shows the full mail — owner: "We should have its word by default an a button to display full mail maybe when on the email" (14 Nov 2026, about 10:10)
+redesign-picked-content: A its words by default, with a button on the open mail that shows the full mail — owner (14 Nov 2026, about 10:10)
 as drawn to confirm (top of http://127.0.0.1:8794/): a new-mail card always shows the words; on the open mail the button Full mail (key O, the preset's Expand Message) shows the sender's page in the same card, which grows from 320 pt to 404 pt; the same button, Its words, goes back; the choice lasts for that mail; a plain mail has no page and no button; pictures still load only on Load pictures (key I)
 still open on that page: the notification styles and the one per kind of mail · the look (quiet hardware, account light, reading sheet) · the way to search
-content pick confirmed and changed — owner: "Ok. Full email load pictures by default" (14 Nov 2026, about 10:25): the drawing of words by default with the Full mail button stands; the full mail loads its pictures at once (no Load pictures step)
+content pick confirmed and changed — owner (14 Nov 2026, about 10:25): the drawing of words by default with the Full mail button stands; the full mail loads its pictures at once (no Load pictures step)
 Cue's defaults with it, said to the owner: tracking pixels stay blocked; a switch in Settings turns the loading off; cost said once: each picture comes from the sender's server, so the sender can see the mail was opened
 owner, 14 Nov 2026 about 11:55, to the lead's message that listed those defaults and the main window's own rule (it still asks before it loads pictures): "ok" (the defaults stand; the main window is unchanged)
-owner, 14 Nov 2026 about 11:58: "give me a clear recommendation and localhost that is well structured so I can pick"
+owner, 14 Nov 2026 about 11:58: [words not kept]
 the page rebuilt as three picks (14 Nov 2026, about 12:05), same address: each pick with its options drawn on the owner's mail, good at and weak point per option, one recommendation marked, the answer asked as three codes
 pick 1, what a new mail shows: 3 starting sets, axis: how much of the screen a new mail may take. 1A Quiet (VIPs one line, needs reply one line, primary light, updates nothing, promotions and social nothing, sign-in codes card) · 1B By weight (card, card, one line, light, nothing, card) · 1C Full (opened, card, card, one line, light, card); five values per kind in Settings (light, one line, card, opened, nothing)
 pick 2, the look: 2A Quiet black (S1) · 2B Account colour (S2) · 2C Reading sheet (S3), each drawn as a new-mail card and an open mail on the owner's mail
@@ -56,9 +56,9 @@ drawing rule added: on a card and on an open mail, mark read (U) and snooze (H) 
 data that must exist for pick 1 (added): the kind of each mail (VIPs, needs reply, primary, updates, promotions, social, sign-in codes); until the sorting is finished, a mail with a mailing-system header counts as Updates and the rest as Primary
 CORRECTION (lead, 14 Nov 2026, read from the code and from the owner's settings): the main window loads a mail's pictures when it opens unless the owner turned that off (Settings > General > Privacy, key whoosh.messagebody.pictures.onOpen; unset means on; the owner's copy holds no saved value, so it is on). The lead's earlier sentence to the owner ("the main window still asks before it loads pictures") was wrong: it asks only when that switch is off. So by default the notch's full mail and the main window do the same; each keeps its own switch (the notch's: notch_alerts/full_mail_loads_pictures). To say to the owner in the next message.
 data that must exist for it (added): a setting "the notch's full mail loads pictures" (default on)
-redesign-picked-alerts: 1B By weight — owner: "1B 2A 3A" (14 Nov 2026, about 12:12): VIPs card · needs reply card · primary, the rest one line · updates light · promotions and social nothing · sign-in codes card; Settings > Notifications gives each kind of mail one of five values (light, one line, card, opened, nothing)
-redesign-picked-style: 2A Quiet black (S1) — owner: "1B 2A 3A" (14 Nov 2026, about 12:12)
-redesign-picked-search: 3A in the search field — owner: "1B 2A 3A" (14 Nov 2026, about 12:12): the list opens with the cursor in the search field; Down goes to the mails, where the main window's keys act; / from a card or an open mail
+redesign-picked-alerts: 1B By weight — owner (14 Nov 2026, about 12:12): VIPs card · needs reply card · primary, the rest one line · updates light · promotions and social nothing · sign-in codes card; Settings > Notifications gives each kind of mail one of five values (light, one line, card, opened, nothing)
+redesign-picked-style: 2A Quiet black (S1) — owner (14 Nov 2026, about 12:12)
+redesign-picked-search: 3A in the search field — owner (14 Nov 2026, about 12:12): the list opens with the cursor in the search field; Down goes to the mails, where the main window's keys act; / from a card or an open mail
 
 ### Built, step 2 of the plan: the open mail (14 Nov 2026)
 

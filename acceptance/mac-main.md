@@ -1,6 +1,6 @@
 # Acceptance: mac-main (the Unified Inbox)
 
-Source: docs/JOURNEYS.md "J1: Triage the day's mail across 30+ accounts with keys   (roles: user)", signed by the owner 2026-11-07 ("Signed: the seven paths and your defaults stand"). These are the owner's signed words for this surface, copied from the journey, not written by a seat. The style pick adds the owner's own words below when the owner gives them.
+Source: docs/JOURNEYS.md "J1: Triage the day's mail across 30+ accounts with keys   (roles: user)", signed by the owner 2026-11-07. These are the owner's signed words for this surface, copied from the journey, not written by a seat. The style pick adds the owner's own words below when the owner gives them.
 
 ## The owner's words (the journey's trigger and done-when, verbatim)
 

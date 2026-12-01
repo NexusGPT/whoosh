@@ -6,7 +6,11 @@ public struct RootView: View {
     @State private var model: AppModel = { LaunchClock.once("root-state-init"); return AppModel.shared }()   // perf-archive r4: a launch phase
     @State private var language = Words.selected   // settingsgeneral hook: the whole window redraws in the new language at once
     @Environment(\.openWindow) private var openWindow
+    #if os(iOS)
+    public init() { LaunchClock.once("root-init"); PhoneFirstRows.drawKept(AppModel.shared) }   // ST4 S3: the kept rows before any body (once; onAppear's call stays the fallback)
+    #else
     public init() { LaunchClock.once("root-init") }   // perf-archive r3: a launch phase (one Bool read once the launch is over)
+    #endif
 
     public var body: some View {
         let _ = LaunchClock.once("root-body")   // launch-r3: the main window's first body (the scene and the window exist)
@@ -21,18 +25,25 @@ public struct RootView: View {
         .overlay { AddAccountSheetHost() }   // addaccount r2 hook: the Add account sheet over the main window while the surface is mac-add-account
         .onAppear {
             LaunchClock.trace("first-appear")
+            #if os(iOS)
+            PhoneActLog.markScene()   // unit U2: the root's first appearance (the start line's second mark)
+            PhoneFirstRows.drawKept(model)   // unit A1.2: the rows kept at the last run draw in this first frame; the store is read in a background job
+            #endif
             if model.launchMs == nil { model.launchMs = LaunchClock.msSinceProcessStart() }
             if model.firstFrameMs == nil {
                 DispatchQueue.main.async {
                     if model.firstFrameMs == nil { model.firstFrameMs = LaunchClock.msSinceProcessStart() }
                     LaunchClock.trace("first-frame")
-                    model.settle()                                          // the first read of the core and the change subscription
+                    PhoneBodies.startMark(.settle); model.settle()          // the first read of the core and the change subscription (L2.2: settle)
                     DispatchQueue.main.async { AppLaunch.afterFirstFrame() }   // push client and notch: a later turn, the frame is already out
                 }
             }
             WindowBridge.openWindow = openWindow
+            // Root round 15: the test socket starts only on the Mac and on Debug builds (the phone's test copies); a Release iPhone build has none.
+            #if os(macOS) || DEBUG
             ControlBootstrap.startOnce()
             LaunchClock.trace("control-socket-end")
+            #endif
         }
     }
 }
@@ -43,7 +54,10 @@ extension RootView {
         #if os(macOS)
         MacShellRoot()
         #else
-        InboxPhoneRoot().onAppear { model.surface = "iphone-inbox" }   // inboxphone gap 1
+        // The root appears again when the scene moves (a Duo's outer and inner screens): it writes the STACK's word, never a literal one, so a
+        // mail left open stays the screen the frame draws keys for (owner's Duo picture, 20 Nov: the inbox's keys over an open mail). At launch
+        // the stack is the inbox, the same word as before (inboxphone gap 1).
+        InboxPhoneRoot().onAppear { let word = PhoneRouter.shared.nav.surfaceName; if model.surface != word { model.surface = word } }
         #endif
     }
 }
@@ -120,6 +134,10 @@ enum AppLaunch {
         LaunchClock.trace("settled-notch-end")
         SettingsCalendarsMacFeature.start()   // reads the calendar access state; calendars only if already allowed
         SettingsRepliesMacFeature.start()     // hid-ai round 18: untouched shipped reply defaults take the app's language (and follow its changes)
+        #endif
+        #if os(iOS)
+        BackgroundWork.start()   // ST4 S5: the background work (conditions, the model's hand-over and resume, the index watch) after the first frame, once
+        LaunchClock.trace("settled-background-end")   // ST1: the background work's end, for the start line's phases (bg_work)
         #endif
     }
 }

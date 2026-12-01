@@ -34,7 +34,7 @@ enum MacHintPlace {
             if MacShellGeometry.mutant != "no-offset" {
                 if hint.ax.hasPrefix("mac-main.splits.") { o = CGPoint(x: min(r.midX, listRight - s.width / 2 - 4) - s.width / 2, y: r.minY - s.height) }
                 else if hint.ax.hasPrefix("mac-main.sidebar.") { o = CGPoint(x: r.maxX - 2 - s.width, y: r.midY - s.height / 2) }
-                // owner 2026-11-08 23:08 ("floating better"): each row cap floats directly above its own icon; the icons stay on the
+                // owner 2026-11-08 23:08: each row cap floats directly above its own icon; the icons stay on the
                 // row's first line where they are, so the strip keeps its width and the sender keeps its room. The caps may sit over
                 // the bottom of the row above (its trailing pin/clip slot), never over its sender or subject.
                 else if hint.ax.contains(".act.") {

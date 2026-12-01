@@ -103,7 +103,7 @@ struct ThreadOutgoingCard: View {
             HStack(spacing: WhooshSpacing.s6) {
                 LiftRing(fraction: c.fraction(at: now))
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { ringCentre = CGPoint(x: $0.midX, y: $0.midY) }
-                // Round 20 (owner 07:28, "after send, I still see cancel with z"; the card read "Sending in 0 s"): once the window is over the
+                // Round 20 (owner 07:28; the card read "Sending in 0 s"): once the window is over the
                 // words say the send is on its way until the engine's next state is read (sending, sent or not sent).
                 Text(c.isExpired(at: now) ? ThreadCardCopy.sendingNow : ThreadCardCopy.sendingIn(c.secondsLeft(at: now)))
                     .whooshText(WhooshTypography.caption).foregroundStyle(WhooshPalette.secondaryLabel)

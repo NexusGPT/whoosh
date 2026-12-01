@@ -25,6 +25,12 @@ pub struct WriterState {
     pub touched: Touched,
     pub bus: Arc<Bus>,
     pub tally: SharedTally,
+    /// unit S2: the slow-operation hook and its limiter, shared with the store (slow.rs)
+    pub slow: Arc<crate::slow::Slow>,
+    /// Unit S5.2: the tally's recompute on a reader, the last tally held, the commits' generation (recount.rs)
+    pub recount: Arc<crate::recount::Recounter>,
+    /// Unit S5.3: the tables touched by the slices of a long write, announced once at its end (`run_held`, `publish_held`)
+    pub held: HashMap<String, TableChange>,
 }
 
 /// What a write closure may use: the open transaction and the declaration of what it changes.
@@ -85,6 +91,27 @@ const TALLY_TABLES: &[&str] = &["message", "message_category", "snooze"];
 
 impl WriterState {
     pub fn run<R>(&mut self, f: impl FnOnce(&mut WriteCtx<'_>) -> Result<R, StoreError>) -> Result<R, StoreError> {
+        self.run_with(f, true)
+    }
+
+    /// Unit S5.3: one slice of a long write. It commits like `run`, and its touched tables are HELD, not announced: `publish_held`
+    /// announces the whole write once, at its end, as one write did before (whatever it declared, the held announcement says the counted
+    /// tables changed, so a tally they touched is recomputed).
+    pub fn run_held<R>(&mut self, f: impl FnOnce(&mut WriteCtx<'_>) -> Result<R, StoreError>) -> Result<R, StoreError> {
+        self.run_with(f, false)
+    }
+
+    /// Unit S5.3: the announcement of the held slices (nothing when none was held).
+    pub fn publish_held(&mut self) -> Result<(), StoreError> {
+        if self.held.is_empty() {
+            return Ok(());
+        }
+        let held = std::mem::take(&mut self.held);
+        let primary = read::primary_tab(&self.conn)?;
+        self.publish(&held, &primary, &Tally::new(), &Tally::new(), false, &BTreeSet::new(), &BTreeSet::new())
+    }
+
+    fn run_with<R>(&mut self, f: impl FnOnce(&mut WriteCtx<'_>) -> Result<R, StoreError>, publish_now: bool) -> Result<R, StoreError> {
         self.touched.lock().unwrap_or_else(|e| e.into_inner()).clear();
         let primary = read::primary_tab(&self.conn)?;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -125,6 +152,17 @@ impl WriterState {
         if touched.is_empty() {
             return Ok(value);
         }
+        // S5.2: a commit that touched a table makes a recompute begun before it stale (recount.rs)
+        self.recount.generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if !publish_now {
+            for (table, change) in touched {
+                let held = self.held.entry(table).or_insert_with(|| TableChange { table: change.table.clone(), ..Default::default() });
+                held.inserts += change.inserts;
+                held.updates += change.updates;
+                held.deletes += change.deletes;
+            }
+            return Ok(value);
+        }
         self.publish(&touched, &primary, &before, &after, !affected.is_empty(), &tabs, &threads)?;
         Ok(value)
     }
@@ -133,7 +171,7 @@ impl WriterState {
     fn publish(
         &mut self,
         touched: &HashMap<String, TableChange>,
-        primary: &str,
+        _primary: &str,   // S5.2: the counts are no longer recomputed here (recount.rs); kept for its callers
         before: &Tally,
         after: &Tally,
         declared: bool,
@@ -146,7 +184,10 @@ impl WriterState {
         {
             let mut guard = self.tally.lock().unwrap_or_else(|e| e.into_inner());
             if touched.contains_key("split_tab") || touched.contains_key("vip") || (has(TALLY_TABLES) && !declared) {
-                *guard = None;
+                // S5.2: the tally it drops is the last one the store held, answered on the main thread until the recompute ends
+                if let Some(old) = guard.take() {
+                    self.recount.keep_last(old);
+                }
             } else if let Some(t) = guard.as_mut() {
                 for (tab, (u, w)) in after {
                     counts::add(t, tab, *u, *w, 1);
@@ -181,8 +222,16 @@ impl WriterState {
         // a filing alone (label_assignment, nothing else) cannot move the Counts value while no owner label is pinned: no event then
         let filing_only = !has(COUNTS_TABLES_BEYOND_FILING);
         if has(COUNTS_TABLES) && !(filing_only && pinned_labels.is_empty()) {
-            let counts = self.counts_value(primary)?;
-            self.bus.emit(StreamKind::Counts, CoreEvent::CountsChanged { counts });
+            // S5.2, S5.3: a known tally is announced as before; an unknown one is recomputed on a reader (never here, on the writer),
+            // and announced when that recompute ends (recount.rs)
+            let known = self.tally.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            match known {
+                Some(tally) => {
+                    let counts = counts::build(&self.conn, &tally)?;
+                    self.bus.emit(StreamKind::Counts, CoreEvent::CountsChanged { counts });
+                }
+                None => self.recount.ask(),
+            }
         }
         let message_rows_added_or_removed = touched.get("message").map(|c| c.inserts + c.deletes > 0).unwrap_or(false);
         if has(&["thread"]) || message_rows_added_or_removed {

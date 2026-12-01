@@ -39,5 +39,8 @@ proof on the current build, runs each broken copy, and writes one result line pe
   proved: that is a `gap` of kind `check` ("print a line per passing case").
 - `mutants[]`: one deliberate one-line break per behaviour the item names. `find` is exact and occurs once in `file`; `proof` is the index of
   the proof that must go red; `red` is a regular expression of the red line. The runner applies it, runs that proof, restores the file.
+- `retired[]`: a broken copy whose code no longer exists, moved out of `mutants` with `entry` (the old entry whole), `broke` (what it broke, one
+  sentence), `commit` (the commit that removed the code), `date` and `was_index` (its old place in `mutants`); a missing entry, broke, commit or date is a PROBLEM.
+  `--list` counts them per file and in its totals; a proof left with no copy prints `NO COPY LEFT <item> proof <i>: the proof proves nothing`.
 - Every file, test name and check case named in a proof file exists in the repository at the commit the file was written on, with its path
   and line in `notes`. A name that does not exist is a `gap`, never a proof.

@@ -1,0 +1,3 @@
+# The iPhone Duo opened upright (screen O4; IP-duo-upright-*). Run with the space that holds the split: RIG_SPACE=669x951 (the rig part's input, never typed in Swift).
+# Trusted only by its own `python3 checks/duoupright-check.py --selftest` (a stand-in phone, each mutant named and red).
+duoupright|p|python3 checks/duoupright-check.py

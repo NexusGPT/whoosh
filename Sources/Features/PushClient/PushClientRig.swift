@@ -22,9 +22,9 @@ public final class RecordingNotificationPoster: NotificationPoster, @unchecked S
     public func clear() { lock.lock(); posts = []; lock.unlock() }
 }
 
-/// What the router asks of the notification settings in a test copy: every account is on, Focus is not followed.
+/// What the router asks of the notification settings in a test copy: every account is on unless a Focus filter left it out, Focus is not followed.
 struct RigNotificationSettings: NotificationSettings {
-    func isEnabled(accountId: String) -> Bool { true }
+    func isEnabled(accountId: String) -> Bool { IntentsFocusStore.shared.allows(accountId: accountId) }   // a Focus filter (screen 72) limits the accounts that notify
     func followsFocus() -> Bool { false }
 }
 
@@ -67,6 +67,20 @@ public enum PushClientRig {
         resetToken = NotificationCenter.default.addObserver(forName: FixtureEvents.name("reset"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { RecordingNotificationPoster.shared.clear(); seen.clear() }
         }
+    }
+
+    /// The moment the last `fixture deliver` was asked: the test copy's notice time (a real phone's is the push's own time).
+    private static var deliveredAtMs: Double?
+    public static func noteDelivery() { deliveredAtMs = CACurrentMediaTime() * 1000 }
+
+    /// `measure iphone-lock.notifications` -> {"ms", "id"}: from the last `fixture deliver` to the first notice the router posted after it
+    /// (journeys/J7.py J7.1 arrival-s, perf/push-arrival.py). Not judged, in words, before any delivery and while no notice followed it.
+    static func arrivalMeasure() throws -> [String: Any] {
+        guard let t0 = deliveredAtMs else { throw ControlFailure("not judged: no arrival was delivered yet (fixture deliver)") }
+        guard let post = RecordingNotificationPoster.shared.all.first(where: { $0.atMs >= t0 }) else {
+            throw ControlFailure("not judged: no notice was posted after the last delivered arrival")
+        }
+        return ["ms": post.atMs - t0, "id": post.notification.id]
     }
 
     /// `iphone-lock.notifications`: one row per recorded notice. The system's long-press actions (Archive, Reply) are not registered anywhere yet, so

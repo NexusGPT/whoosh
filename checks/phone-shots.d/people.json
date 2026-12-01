@@ -1,0 +1,450 @@
+[
+ {
+  "screen": "iphone-people",
+  "state": "list",
+  "caption": "Screen 49 · People (the drawing titles it Contacts)",
+  "drawing": 49,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.people"
+   ]
+  ],
+  "want": "iphone-people",
+  "must": [
+   "VIPs only",
+   "Find a person",
+   "Linea Supply"
+  ],
+  "absent": [
+   "Reminders due",
+   "All notes",
+   "Smart folders"
+  ],
+  "all": [
+   "Find a person"
+  ]
+ },
+ {
+  "screen": "iphone-people",
+  "state": "vips",
+  "caption": "49 People, VIPs only",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.people"
+   ],
+   [
+    "click",
+    "iphone-people.key.field"
+   ],
+   [
+    "type",
+    "Linea"
+   ],
+   [
+    "click",
+    "iphone-people.list.person.0"
+   ],
+   [
+    "click",
+    "iphone-people.contact.vip"
+   ],
+   [
+    "click",
+    "iphone-people.key.way-out"
+   ],
+   [
+    "click",
+    "iphone-people.vips"
+   ],
+   [
+    "click",
+    "iphone-people.key.way-out"
+   ]
+  ],
+  "want": "iphone-people",
+  "must": [
+   "VIPs only",
+   "Linea Supply"
+  ],
+  "absent": [
+   "Contacts",
+   "Edit",
+   "No VIP yet.",
+   "Smart folders"
+  ],
+  "all": [
+   "Find a person"
+  ]
+ },
+ {
+  "screen": "iphone-people",
+  "state": "person",
+  "caption": "Screen 50 · A person, with VIP, Block and Merge",
+  "drawing": 50,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.people"
+   ],
+   [
+    "click",
+    "iphone-people.key.field"
+   ],
+   [
+    "type",
+    "Linea"
+   ],
+   [
+    "click",
+    "iphone-people.list.person.0"
+   ]
+  ],
+  "want": "iphone-people",
+  "must": [
+   "VIP",
+   "Block",
+   "Linea Supply",
+   "Merge"
+  ],
+  "absent": [
+   "Reminders due",
+   "VIPs only",
+   "Smart folders"
+  ],
+  "all": [
+   "Search this sender's mail"
+  ]
+ },
+ {
+  "screen": "iphone-people",
+  "state": "block-confirm",
+  "caption": "50 A person, the Block confirm",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.people"
+   ],
+   [
+    "click",
+    "iphone-people.key.field"
+   ],
+   [
+    "type",
+    "Linea"
+   ],
+   [
+    "click",
+    "iphone-people.list.person.0"
+   ],
+   [
+    "click",
+    "iphone-people.contact.block"
+   ]
+  ],
+  "want": "iphone-people",
+  "must": [
+   "Block",
+   "goes to Junk"
+  ],
+  "absent": [
+   "Always notify",
+   "Files from",
+   "Blocked",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-notes",
+  "state": "list",
+  "caption": "Screen 51 · Notes",
+  "drawing": 51,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.note"
+   ],
+   [
+    "type",
+    "Check the paper weight with Nina before I confirm."
+   ],
+   [
+    "click",
+    "iphone-thread.note.save"
+   ],
+   [
+    "click",
+    "iphone-thread.back"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.1"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.note"
+   ],
+   [
+    "type",
+    "Ask Karim about the liquidation preference."
+   ],
+   [
+    "click",
+    "iphone-thread.note.save"
+   ],
+   [
+    "click",
+    "iphone-thread.back"
+   ],
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.notes"
+   ]
+  ],
+  "want": "iphone-notes",
+  "must": [
+   "Notes",
+   "Reminders due",
+   "All notes",
+   "Check the paper weight"
+  ],
+  "absent": [
+   "Find a person",
+   "VIPs only",
+   "Smart folders"
+  ],
+  "all": [
+   "Find a note"
+  ]
+ },
+ {
+  "screen": "iphone-people",
+  "state": "find",
+  "caption": "49 People, the find field open and typed",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.people"
+   ],
+   [
+    "click",
+    "iphone-people.key.field"
+   ],
+   [
+    "type",
+    "Linea"
+   ]
+  ],
+  "want": "iphone-people",
+  "must": [
+   "Linea"
+  ],
+  "absent": [
+   "Contacts",
+   "Edit",
+   "Smart folders"
+  ],
+  "all": [
+   "Cancel"
+  ]
+ },
+ {
+  "screen": "iphone-people",
+  "state": "find-none",
+  "caption": "49 People, a find with no match",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.people"
+   ],
+   [
+    "click",
+    "iphone-people.key.field"
+   ],
+   [
+    "type",
+    "zzqx"
+   ]
+  ],
+  "want": "iphone-people",
+  "must": [
+   "No match"
+  ],
+  "absent": [
+   "Contacts",
+   "Edit",
+   "Smart folders"
+  ],
+  "empty": true,
+  "all": [
+   "Cancel"
+  ]
+ },
+ {
+  "screen": "iphone-people",
+  "state": "blocked",
+  "caption": "50 A person, after the Block confirm: Blocked",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.people"
+   ],
+   [
+    "click",
+    "iphone-people.key.field"
+   ],
+   [
+    "type",
+    "Linea"
+   ],
+   [
+    "click",
+    "iphone-people.list.person.0"
+   ],
+   [
+    "click",
+    "iphone-people.contact.block"
+   ],
+   [
+    "click",
+    "iphone-people.contact.block.confirm"
+   ]
+  ],
+  "want": "iphone-people",
+  "must": [
+   "Blocked"
+  ],
+  "absent": [
+   "Always notify",
+   "Files from",
+   "Edit",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-notes",
+  "state": "due",
+  "caption": "51 Notes, the Reminders due tab: no reminder due",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.note"
+   ],
+   [
+    "type",
+    "Check the paper weight with Nina before I confirm."
+   ],
+   [
+    "click",
+    "iphone-thread.note.save"
+   ],
+   [
+    "click",
+    "iphone-thread.back"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.1"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.note"
+   ],
+   [
+    "type",
+    "Ask Karim about the liquidation preference."
+   ],
+   [
+    "click",
+    "iphone-thread.note.save"
+   ],
+   [
+    "click",
+    "iphone-thread.back"
+   ],
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.notes"
+   ],
+   [
+    "click",
+    "iphone-notes.tab.due"
+   ]
+  ],
+  "want": "iphone-notes",
+  "must": [
+   "No reminder due."
+  ],
+  "absent": [
+   "Later",
+   "Edit",
+   "No notes yet.",
+   "Smart folders"
+  ],
+  "empty": true,
+  "all": [
+   "Find a note"
+  ]
+ }
+]

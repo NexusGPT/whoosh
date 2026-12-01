@@ -115,7 +115,7 @@ extension QuickReplyModel {
     }
 
     #if os(macOS)
-    // MARK: files into the reply (owner 2026-11-12: "copy-paste of file should add attachment")
+    // MARK: files into the reply (owner 2026-11-12)
 
     /// The reply holds no files: it sends through QuickSend, text only, and has no core draft of its own to hold them. A file pasted or
     /// dropped on it goes on in the full composer, in the same frame: the reply pops out (its words, recipients and From travel, as

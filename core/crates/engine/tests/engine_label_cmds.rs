@@ -1,7 +1,7 @@
 //! real-labels (main86 wave): the label record commands on the REAL core, which answered "The local engine does not do this yet." to every
 //! one of them (rust_core.rs `run`, final arm). Real core, real store on a temp folder, 2,000 stored mails; no network (the write-back worker
 //! has no server to reach, so the ledger rows stay where a test can read them). Each test prints the time of each command it measures; the
-//! objective is under 50 ms per operation (the owner: "The objective is <50ms for any operation").
+//! objective is under 50 ms per operation (the owner).
 //!
 //! Broken copies (one per behaviour; each is a single edit, listed with its proof in checks/proofs/g3/f31ec0ea.json and docs/lanes/real-labels.md):
 //! - B1 rust_core.rs: the dispatch arm never taken (`c if label_cmds::is_command(&c) =>` -> `c if false && label_cmds::is_command(&c) =>`) -> every command test here

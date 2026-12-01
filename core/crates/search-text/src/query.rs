@@ -66,10 +66,27 @@ pub fn run(index: &Index, fields: &Fields, reader: &IndexReader, text: &str, lim
 // Order (SPEC A149), first to last: the typed word itself, a word that starts with it, a word that holds it inside; in each, a
 // match in the subject or the sender before a match in the text only. With several typed words a mail ranks by its weakest word
 // (each word at its best place). The score says that rank (6 the best, 1 the least), so the engine's sort (score, then newest)
-// gives the owner's order. Each hit says where it matched, with the letters to show in bold: `SubjectWords` (byte ranges in the
+// gives the owner's order.
+// search-rank (unit T2.1): with two typed words or more the order is, first to last: (a) TOGETHER, the typed words side by side
+// in the typed order, in the subject, then in the text; (b) NEAR, all of them in the typed order within SEARCH_NEAR_WINDOW words of
+// the first, in the subject, then in the text; (c) A149's rank above; (d) more of the typed words in the subject or the sender; then
+// newest. In (a) and (b) a word counts by itself or by a word that starts with it (the last word is often unfinished); the word
+// positions are the index's own. The score carries the whole order: 10 x the (a)/(b) group (4 together in the subject, 3 together
+// in the text, 2 near in the subject, 1 near in the text, 0) + A149's score + (d)/(n + 1), n the typed words. One typed word: the
+// score and order of A149 alone, as before. The engine's sort (score, then newest) gives the owner's order. Each hit says where it
+// matched, with the letters to show in bold: `SubjectWords` (byte ranges in the
 // subject), `SenderWords` (byte ranges in the sender's name and address), an attachment's name or text, else `TextWords` (byte
 // ranges in `snippet`, the passage of the text around the first occurrence). A word matched whole or by its start is shown whole
 // (the rule before A149: "Consultants" for "consultant"); letters inside a longer word are shown alone.
+// unit SA1 (the owner's query of 29 Nov): a SMALL typed word (small_words.rs: under SUBSTRING_MIN_CHARS letters, or in the 14 languages'
+// lists) decides no match, takes no rank and is never marked while the query holds a content word; in (a) its typed place stays free
+// (the next content word may stand one place further). With two content words or more, a mail that holds two of them or more only inside
+// longer words is no match. The text's passage stands around the first place where every content word stands within SEARCH_NEAR_WINDOW
+// words, and marks each content word it shows. One content word: the order, scores, marks and passage of before, to the byte.
+// unit SR7b (the lead's grant of 30 Nov, his choice C3): THE ORDER ABOVE IS REPLACED by rank_score.rs (BM25F with proximity and
+// freshness, the form first for one typed word, the person rule first, a mail may lack one word when three or more are typed), in two
+// stages; the matching, the marks and the passage stay. score_for and the (a)/(b) group pass below are kept for forms_count.rs and the
+// measures in rank_split_tests.rs; the search no longer calls them.
 
 /// What a ranked hit's `matched_in` and snippet are read from: `body` is the text the passage is cut from (the mail's text when a
 /// typed word was found in it, else its preview), the subject, the sender, and each attachment (file name, extracted text).
@@ -81,102 +98,9 @@ pub struct HitFacts {
     pub attachments: Vec<(String, String)>,
 }
 
-/// Where a typed word sits in an index word, best first: the word itself, a word that starts with it, a word that holds it inside.
-const WHOLE: u8 = 0;
-const START: u8 = 1;
-const INSIDE: u8 = 2;
 /// Where an index word sits in the mail: the subject or the sender, else the text (body, attachments, recipients).
 const HEAD: u8 = 0;
 const TEXT: u8 = 1;
-
-/// The tier of the stored word `term` for the typed word `word`: None when it does not stand for it. `wide` false: only the word itself.
-fn token_tier(term: &str, word: &str, wide: bool) -> Option<u8> {
-    if term == word {
-        Some(WHOLE)
-    } else if !wide {
-        None
-    } else if term.starts_with(word) {
-        Some(START)
-    } else if term.contains(word) {
-        Some(INSIDE)
-    } else {
-        None
-    }
-}
-
-/// A bare typed word (already through the analyzer) is wide when it has SUBSTRING_MIN_CHARS letters or more.
-fn is_wide(word: &str) -> bool {
-    word.chars().count() >= crate::limits::SUBSTRING_MIN_CHARS
-}
-
-/// One stored word that stands for a typed word, where the index holds it: the segment, the field (its place in
-/// `Fields::searchable`), the word's tier, and its entry in that word list.
-struct Located {
-    seg: usize,
-    field: usize,
-    term: String,
-    tier: u8,
-    info: tantivy::postings::TermInfo,
-}
-
-/// The stored words one typed word stands for, in every segment and field: the word itself and the words that start with it (a
-/// walk from the word, at most PREFIX_SCAN_MAX per field and segment), then, not in the recipients, the words that hold it inside
-/// (the word lists read whole, at most SUBSTRING_SCAN_MAX words per typed word); at most SUBSTRING_EXPANSIONS_MAX distinct words
-/// are kept, the best tier first, then the shortest.
-fn forms_of(searcher: &tantivy::Searcher, fields: &Fields, word: &str) -> Result<Vec<Located>, Error> {
-    use crate::limits::{PREFIX_SCAN_MAX, SUBSTRING_EXPANSIONS_MAX, SUBSTRING_SCAN_MAX};
-    let wide = is_wide(word);
-    let w = word.as_bytes();
-    let searchable: Vec<Field> = fields.searchable();
-    let mut located: Vec<Located> = Vec::new();
-    let mut scanned = 0usize;
-    for (s, seg) in searcher.segment_readers().iter().enumerate() {
-        for (f, field) in searchable.iter().enumerate() {
-            let inverted = seg.inverted_index(*field)?;
-            let dict = inverted.terms();
-            if !wide {
-                if let Some(info) = dict.get(w)? {
-                    located.push(Located { seg: s, field: f, term: word.to_string(), tier: WHOLE, info });
-                }
-                continue;
-            }
-            let mut starts = dict.range().ge(w).into_stream()?;
-            let mut read = 0usize;
-            while read < PREFIX_SCAN_MAX && starts.advance() {
-                read += 1;
-                let key = starts.key();
-                if !key.starts_with(w) {
-                    break;
-                }
-                if let Ok(k) = std::str::from_utf8(key) {
-                    located.push(Located { seg: s, field: f, term: k.to_string(), tier: if k == word { WHOLE } else { START }, info: starts.value().clone() });
-                }
-            }
-            if *field == fields.to {
-                continue;
-            }
-            let mut all = dict.stream()?;
-            while scanned < SUBSTRING_SCAN_MAX && all.advance() {
-                scanned += 1;
-                let key = all.key();
-                if key.len() <= w.len() || key.starts_with(w) || !key.windows(w.len()).any(|x| x == w) {
-                    continue;
-                }
-                if let Ok(k) = std::str::from_utf8(key) {
-                    located.push(Located { seg: s, field: f, term: k.to_string(), tier: INSIDE, info: all.value().clone() });
-                }
-            }
-        }
-    }
-    let kept: std::collections::HashSet<String> = {
-        let mut words: Vec<(u8, &str)> = located.iter().map(|l| (l.tier, l.term.as_str())).collect();
-        words.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.len().cmp(&b.1.len())).then(a.1.cmp(b.1)));
-        words.dedup();
-        words.into_iter().take(SUBSTRING_EXPANSIONS_MAX).map(|(_, t)| t.to_string()).collect()
-    };
-    located.retain(|l| kept.contains(&l.term));
-    Ok(located)
-}
 
 /// Per indexed mail (segment, doc): its best (tier, place) for one typed word, and a bit per searchable field the word was found in.
 type Found = std::collections::HashMap<(u32, u32), ((u8, u8), u8)>;
@@ -323,6 +247,51 @@ fn occurrences(index: &Index, s: &str, typed: &[(String, bool)], max: usize) -> 
     out
 }
 
+/// SA1 (ruling 2): the occurrences in `s` of the stored words that stand for the typed words, in order, each with its word place, the
+/// typed word it stands for (`owner[i]` for the typed entry i: the near words of one typed word share it) and its byte range as
+/// `bold_range` says; and the ANCHOR: the first occurrence from which every one of the `n` typed words stands within SEARCH_NEAR_WINDOW
+/// words (together or near). The text is read until the anchor and SEARCH_PASSAGE_CHARS x 4 bytes after it (a passage holds no more).
+#[allow(clippy::type_complexity)]
+fn occurrences_at(index: &Index, s: &str, typed: &[(String, bool)], owner: &[usize], n: usize) -> (Vec<(u32, usize, usize, usize)>, Option<(usize, usize)>) {
+    use tantivy::tokenizer::TokenStream;
+    let mut out: Vec<(u32, usize, usize, usize)> = Vec::new();
+    let (Some(mut analyzer), Some(mut folder)) = (index.tokenizers().get(crate::schema::ANALYZER), index.tokenizers().get(crate::schema::ANALYZER)) else { return (out, None) };
+    let window = crate::limits::SEARCH_NEAR_WINDOW;
+    let mut stream = analyzer.token_stream(s);
+    let mut place = 0u32;
+    // the occurrences of the last `window` places (from `front` in `out`), with how many stand for each typed word
+    let (mut front, mut counts, mut held) = (0usize, vec![0usize; n], 0usize);
+    let mut found: Option<(usize, usize)> = None;
+    while stream.advance() {
+        let t = stream.token();
+        if found.is_some_and(|(a, _)| t.offset_from > a + crate::limits::SEARCH_PASSAGE_CHARS * 4) {
+            break;
+        }
+        if let Some((i, (word, tier))) = typed.iter().enumerate().find_map(|(i, (w, wide))| token_tier(&t.text, w, *wide).map(|tier| (i, (w, tier)))) {
+            let (a, b) = bold_range(&mut folder, s, &t.text, t.offset_from, t.offset_to, word, tier);
+            let who = owner.get(i).copied().unwrap_or(i);
+            out.push((place, who, a, b));
+            if found.is_none() && who < n {
+                while out[front].0 + window < place {
+                    let w = out[front].1;
+                    if w < n {
+                        counts[w] -= 1;
+                        held -= usize::from(counts[w] == 0);
+                    }
+                    front += 1;
+                }
+                counts[who] += 1;
+                held += usize::from(counts[who] == 1);
+                if held == n {
+                    found = Some((out[front].2, out[front].3));
+                }
+            }
+        }
+        place += 1;
+    }
+    (out, found)
+}
+
 fn ranges(found: Vec<(usize, usize)>) -> Vec<TextRange> {
     found.into_iter().map(|(a, b)| TextRange { start: a as u32, end: b as u32 }).collect()
 }
@@ -330,9 +299,19 @@ fn ranges(found: Vec<(usize, usize)>) -> Vec<TextRange> {
 /// The passage of `text` around the first occurrence of a typed word: about SEARCH_PASSAGE_CHARS characters, a third of the room
 /// before the occurrence, cut at word boundaries, runs of white space (line breaks included) as one space; with the occurrence's
 /// byte range in the passage. No occurrence: the start of the text, cut the same way, and no range.
-fn passage(index: &Index, text: &str, typed: &[(String, bool)]) -> (String, Vec<TextRange>) {
+/// SA1 (ruling 2): with two typed words or more (`owner` names the typed word of each entry of `typed`), the passage stands around the
+/// first place where they all stand within SEARCH_NEAR_WINDOW words, else around the first occurrence; it marks every occurrence it shows.
+/// One typed word: as before, to the byte.
+fn passage(index: &Index, text: &str, typed: &[(String, bool)], owner: &[usize]) -> (String, Vec<TextRange>) {
     use crate::limits::SEARCH_PASSAGE_CHARS;
-    let first = occurrences(index, text, typed, 1).into_iter().next();
+    // the typed words numbered 0..n (a phrase's number and a near word's are its typed word's)
+    let mut words: Vec<usize> = owner.to_vec();
+    words.sort_unstable();
+    words.dedup();
+    let n = words.len();
+    let dense: Vec<usize> = owner.iter().map(|o| words.binary_search(o).unwrap_or(0)).collect();
+    let (all, anchored) = if n >= 2 { occurrences_at(index, text, typed, &dense, n) } else { (Vec::new(), None) };
+    let first = if n >= 2 { anchored.or_else(|| all.first().map(|o| (o.2, o.3))) } else { occurrences(index, text, typed, 1).into_iter().next() };
     let (os, oe) = first.unwrap_or((0, 0));
     let lead = SEARCH_PASSAGE_CHARS.saturating_sub(text[os..oe].chars().count()) / 3;
     let mut start = if lead == 0 { os } else { text[..os].char_indices().rev().take(lead).last().map(|(i, _)| i).unwrap_or(os) };
@@ -350,6 +329,8 @@ fn passage(index: &Index, text: &str, typed: &[(String, bool)]) -> (String, Vec<
     let mut out = String::with_capacity(end - start);
     let (mut ns, mut ne) = (None, None);
     let mut gap = false;
+    // SA1: where each char of the text starts and ends in the passage (several typed words: every occurrence shown is marked)
+    let (mut from, mut upto): (std::collections::HashMap<usize, usize>, std::collections::HashMap<usize, usize>) = Default::default();
     for (i, c) in text[start..end].char_indices() {
         let at = start + i;
         if at == oe {
@@ -366,9 +347,16 @@ fn passage(index: &Index, text: &str, typed: &[(String, bool)]) -> (String, Vec<
         if at == os {
             ns = Some(out.len());
         }
+        if n >= 2 {
+            from.insert(at, out.len());
+        }
         out.push(c);
+        if n >= 2 {
+            upto.insert(at + c.len_utf8(), out.len());
+        }
     }
     let found = match (first, ns) {
+        (Some(_), Some(_)) if n >= 2 => all.iter().filter_map(|o| Some(TextRange { start: *from.get(&o.2)? as u32, end: *upto.get(&o.3)? as u32 })).collect(),
         (Some(_), Some(a)) => vec![TextRange { start: a as u32, end: ne.unwrap_or(out.len()).min(out.len()) as u32 }],
         _ => Vec::new(),
     };
@@ -378,7 +366,13 @@ fn passage(index: &Index, text: &str, typed: &[(String, bool)]) -> (String, Vec<
 /// Where a hit matched, its attachment's name, and its snippet (the passage). The subject first, then the sender, then an
 /// attachment's name, then an attachment's text, else the text.
 fn evidence(index: &Index, typed: &[(String, bool)], facts: &HitFacts) -> (MatchedIn, Option<String>, String) {
-    let (snippet, text_ranges) = passage(index, &facts.body, typed);
+    let owner: Vec<usize> = (0..typed.len()).collect();
+    evidence_of(index, typed, &owner, facts)
+}
+
+/// `evidence` with the typed word of each entry of `typed` (SA1: the near words of one typed word are one word for the passage).
+fn evidence_of(index: &Index, typed: &[(String, bool)], owner: &[usize], facts: &HitFacts) -> (MatchedIn, Option<String>, String) {
+    let (snippet, text_ranges) = passage(index, &facts.body, typed, owner);
     let subject = occurrences(index, &facts.subject, typed, usize::MAX);
     if !subject.is_empty() {
         return (MatchedIn::SubjectWords { ranges: ranges(subject) }, None, snippet);
@@ -402,51 +396,156 @@ fn evidence(index: &Index, typed: &[(String, bool)], facts: &HitFacts) -> (Match
 /// text only when a typed word was found in the text); a hit whose message is gone is dropped. When more than `limit` mails match,
 /// the kept ones are the best ranks, ties by the index's own order (the newest indexed first), and the caller sorts them by date.
 pub fn run_ranked(index: &Index, fields: &Fields, reader: &IndexReader, text: &str, limit: usize, facts_of: &dyn Fn(&str, bool) -> Option<HitFacts>) -> Result<Vec<SearchHit>, Error> {
-    if text.trim().is_empty() || limit == 0 {
-        return Ok(Vec::new());
+    run_ranked_near(index, fields, reader, text, limit, facts_of, true)
+}
+
+/// `run_ranked` with the near rule on or off (near-words, unit T1: off only for the tests that compare the two and the bench).
+#[allow(clippy::too_many_arguments)]
+pub fn run_ranked_near(index: &Index, fields: &Fields, reader: &IndexReader, text: &str, limit: usize, facts_of: &dyn Fn(&str, bool) -> Option<HitFacts>, near: bool) -> Result<Vec<SearchHit>, Error> {
+    run_ranked_paged(index, fields, reader, text, limit, facts_of, near, None)
+}
+
+/// search-rank (unit T2.3): `run_ranked_near` that hands its first page to `first`'s callback: with more than `first`'s size of hits,
+/// the first that many hits (their evidence read) go out before any evidence is read for the hits after them; then the whole list
+/// is returned, the page its head. Fewer hits than the page: nothing is handed (the whole list is the first).
+#[allow(clippy::too_many_arguments)]
+pub fn run_ranked_paged(index: &Index, fields: &Fields, reader: &IndexReader, text: &str, limit: usize, facts_of: &dyn Fn(&str, bool) -> Option<HitFacts>, near: bool, first: Option<(usize, &mut dyn FnMut(&[SearchHit]))>) -> Result<Vec<SearchHit>, Error> {
+    // unit SR7b: the order C3 in two stages (rank_score.rs)
+    rank_score::run_two_stages(index, fields, reader, text, limit, facts_of, near, first)
+}
+
+/// search-rank (T2.1): a hit's score, which carries the whole order: one typed word (`words` < 2), A149's score alone (6 the best);
+/// else 10 x its (a)/(b) `group` + A149's score + `heads` (its typed words in the subject or sender) / (words + 1).
+fn score_for(words: usize, group: u8, heads: u8, (tier, place): (u8, u8)) -> f64 {
+    let a149 = f64::from(6 - (i32::from(tier) * 2 + i32::from(place)));
+    if words < 2 {
+        return a149;
     }
-    let searcher = reader.searcher();
-    let (phrases, bare) = split_phrases(text);
-    let mut typed: Vec<(String, bool)> = Vec::new();
-    let mut matched: Option<Found> = None;
-    for (word, _, _) in words_of(index, &bare) {
-        if typed.iter().any(|(w, _)| *w == word) {
-            continue;
-        }
-        let forms = forms_of(&searcher, fields, &word)?;
-        let found = if forms.is_empty() { Found::new() } else { docs_of(&searcher, fields, &forms)? };
-        if found.is_empty() {
-            // a typed word no message holds: the conjunction matches nothing
-            return Ok(Vec::new());
-        }
-        typed.push((word.clone(), is_wide(&word)));
-        meet(found, &mut matched);
-    }
-    for phrase in &phrases {
-        let found = docs_of_phrase(index, fields, &searcher, phrase)?;
-        if found.is_empty() {
-            return Ok(Vec::new());
-        }
-        for (w, _, _) in words_of(index, phrase) {
-            if !typed.iter().any(|(t, _)| *t == w) {
-                typed.push((w, false));
+    f64::from(group) * 10.0 + a149 + f64::from(heads.min(words as u8)) / (words as f64 + 1.0)
+}
+
+/// search-rank (T2.1): per matched mail, its (a)/(b) group: 4 the typed words together in the subject, 3 together in the text, 2 near
+/// in the subject, 1 near in the text; a mail in none is absent.
+type Groups = std::collections::HashMap<(u32, u32), u8>;
+
+/// The (a)/(b) group of every matched mail, from the index's word positions in the subject and in the body: `per_word[i]` is the typed
+/// word i's own and start forms (any field; only the subject's and the body's are read), in the typed order.
+fn together(searcher: &tantivy::Searcher, fields: &Fields, per_word: &[Vec<Located>], matched: &Found) -> Result<Groups, Error> {
+    together_gaps(searcher, fields, per_word, &vec![1; per_word.len()], matched)
+}
+
+/// `together` with the room before each typed word in (a): `gaps[i]` places at most after the word before it (SA1: 1 and one more per
+/// small word typed between them).
+fn together_gaps(searcher: &tantivy::Searcher, fields: &Fields, per_word: &[Vec<Located>], gaps: &[u32], matched: &Found) -> Result<Groups, Error> {
+    let mut out = Groups::new();
+    for (field, together_group, near_group) in [(fields.subject, 4u8, 2u8), (fields.body, 3u8, 1u8)] {
+        let places = places_in(searcher, fields, field, per_word, matched)?;
+        for (d, lists) in places {
+            if lists.iter().any(|l| l.is_empty()) {
+                continue;
+            }
+            let g = if together_in(&lists, gaps) { together_group } else if near_in(&lists, crate::limits::SEARCH_NEAR_WINDOW) { near_group } else { continue };
+            let e = out.entry(d).or_insert(0);
+            if g > *e {
+                *e = g;
             }
         }
-        meet(found, &mut matched);
     }
-    let Some(matched) = matched else { return Ok(Vec::new()) };
-    let mut ranked: Vec<((u32, u32), ((u8, u8), u8))> = matched.into_iter().collect();
-    ranked.sort_by(|a, b| (a.1).0.cmp(&(b.1).0).then(b.0.cmp(&a.0)));
-    ranked.truncate(limit);
-    let body_bit: u8 = 1u8 << fields.searchable().iter().position(|f| *f == fields.body).unwrap_or(0);
-    let mut hits = Vec::with_capacity(ranked.len());
-    for ((seg, doc), ((tier, place), bits)) in ranked {
-        let stored: tantivy::TantivyDocument = searcher.doc(tantivy::DocAddress::new(seg, doc))?;
-        let Some(id) = crate::engine::text_of(&stored, fields.id) else { continue };
-        let Some(facts) = facts_of(&id, bits & body_bit != 0) else { continue };
-        let (matched_in, attachment_name, snippet) = evidence(index, &typed, &facts);
-        let score = f64::from(6 - (i32::from(tier) * 2 + i32::from(place)));
-        hits.push(SearchHit { message_id: id, score, snippet, matched_in, attachment_name, attachment_note: None });
-    }
-    Ok(hits)
+    Ok(out)
 }
+
+/// Per matched mail, the positions in `field` of each typed word (by any of its forms in `per_word`), sorted, in the typed order. Each
+/// form's posting list is read once with its positions and only the matched mails are visited (a seek per mail, in doc order).
+fn places_in(searcher: &tantivy::Searcher, fields: &Fields, field: Field, per_word: &[Vec<Located>], matched: &Found) -> Result<std::collections::HashMap<(u32, u32), Vec<Vec<u32>>>, Error> {
+    use tantivy::postings::Postings;
+    use tantivy::schema::IndexRecordOption;
+    use tantivy::{DocSet, TERMINATED};
+    let searchable: Vec<Field> = fields.searchable();
+    let readers = searcher.segment_readers();
+    let mut docs: Vec<(u32, u32)> = matched.keys().copied().collect();
+    docs.sort_unstable();
+    let n = per_word.len();
+    let mut out: std::collections::HashMap<(u32, u32), Vec<Vec<u32>>> = std::collections::HashMap::new();
+    let mut buf: Vec<u32> = Vec::new();
+    for (w, forms) in per_word.iter().enumerate() {
+        for l in forms.iter().filter(|l| searchable[l.field] == field) {
+            let seg = &readers[l.seg];
+            let inverted = seg.inverted_index(field)?;
+            let mut postings = inverted.read_postings_from_terminfo(&l.info, IndexRecordOption::WithFreqsAndPositions)?;
+            for &(s, doc) in docs.iter().filter(|(s, _)| *s as usize == l.seg) {
+                let at = postings.doc();
+                if at == TERMINATED {
+                    break;
+                }
+                if at > doc || postings.seek(doc) != doc {
+                    continue;
+                }
+                buf.clear();
+                postings.positions(&mut buf);
+                out.entry((s, doc)).or_insert_with(|| vec![Vec::new(); n])[w].extend_from_slice(&buf);
+            }
+        }
+    }
+    for lists in out.values_mut() {
+        for l in lists.iter_mut() {
+            l.sort_unstable();
+            l.dedup();
+        }
+    }
+    Ok(out)
+}
+
+/// (a) the typed words side by side in the typed order: a position p of the first word, then each next word i after the one before it
+/// and at most `gaps[i]` places after it (1 for every word when no small word was typed: p + i for word i, as before SA1).
+fn together_in(lists: &[Vec<u32>], gaps: &[u32]) -> bool {
+    lists[0].iter().any(|&p| {
+        let mut at: Vec<u32> = vec![p];
+        for (l, &gap) in lists.iter().zip(gaps).skip(1) {
+            at = l.iter().copied().filter(|&q| at.iter().any(|&a| q > a && q - a <= gap)).collect();
+            if at.is_empty() {
+                return false;
+            }
+        }
+        true
+    })
+}
+
+/// (b) the typed words in the typed order, the last within `window` words of the first: from each position of the first word, the
+/// nearest later position of each next word (the earliest end for that start).
+fn near_in(lists: &[Vec<u32>], window: u32) -> bool {
+    lists[0].iter().any(|&p| {
+        let mut at = p;
+        for l in &lists[1..] {
+            let next = l.partition_point(|&x| x <= at);
+            let Some(&q) = l.get(next) else { return false };
+            at = q;
+        }
+        at - p <= window
+    })
+}
+
+#[cfg(test)]
+#[path = "rank_split_tests.rs"]
+mod rank_split_tests;
+
+#[path = "forms_count.rs"]
+pub mod forms_count;
+
+#[path = "small_words.rs"]
+pub mod small_words;
+
+#[path = "forms_cache.rs"]
+mod forms_cache;
+
+/// unit SR7b: the order C3, in two stages (the scorer, the stage times, the engine's live test).
+#[path = "rank_score.rs"]
+pub mod rank_score;
+
+/// unit SR6: the forms of a typed word (moved from this file, step 1).
+#[path = "forms_walk.rs"]
+mod forms_walk;
+use forms_walk::*;
+
+#[cfg(test)]
+#[path = "first_page_tests.rs"]
+mod first_page_tests;

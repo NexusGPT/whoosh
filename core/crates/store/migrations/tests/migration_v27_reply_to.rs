@@ -29,8 +29,8 @@ fn mail(c: &Connection) {
     }
 }
 
-/// The tables of the database without the ones a LATER migration adds (0033: notch_alerts, the notch's alert settings): this test judges its own migration.
-fn earlier_tables(c: &rusqlite::Connection) -> Vec<String> { table_names(c).unwrap().into_iter().filter(|t| t != "notch_alerts").collect() }
+/// The tables of the database without the ones a LATER migration adds (0033: notch_alerts, the notch's alert settings; 0034: sent_recipient, unit S1, the lead's ruling S1.3): this test judges its own migration.
+fn earlier_tables(c: &rusqlite::Connection) -> Vec<String> { table_names(c).unwrap().into_iter().filter(|t| t != "notch_alerts" && t != "sent_recipient").collect() } // sent_recipient: unit S1, the lead's ruling S1.3 (24 Nov 2026)
 
 #[test]
 fn a_copy_of_the_version_before_migrates_and_every_row_reads_unknown() {

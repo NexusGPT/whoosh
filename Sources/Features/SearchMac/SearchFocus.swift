@@ -42,6 +42,7 @@ extension SearchMacModel {
         guard owns else { return }
         releasedBy = reason
         let lent = app.surface == Self.surfaceId
+        if lent, !naming { held = app.typed }               // the same turn as in `toResults`: the kept copy never waits for the view's callback
         if lent, app.typed == held { app.typed = stash }   // nobody else rewrote the buffer: hand it back as it was
         owns = false; dismissed = true
         if lent {
@@ -61,6 +62,10 @@ extension SearchMacModel {
     /// with the cursor left in the field, a real R typed "r" into the search words and the reply's text followed it there.
     func toResults() {
         guard holds else { return }
+        // While the field holds the keys its text IS the buffer. The kept copy takes it here, in the same turn: it was copied only by the view's
+        // change callback (typedChanged), so a Return that came before that callback left the field showing the words one step behind and the
+        // buffer not handed back (18 Nov, par-searchmac J2.2 typed-words-make-no-pill, first case, main212 and main213).
+        if !naming { held = app.typed }
         if app.typed == held { app.typed = stash }   // nobody else rewrote the buffer: hand it back as it was
         owns = false; dismissed = true; caret = false
         releasedBy = "results-listed"

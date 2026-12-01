@@ -160,8 +160,7 @@ public enum CommandRegistry {
     }()
 
     /// Enter, the one key with three meanings, picked by the app state. In the plain list view (nothing laid over it) it does
-    /// what R does: opens the thread and the quick reply under it, the cursor in the reply field (owner 2026-11-10: "when
-    /// pressing enter on a message (it should open it and do the same thing as reply R)"; SPEC A102; the owner's word
+    /// what R does: opens the thread and the quick reply under it, the cursor in the reply field (owner 2026-11-10; SPEC A102; the owner's word
     /// overrides Superhuman's "open" for the list view only). With a thread open it replies all, as Superhuman does. Under a
     /// picker, the search or the palette it stays "open", the screen's own handler (InboxList, SearchMac, PaletteMac).
     static func enter(_ m: AppModel) -> Bool {

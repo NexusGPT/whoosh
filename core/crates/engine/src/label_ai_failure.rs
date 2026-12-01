@@ -1,4 +1,4 @@
-//! Lane fix-aisort (owner 2026-11-12 15:02: "AI filter seeing 0 messgaes"): what the label AI could NOT judge, said once and asked again.
+//! Lane fix-aisort (owner 2026-11-12 15:02): what the label AI could NOT judge, said once and asked again.
 //!
 //! - A judgement that failed (the port refused or erred) or that cannot be read (no answer, another form, no probability from 0 to 1:
 //!   `decision::decide::unreadable`) is never kept as the AI's "no" (`file_arrivals::keep_the_nos` keeps only `AiStep::Asked`): the mail

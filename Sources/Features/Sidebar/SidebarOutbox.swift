@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Outbox row (owner 2026-11-08 09:00: "at the top the outbox just like mail"): the first row of Mailboxes while
+/// The Outbox row (owner 2026-11-08 09:00): the first row of Mailboxes while
 /// something waits to leave, gone when nothing does. The count is the core's own outbox read, re-read whenever the
 /// spine's outbox stream ticks (the undo bar reads the same entries); nothing here counts on its own.
 extension SidebarState {

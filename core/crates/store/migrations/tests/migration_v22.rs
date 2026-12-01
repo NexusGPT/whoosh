@@ -62,6 +62,7 @@ fn a_copy_of_a_version_21_database_migrates_and_keeps_every_row() {
     want.push("ai_label_no".to_string());
     // 0033 (the notch's alert settings, owner's picks of 14 Nov 2026) adds one table too
     if MIGRATIONS.iter().any(|m| m.0 >= 33) { want.push("notch_alerts".to_string()); }
+    if MIGRATIONS.iter().any(|m| m.0 >= 34) { want.push("sent_recipient".to_string()); } // unit S1, the lead's ruling S1.3 (24 Nov 2026)
     want.sort();
     let mut got = table_names(&c).unwrap();
     got.sort();

@@ -1,4 +1,4 @@
-//! The notch's alerts (owner's picks of 14 Nov 2026, docs/surfaces/mac-notch.md: "1B 2A 3A"): how a new mail shows in the notch, by the KIND of the mail.
+//! The notch's alerts (owner's picks of 14 Nov 2026, docs/surfaces/mac-notch.md): how a new mail shows in the notch, by the KIND of the mail.
 //! The rule lives once, here: the kind of a mail (`notch_kind_of`), the style a kind takes (`notch_alert_style`), the start values (`notch_alerts_default`,
 //! the picked set 1B "By weight") and the words both engines serve at the `notch_alerts/<field>` state paths (`notch_alerts_state`). The real engine and the
 //! test engine call these functions, so neither holds a second copy of the rule.
@@ -31,7 +31,7 @@ pub struct NotchAlerts {
     pub sign_in_codes: NotchAlertStyle,
     pub stay: NotchStay,
     pub sound: bool,
-    /// The notch's full mail loads its pictures at once (owner, 14 Nov 2026: "Ok. Full email load pictures by default"); tracking pixels stay blocked either way.
+    /// The notch's full mail loads its pictures at once (owner, 14 Nov 2026); tracking pixels stay blocked either way.
     pub full_mail_loads_pictures: bool,
 }
 

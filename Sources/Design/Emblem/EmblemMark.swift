@@ -16,9 +16,8 @@ public enum EmblemSize: Equatable, Sendable {
         case .points(let p): return p
         }
     }
-    /// A list row draws the account colour at EMBLEM_LIST_SATURATION of its saturation (owner: "subtle enough").
-    /// Quiet sizes: the row, the sidebar and the compact marks all cut saturation (owner: "subtle enough on the UI so it
-    /// is not overpowering"; the sidebar lane measured the full-saturation discs as loud at 20 and 18 pt). Settings and reply keep the full colour.
+    /// A list row draws the account colour at EMBLEM_LIST_SATURATION of its saturation (owner).
+    /// Quiet sizes: the row, the sidebar and the compact marks all cut saturation (owner; the sidebar lane measured the full-saturation discs as loud at 20 and 18 pt). Settings and reply keep the full colour.
     public var isListRow: Bool { self == .row || self == .sidebar || self == .compact }
 }
 

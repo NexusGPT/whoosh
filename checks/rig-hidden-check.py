@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The hidden rig's proof (owner 2026-11-08 16:30: "on all tests, EVER, i want you to stop the preview opening EVER").
+"""The hidden rig's proof (owner 2026-11-08 16:30).
 
     python3 checks/rig-hidden-check.py <bundle> [-- <cmd> [args] [';;' <cmd> ...]]
     python3 checks/rig-hidden-check.py --selftest

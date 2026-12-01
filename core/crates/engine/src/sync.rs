@@ -2,14 +2,16 @@
 //! account's first screen (the newest page of every folder), then its history in the background, newest to oldest;
 //! then the account holds one IDLE connection on INBOX and applies each change through CONDSTORE/QRESYNC (or, on a
 //! server without them, re-reads the newest page). A failure lands on the account's sync state in the server's words.
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
 
-use contracts::{Account, AccountConfig, ActionFailed, Clock, ConnectionSecurity, CoreEvent, EventSink, StreamKind, SyncCursor};
+use contracts::{Account, AccountConfig, ActionFailed, Clock, ConnectionSecurity, CoreEvent, EventSink, ServerCheck, ServerCheckAnswer, StreamKind, SyncCursor};
 use store::Store;
 use sync_engine::{words, Engine, EngineConfig, Outcome, Resume};
-use sync_imap::{Auth, IdleEvent, ImapAdapter, ImapConfig, ImapLimits, ImapMailAdapter, Resync, Security, TokioSleeper};
-use tokio::sync::{mpsc, Notify};
+use sync_imap::{Auth, FolderCounters, FolderRole, IdleEvent, ImapAdapter, ImapConfig, ImapLimits, ImapMailAdapter, Resync, Security, TokioSleeper};
+use tokio::sync::{mpsc, watch, Notify};
 
 use crate::bodies::Bodies;
 use crate::consts::*;
@@ -149,8 +151,8 @@ pub async fn run_account(d: Arc<SyncDeps>, account: Account, adapter: Arc<ImapAd
     // action on it (`retry_now`), and says so on its status (`sync.paused` with the seconds).
     let outcome = tokio::select! {
         out = engine.run_resuming(account, source, &retry, |r| match r {
-            Resume::Failed(f) => { settle(); set_phase(&d, &id, SyncPhase::Failed(f)); }
-            Resume::Again => set_phase(&d, &id, SyncPhase::Fetching),
+            Resume::Failed(f) => { settle(); set_phase(&d, &id, SyncPhase::Failed(f)); entered_failed_wait(&id); }
+            Resume::Again => { left_failed_wait(&id); set_phase(&d, &id, SyncPhase::Fetching) }
         }) => Some(out),
         _ = stop.notified() => return,
     };
@@ -159,6 +161,7 @@ pub async fn run_account(d: Arc<SyncDeps>, account: Account, adapter: Arc<ImapAd
         // the history is stored: the status the engine ended on (`sync.messages`) is spent, and a listening account carries no status
         // until its connection says something (a healthy account shows no words beside its row)
         Some(Outcome::Complete) => {
+            list_retry_clear(&id);   // a success: the next failure gets its first list-read retry again
             set_phase(&d, &id, SyncPhase::Listening);
             status_words(&d, &id, None);
             // sync-full-r1: the history's headers are all stored: every body of every folder is downloaded in the background now
@@ -196,15 +199,69 @@ fn retry_handle(id: &str) -> Arc<Notify> {
 
 struct ForgetRetry(String);
 impl Drop for ForgetRetry {
-    fn drop(&mut self) { retries().lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0); }
+    fn drop(&mut self) {
+        retries().lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0);
+        list_retry_clear(&self.0);   // the run ended (a pause, a removal): the next run starts with its first list-read retry
+    }
 }
 
-/// The owner acted on this account (a click on its mailbox): a failed account is tried again at once. Nothing happens for an
-/// account that is not waiting after a failure. The core's mailbox read calls this for the account it serves.
-pub fn retry_now(account_id: &str) {
+/// A208 (19 Nov 2026, grant 20): the list read's retry is spent AT MOST ONCE per failure. The list is refreshed on every core change event
+/// (the app's LIST_REFRESH_COALESCE_MS window), and a failure is such an event: with a retry on every read, a refused sign-in was asked
+/// again about 12 times a second while the account's own list was shown (checks/phonesignin-check.py MAC-7: 1409 refused in two minutes).
+/// `waiting`: the account's run is in its failed wait. `spent`: a list read has used this failure's retry. `asked`: that retry is the one
+/// that woke the run (so the run's next failure stays spent). `spent` is cleared by a success, by a wait that ended by itself (its timer)
+/// or by a real act (`retry_now`: Sign in again, a test), and when the run ends (Pause, Resume, removal, quit): it never survives them.
+#[derive(Default)]
+struct ListRetry { waiting: HashSet<String>, spent: HashSet<String>, asked: HashSet<String> }
+
+fn list_retry() -> std::sync::MutexGuard<'static, ListRetry> {
+    static R: OnceLock<Mutex<ListRetry>> = OnceLock::new();
+    R.get_or_init(|| Mutex::new(ListRetry::default())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn entered_failed_wait(id: &str) { list_retry().waiting.insert(id.to_string()); }
+
+fn left_failed_wait(id: &str) {
+    let mut g = list_retry();
+    g.waiting.remove(id);
+    if !g.asked.remove(id) { g.spent.remove(id); }   // the wait ended by itself or by a real act: the next failure gets its first retry
+}
+
+fn list_retry_clear(id: &str) {
+    let mut g = list_retry();
+    g.waiting.remove(id);
+    g.spent.remove(id);
+    g.asked.remove(id);
+}
+
+fn notify_retry(account_id: &str) {
     let hit = retries().lock().unwrap_or_else(|e| e.into_inner()).get(account_id).cloned();
     if let Some(n) = hit { n.notify_waiters(); }
 }
+
+/// A real act of the person on this account (Sign in again: sign_in/in_app.rs; a test): a failed account is tried again at once, every
+/// time, and its list-read retry is given back. Nothing happens for an account that is not waiting after a failure.
+pub fn retry_now(account_id: &str) {
+    { let mut g = list_retry(); g.spent.remove(account_id); g.asked.remove(account_id); }
+    notify_retry(account_id);
+}
+
+/// The core's list read for an account (its filter, or an account set: rust_core.rs `inbox_rows`): the first read after the account's run
+/// entered its failed wait tries it again at once; the reads after it do nothing for that failure. True when this read asked.
+pub fn retry_on_list_read(account_id: &str) -> bool {
+    {
+        let mut g = list_retry();
+        if !g.waiting.contains(account_id) || g.spent.contains(account_id) { return false; }
+        g.spent.insert(account_id.to_string());
+        g.asked.insert(account_id.to_string());
+    }
+    notify_retry(account_id);
+    true
+}
+
+/// For the tests of this rule (tests/sync_list_retry.rs): the failed wait entered and left as the run's callback does.
+#[doc(hidden)]
+pub fn list_retry_wait_for_test(account_id: &str, entered: bool) { if entered { entered_failed_wait(account_id) } else { left_failed_wait(account_id) } }
 
 /// Writes the account's provider status words (None clears them) and announces the row.
 fn status_words(d: &SyncDeps, id: &str, words: Option<String>) {
@@ -219,7 +276,11 @@ fn status_words(d: &SyncDeps, id: &str, words: Option<String>) {
 /// "New mail is paused: <the server's words>" on the account's status while the adapter reconnects; IDLE running again
 /// clears it.
 async fn listen(d: Arc<SyncDeps>, id: String, adapter: Arc<ImapAdapter>, stop: Arc<Notify>) {
+    // A208 (grant 24): while it listens on INBOX the account also looks at its Sent folder (`look_loop`); the look ends with the listening
+    let looker = tokio::spawn(look_loop(d.clone(), id.clone(), adapter.clone()));
     let (tx, mut rx) = mpsc::unbounded_channel::<IdleEvent>();
+    // unit P2: "check the server now" wakes this worker through the same channel the IDLE connection feeds (`check_now`)
+    check_open(&id, tx.clone());
     let worker = {
         let (d, id, adapter) = (d.clone(), id.clone(), adapter.clone());
         tokio::spawn(async move {
@@ -232,25 +293,33 @@ async fn listen(d: Arc<SyncDeps>, id: String, adapter: Arc<ImapAdapter>, stop: A
                     match e {
                         IdleEvent::Changed => changed = true,
                         IdleEvent::Lost { reason_words, retry_in_ms } => {
+                            check_offline(&id, true);   // unit P2: a check asked now answers Offline at once
                             eprintln!("sync {id}: the IDLE connection was lost: {reason_words}; reconnecting in {retry_in_ms} ms");
                             status_words(&d, &id, Some(paused_status(&reason_words, retry_in_ms)));
                             paused = true;
                         }
-                        IdleEvent::Listening if paused => { status_words(&d, &id, None); paused = false; changed = true; }
+                        IdleEvent::Listening if paused => { check_offline(&id, false); status_words(&d, &id, None); paused = false; changed = true; }
                         IdleEvent::Listening => {}
                     }
                     next = rx.try_recv().ok();
                 }
+                // unit P2: the checks asked up to now are answered by this pass (a check's wake is a `Changed`)
+                let taken = check_take(&id);
                 // after a reconnect the folder is brought up to date too: mail that arrived while the connection was down
-                if changed {
-                    if let Err(words) = apply_changes(&d, &id, &adapter, "INBOX").await {
-                        eprintln!("sync {id}: a change on INBOX was not applied: {words}");
-                    }
+                if changed || taken.is_some() {
+                    let ok = match apply_changes(&d, &id, &adapter, "INBOX").await {
+                        Ok(()) => true,
+                        Err(words) => { eprintln!("sync {id}: a change on INBOX was not applied: {words}"); false }
+                    };
+                    if let Some(n) = taken { check_ended(&id, n, ok); }
                 }
             }
         })
     };
     let r = adapter.idle_supervised("INBOX", &TokioSleeper, &stop, &mut |e| { let _ = tx.send(e); }).await;
+    looker.abort();
+    look_forget(&id);
+    check_close(&id);   // a check still waiting answers NotSyncing (its watch closes)
     drop(tx);
     let _ = worker.await;
     if let Err(e) = r {
@@ -259,6 +328,200 @@ async fn listen(d: Arc<SyncDeps>, id: String, adapter: Arc<ImapAdapter>, stop: A
         eprintln!("sync {id}: push stopped: {reason}");
         status_words(&d, &id, Some(words::status(&format!("New mail is not pushed: {reason}"), words::LOST, &[("server_words", &reason)])));
     }
+}
+
+// ---------------------------------------------------------------- unit P2 (24 Nov 2026): "check the server now", the phone's pull
+/// One listening account's checks: the wake (a clone of the sender its IDLE connection feeds), the newest check asked and the newest ended
+/// (`ended` carries whether it succeeded), and whether its IDLE connection is lost now. A call joins the check asked or running
+/// (`asked > ended`); otherwise it asks the next one. So calls at the same time make one check.
+struct CheckSlot {
+    wake: mpsc::UnboundedSender<IdleEvent>,
+    asked: u64,
+    ended: watch::Sender<(u64, bool)>,
+    offline: bool,
+}
+
+fn checks() -> MutexGuard<'static, HashMap<String, CheckSlot>> {
+    static C: OnceLock<Mutex<HashMap<String, CheckSlot>>> = OnceLock::new();
+    C.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn check_open(id: &str, wake: mpsc::UnboundedSender<IdleEvent>) {
+    checks().insert(id.to_string(), CheckSlot { wake, asked: 0, ended: watch::channel((0, true)).0, offline: false });
+}
+
+fn check_close(id: &str) { checks().remove(id); }
+
+fn check_offline(id: &str, offline: bool) { if let Some(s) = checks().get_mut(id) { s.offline = offline; } }
+
+/// The worker takes up every check asked so far (None: none is waiting).
+fn check_take(id: &str) -> Option<u64> {
+    let g = checks();
+    let s = g.get(id)?;
+    // the watch's read guard ends with this statement, before the map's guard (edition 2021 drops a tail expression's temporaries last)
+    let ended = s.ended.borrow().0;
+    (s.asked > ended).then_some(s.asked)
+}
+
+fn check_ended(id: &str, n: u64, ok: bool) {
+    if let Some(s) = checks().get(id) { s.ended.send_if_modified(|v| { if n > v.0 { *v = (n, ok); true } else { false } }); }
+}
+
+/// What a call learns at once for one account: its answer, or the check to wait for.
+enum Asked { Now(ServerCheck), Wait(watch::Receiver<(u64, bool)>, u64) }
+
+fn ask_check(d: &SyncDeps, id: &str) -> Asked {
+    match d.phases.lock().unwrap_or_else(|e| e.into_inner()).get(id) {
+        Some(SyncPhase::Listening) => {}
+        Some(SyncPhase::Fetching) => return Asked::Now(ServerCheck::FirstFetch),
+        Some(SyncPhase::Failed(_)) | None => return Asked::Now(ServerCheck::NotSyncing),
+    }
+    let mut g = checks();
+    let Some(s) = g.get_mut(id) else { return Asked::Now(ServerCheck::NotSyncing) };   // push stopped (no IDLE), or the run ended
+    if s.offline { return Asked::Now(ServerCheck::Offline); }
+    if s.asked <= s.ended.borrow().0 {
+        s.asked += 1;
+        if s.wake.send(IdleEvent::Changed).is_err() { return Asked::Now(ServerCheck::NotSyncing); }
+    }
+    Asked::Wait(s.ended.subscribe(), s.asked)
+}
+
+/// Unit P2: asks every account of `ids` to check its inbox on the server now, and answers when each check ended or failed, at most `bound`
+/// after the call. The asks are sent before the first wait, so the accounts check side by side. Runs on the core's runtime (its timer).
+/// An empty `ids` asks every account the store holds.
+pub async fn check_now(d: Arc<SyncDeps>, ids: Vec<String>, bound: Duration) -> Vec<ServerCheckAnswer> {
+    let deadline = tokio::time::Instant::now() + bound;
+    let ids = if !ids.is_empty() { ids } else { d.store.account_summaries().map(|v| v.into_iter().map(|a| a.id).collect()).unwrap_or_default() };
+    let asked: Vec<(String, Asked)> = ids.into_iter().map(|id| { let a = ask_check(&d, &id); (id, a) }).collect();
+    let mut out = Vec::with_capacity(asked.len());
+    for (account_id, a) in asked {
+        let outcome = match a {
+            Asked::Now(o) => o,
+            Asked::Wait(mut rx, n) => {
+                // the watch's read guard is let go inside the map: only the bool crosses the match
+                let waited = tokio::time::timeout_at(deadline, rx.wait_for(|v| v.0 >= n)).await.map(|r| r.map(|v| v.1));
+                match waited {
+                    Ok(Ok(true)) => ServerCheck::Checked,
+                    Ok(Ok(false)) => ServerCheck::CheckFailed,
+                    Ok(Err(_)) => ServerCheck::NotSyncing,   // the account stopped listening while the check waited
+                    Err(_) => ServerCheck::TimedOut,
+                }
+            }
+        };
+        out.push(ServerCheckAnswer { account_id, outcome });
+    }
+    out
+}
+
+// ---------------------------------------------------------------- A208 (grant 24): the Sent folder, looked at while the account listens
+/// The roles of the folders a listening account looks at besides INBOX, found through the roles map (`SyncDeps::roles`). Sent only: a
+/// reply sent from another device (the iPhone, any other mail program) lands in the server's Sent and must reach this device's thread.
+/// A later decision adds a role here, with no other change.
+const LOOKED_AT: &[FolderRole] = &[FolderRole::Sent];
+
+/// What the looks remember, per account: the counters each looked-at folder last answered (a change asks for `apply_changes`), the look
+/// in flight, when the last one ended (the person's act waits SYNC_SENT_OPEN_GAP_S after it), and the wake of the account's look loop.
+#[derive(Default)]
+struct Looks {
+    counters: HashMap<(String, String), FolderCounters>,
+    in_flight: HashSet<String>,
+    ended: HashMap<String, Instant>,
+    wake: HashMap<String, Arc<Notify>>,
+}
+
+fn looks() -> MutexGuard<'static, Looks> {
+    static L: OnceLock<Mutex<Looks>> = OnceLock::new();
+    L.get_or_init(|| Mutex::new(Looks::default())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The tests' pace (milliseconds; 0 = the ledger's SYNC_SENT_CHECK_S and SYNC_SENT_OPEN_GAP_S, generated into contracts::constants by
+/// tools/gen-constants.py as u64; the engine's own build.rs list does not carry them).
+static LOOK_EVERY_MS: AtomicU64 = AtomicU64::new(0);
+static LOOK_GAP_MS: AtomicU64 = AtomicU64::new(0);
+
+fn look_every() -> Duration {
+    match LOOK_EVERY_MS.load(Ordering::SeqCst) { 0 => Duration::from_secs(contracts::constants::SYNC_SENT_CHECK_S), ms => Duration::from_millis(ms) }
+}
+
+fn look_gap() -> Duration {
+    match LOOK_GAP_MS.load(Ordering::SeqCst) { 0 => Duration::from_secs(contracts::constants::SYNC_SENT_OPEN_GAP_S), ms => Duration::from_millis(ms) }
+}
+
+/// For the tests of the look (tests/sync_sent_look.rs): a shorter interval and gap than the ledger's, process-wide.
+#[doc(hidden)]
+pub fn set_look_timing_for_test(every: Duration, gap: Duration) {
+    LOOK_EVERY_MS.store(every.as_millis().max(1) as u64, Ordering::SeqCst);
+    LOOK_GAP_MS.store(gap.as_millis().max(1) as u64, Ordering::SeqCst);
+}
+
+/// The account's folders whose role is in LOOKED_AT, as its last folder listing named them.
+fn looked_folders(d: &SyncDeps, id: &str) -> Vec<String> {
+    let roles = d.roles.lock().unwrap_or_else(|e| e.into_inner());
+    let mut out: Vec<String> = roles.get(id).map(|m| m.iter().filter(|(_, r)| LOOKED_AT.contains(r)).map(|(f, _)| f.clone()).collect()).unwrap_or_default();
+    out.sort();
+    out
+}
+
+/// Every SYNC_SENT_CHECK_S, or at once when the person's act wakes it (`look_soon`): one look. Runs until `listen` ends (it aborts it).
+async fn look_loop(d: Arc<SyncDeps>, id: String, adapter: Arc<ImapAdapter>) {
+    let wake = looks().wake.entry(id.clone()).or_insert_with(|| Arc::new(Notify::new())).clone();
+    loop {
+        tokio::select! {
+            _ = tokio::time::sleep(look_every()) => {}
+            _ = wake.notified() => {}
+        }
+        look_once(&d, &id, &adapter).await;
+    }
+}
+
+/// One look: a STATUS per looked-at folder on a pooled session (no SELECT); the folder is read (`apply_changes`) only when a counter
+/// differs from the last answer, and the answer is kept only once that read succeeded, so a failed read is asked again at the next look.
+/// An adapter that cannot ask STATUS (None) reads nothing. A refusal is logged; the next look asks again, one per interval.
+async fn look_once(d: &SyncDeps, id: &str, adapter: &ImapAdapter) {
+    if !looks().in_flight.insert(id.to_string()) { return; }
+    for folder in looked_folders(d, id) {
+        match adapter.folder_counters(&folder).await {
+            Ok(Some(now)) => {
+                let key = (id.to_string(), folder.clone());
+                let changed = looks().counters.get(&key) != Some(&now);
+                if !changed { continue; }
+                match apply_changes(d, id, adapter, &folder).await {
+                    Ok(()) => { looks().counters.insert(key, now); }
+                    Err(words) => eprintln!("sync {id}: a change on {folder} was not applied: {words}"),
+                }
+            }
+            Ok(None) => {}
+            Err(e) => eprintln!("sync {id}: the look at {folder} was not answered: {e}"),
+        }
+    }
+    let mut g = looks();
+    g.in_flight.remove(id);
+    g.ended.insert(id.to_string(), Instant::now());
+}
+
+fn look_forget(id: &str) {
+    let mut g = looks();
+    g.in_flight.remove(id);
+    g.ended.remove(id);
+    g.wake.remove(id);
+    g.counters.retain(|(a, _), _| a != id);
+}
+
+/// True while the account's look loop runs (it listens): what the tests wait on before an act, never a fixed time.
+pub fn look_listening(account_id: &str) -> bool { looks().wake.contains_key(account_id) }
+
+/// A person's act on the account (opening one of its threads: rust_core.rs `OpenThread`): one look at once, unless one is in flight or
+/// the account's previous look ended less than SYNC_SENT_OPEN_GAP_S ago. Returns at once; the look runs on the account's own task and
+/// its result arrives by the usual events. Nothing happens for an account that is not listening. True when it asked.
+pub fn look_soon(account_id: &str) -> bool {
+    let wake = {
+        let g = looks();
+        if g.in_flight.contains(account_id) { return false; }
+        if g.ended.get(account_id).is_some_and(|t| t.elapsed() < look_gap()) { return false; }
+        match g.wake.get(account_id) { Some(w) => w.clone(), None => return false }
+    };
+    wake.notify_one();
+    true
 }
 
 /// sync-full-r1 (finding from engine-act-r6): of the rows whose INBOX UID vanished, the ones the owner archived with E. E keeps the row in
@@ -352,7 +615,7 @@ pub async fn apply_changes(d: &SyncDeps, id: &str, adapter: &ImapAdapter, folder
             d.filing.flipped(applied.flipped);
             let vanished: Vec<String> = delta.vanished.iter().filter_map(|u| by_uid.get(u).cloned()).collect();
             let (archived, gone) = archived_apart(d, folder, vanished)?;
-            if !gone.is_empty() { d.store.delete_messages(gone).map_err(|e| e.to_string())?; }
+            if !gone.is_empty() { d.store.delete_messages(gone.clone()).map_err(|e| e.to_string())?; crate::draft_files::download::auto::mails_left(&d.store, &gone, &crate::log::path_beside(d.store.path())); }   // F3.11: their files leave with them
             keep_archived(d, archived)?;
             if let SyncCursor::Imap { uid_validity, highest_mod_seq } = delta.cursor {
                 d.store.set_imap_cursor(id, folder, uid_validity as u32, highest_mod_seq).map_err(|e| e.to_string())?;

@@ -29,10 +29,15 @@ final class MeaningLineModel {
         guard store.startInBackground() else { return }
         state = .downloading(received: ModelDisk.bytesOnDisk(store.spec, in: store.directory), total: store.spec.totalBytes)
     }
+    /// The Cancel button: the store stops the download; the line says "not on this Mac" on the click.
+    func cancel() {
+        guard store.cancel() else { return }
+        state = store.state
+    }
 }
 
 /// The search model's row in Settings > AI and agents, drawn like the Laya row (board ai-setup-r1, W1) over bg-hooks' `MeaningModelStore`.
-/// Ids are the store's own door (`MeaningModelDoor`: `mac-settings-ai.meaning`, `.download`); BackgroundWorkFeature registers the socket region and the click.
+/// Ids are the store's own door (`MeaningModelDoor`: `mac-settings-ai.meaning`, `.download`, `.cancel`); BackgroundWorkFeature registers the socket region and the clicks.
 struct MeaningSetupRow: View {
     private let line = MeaningLineModel.shared
     private let index = IndexProgressModel.shared
@@ -45,8 +50,8 @@ struct MeaningSetupRow: View {
                           caption: AIWords.onThisMacOnce(AttachmentSize.words(line.store.spec.totalBytes)),
                           phase: ModelPhase.of(s, expected: line.store.spec.totalBytes),
                           buttonTitle: s.button ?? AIWords.layaDownload, buttonId: MeaningModelDoor.downloadId,
-                          cancelTitle: AIWords.cancel, cancelId: "\(MeaningModelDoor.region).cancel",
-                          download: { line.download() }, cancel: nil, chip: AIWords.speechStateReady)
+                          cancelTitle: AIWords.cancel, cancelId: MeaningModelDoor.cancelId,
+                          download: { line.download() }, cancel: { line.cancel() }, chip: AIWords.speechStateReady)
             if let figures {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(figures.text).whooshText(WhooshTypography.subhead).foregroundStyle(WhooshPalette.secondaryLabel)

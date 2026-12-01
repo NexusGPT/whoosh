@@ -19,7 +19,7 @@ use search_vector::VectorIndex;
 use store::{NewMessage, Store};
 
 const USER: &str = "owner@example.test";
-/// A ceiling on the indexer's settling, never a budget: the indexer runs at the OS background priority, and on a loaded Mac it gets
+/// A ceiling on the indexer's settling, never a budget: the indexer runs at a low OS priority, and on a loaded Mac it gets
 /// little CPU by design (engine_sync_full_r1.rs WAIT is 120 s for the same reason; a 60 s ceiling ran out at load 90 here).
 const SETTLE: Duration = Duration::from_secs(120);
 /// The first rule marker, as an install before stale-fix wrote it.

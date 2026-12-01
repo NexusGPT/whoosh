@@ -1,0 +1,4 @@
+# Every phone screen on the iPhone Duo in five poses (closed, half open at 30, 90, 150, open; IP-duo-b-poses-*). Trusted by its own `--selftest` (a model Duo, each mutant named and red).
+# DRIVEN by the lead, never in the plain phone round (the plain rig has no hinge; there it reads NOT JUDGED and names this line): NO pose told to the app, the hinge set by AXe inside the check:
+# WHOOSH_RIG_HIDDEN=1 RIG_LEAVE_WELCOME=1 [DUOPOSES_POSES=90] [DUOPOSES_SCREENS=duo] sh scripts/iphone-duo-rig.sh <phone .app> -- python3 checks/duoposes-check.py
+duoposes|p|python3 checks/duoposes-check.py

@@ -2,6 +2,9 @@ import SwiftUI
 #if os(macOS)
 import AppKit
 #endif
+#if os(iOS)
+import UIKit
+#endif
 
 /// The socket's window verbs: frames by accessibility id, main-window resize, the app's appearance.
 @MainActor
@@ -71,8 +74,42 @@ public enum WindowControl {
             return ["x": inWin.minX, "y": h - inWin.maxY, "w": inWin.width, "h": inWin.height, "window": w.title, "source": "accessibility"]
         }
         #endif
+        #if os(iOS)
+        // THE PHONE HAD NO WALK (the lead, 22 Nov: on the iPhone Duo device type `measure` answered "0 accessibility elements walked" for drawn
+        // ids: a view inside a button's label or a cap publishes no frame, and the walk existed on the Mac only). The accessibility tree of the
+        // app's ACTIVE window: the key window of the foreground-active scene (on a two-screen Duo the screen in use), its views and their elements
+        walked = 0
+        if let w = activeWindow(), let hit = find(ax, in: w, depth: 0) {
+            let inWin = w.screen.coordinateSpace.convert(hit.accessibilityFrame, to: w)
+            return ["x": inWin.minX, "y": inWin.minY, "w": inWin.width, "h": inWin.height, "source": "accessibility"]
+        }
+        #endif
         return nil
     }
+
+    #if os(iOS)
+    /// The window the app draws in now: the one the phone's root sits in (PhoneWindowAnchor, a clear view in the root's background, records it as
+    /// it moves into a window). Never reached through the shared application (the Duo rules' check keeps that list closed).
+    static func activeWindow() -> UIWindow? { PhoneWindowAnchor.window }
+
+    /// Depth bound of the phone's walk (a ceiling, not a design number).
+    private static let maxDepthPhone = 96
+
+    /// The first object under `o` (a view, or an accessibility element SwiftUI hands out) whose accessibility id is `ax`.
+    private static func find(_ ax: String, in o: NSObject, depth: Int) -> NSObject? {
+        if depth > maxDepthPhone { return nil }
+        walked += 1
+        if (o as? UIAccessibilityIdentification)?.accessibilityIdentifier == ax { return o }
+        for e in (o.accessibilityElements ?? []) {
+            guard let child = e as? NSObject else { continue }
+            if let hit = find(ax, in: child, depth: depth + 1) { return hit }
+        }
+        if let v = o as? UIView {
+            for sub in v.subviews { if let hit = find(ax, in: sub, depth: depth + 1) { return hit } }
+        }
+        return nil
+    }
+    #endif
 
     #if os(macOS)
     /// The scroll offset (points from the top) of the largest scroll view in `root` that has more to show than fits, as the `scroll` verb reads it; 0 when none.
@@ -179,3 +216,26 @@ public enum WindowControl {
         #endif
     }
 }
+
+#if os(iOS)
+/// A clear view in the phone root's background: the window it moves into is the window the app draws in (on a two-screen Duo, the screen in
+/// use), kept for the socket's walk (WindowControl.activeWindow). No touch, no drawing, no accessibility.
+struct PhoneWindowAnchor: UIViewRepresentable {
+    @MainActor static weak var window: UIWindow?
+
+    final class Anchor: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let w = window { PhoneWindowAnchor.window = w }; if window != nil { SearchResultTouch.install(); PhoneFieldTouch.install() }   // SC2i: the two touch watches, once the window is known
+        }
+    }
+
+    func makeUIView(context: Context) -> Anchor {
+        let v = Anchor()
+        v.isUserInteractionEnabled = false
+        v.isAccessibilityElement = false
+        return v
+    }
+    func updateUIView(_ uiView: Anchor, context: Context) {}
+}
+#endif

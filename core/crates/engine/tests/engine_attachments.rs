@@ -98,6 +98,7 @@ struct Rig { _rt: tokio::runtime::Runtime, srv: Server, gate: Arc<Gate>, dir: te
 
 fn open_core(dir: &std::path::Path) -> (RustCore, Arc<Events>) {
     std::env::set_var("WHOOSH_ATTACH_AUTO_FETCH", "off"); // this file proves the fetch ON A CLICK: the automatic fetch (attachment_auto.rs) is off here
+    std::env::set_var("WHOOSH_FILES_KEEP", "off"); // unit F3.1: and the background keeps no file of its own here (engine_files_kept.rs proves that keep)
     let core = RustCore::open_production(dir.to_str().unwrap(), true).expect("the rig core opens");
     let events = Arc::new(Events::default());
     core.subscribe(StreamKind::Thread, events.clone());
@@ -129,7 +130,11 @@ impl Rig {
         let r = Rig { _rt: rt, srv, gate, dir, core, events, account, files };
         r.core.prefetch_bodies(&r.account, "INBOX");
         wait_until("the rows of both messages", WAIT, || r.core.settle_bodies(Duration::from_millis(1)) && r.core.attachments(r.id(7)).len() == 3 && r.core.attachments(r.id(8)).len() == 3);
-        assert!(r.core.attachments(r.id(8)).iter().all(|a| a.local_path.is_none()), "the prefetch keeps rows only");
+        // unit F3.1 (the lead's ruling, 29 Nov): this line read "the prefetch keeps rows only", the rule of body-r3 (4240828d9). body-r3's reason (4240828d9, attachments.rs:4-8): "keeping them costs disk, not network" and "the prefetch, the crawl and the backfill (background: every mail of every folder) write ROWS ONLY: a mailbox's files are never all stored". Its answer is ruling F3.2: ONE total, the oldest mail's files dropped first, an older mail's file not kept at the total, so the files are still never all stored, only the newest within the total.
+        // Ruling F3.1 REVERSES it:
+        // the prefetch keeps the files within the cap (engine_files_kept.rs `prefetch_keeps_files_within_the_cap`). This file proves the fetch ON A
+        // CLICK, so its rig turns the background's keep off (WHOOSH_FILES_KEEP=off, above), and with that switch the prefetch keeps rows only.
+        assert!(r.core.attachments(r.id(8)).iter().all(|a| a.local_path.is_none()), "with the background keep off, the prefetch keeps rows only");
         r
     }
     fn id(&self, uid: u32) -> String { format!("{}:INBOX:1:{uid}", self.account) }

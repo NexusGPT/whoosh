@@ -1,0 +1,2 @@
+# The liveactivity part's phone checks (docs/IPHONE-CONTRACT.md section 7): name|kind|command
+liveactivity-phone|p|python3 checks/liveactivityphone-check.py

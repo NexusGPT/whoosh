@@ -7,7 +7,7 @@
     {
       "kind": "static",
       "run": "python3 checks/parity/par-notch.py --selftest",
-      "pass": "37 round-6 checks green on the model, 37 mutants, 0 not red",
+      "pass": "38 round-6 checks green on the model, 38 mutants, 0 not red",
       "fail": "RED on the model|NOT RED|NO MUTANT|STRAY MUTANT|Traceback",
       "timeout_s": 600
     },
@@ -31,13 +31,14 @@
   "mutants": [
     {
       "file": "checks/parity/par-notch.py",
-      "find": "    return [w[\"y\"] - parked - top for w in wins]",
-      "replace": "    return [w[\"y\"] - parked for w in wins]",
+      "find": "    return [int(round(cy + (w[\"y\"] - cy) / k)) - parked - top for w in wins]",
+      "replace": "    return [int(round(cy + (w[\"y\"] - cy) / k)) - parked for w in wins]",
       "proof": 0,
-      "red": "RED on the model: J6\\.46/no-notch-panel-at-screen-top expected \\[0\\], got \\[-551\\]"
+      "red": "RED on the model: J6\\.46/no-notch-panel-at-screen-top expected \\[0\\], got \\[-551\\]",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was checks/parity/par-notch.py | '    return [w[\"y\"] - parked - top for w in wins]' -> '    return [w[\"y\"] - parked for w in wins]'"
     }
   ],
   "gap": null,
   "owner": null,
-  "notes": "The notch read: checks/parity/par-notch.py panel_tops (the window server's Y, less the row's `parked`, less the top of the display the notch targets, read from the host by _real_screen_top); J6.25 and J6.46 use it. The self-test's model display sits at MODEL_SCREEN_TOP -551, so a read against 0 is red on the model (the broken copy above gives the red of 14 Nov word for word). Measured 15 Nov on test copy main191, one display 1512x982 (lead-tools/probe-notch-pos.py): row parked 6000, window frame (448, -5618, 616, 600), window server Y 6000, in every shape. The Mac's power record (pmset -g log) says the display was off from 18:39 to 21:04 on 14 Nov and the lid was opened at 21:04: the four reds of 19:55 to 20:03 ran with the lid closed."
+  "notes": "The notch read: checks/parity/par-notch.py panel_tops (the window server's Y, less the row's `parked`, less the top of the display the notch targets, read from the host by _real_screen_top); J6.25 and J6.46 use it. The self-test's model display sits at MODEL_SCREEN_TOP -551, so a read against 0 is red on the model (the broken copy above gives the red of 14 Nov word for word). Measured 15 Nov on test copy main191, one display 1512x982 (lead-tools/probe-notch-pos.py): row parked 6000, window frame (448, -5618, 616, 600), window server Y 6000, in every shape. The Mac's power record (pmset -g log) says the display was off from 18:39 to 21:04 on 14 Nov and the lid was opened at 21:04: the four reds of 19:55 to 20:03 ran with the lid closed. PR2 (30 Nov 2026, the lead's ruling 3): the pass line follows the check: the 38th round-6 check, the-macs-own-clipboard-is-not-written, came with commit ba04e00f2 (17 Nov, 'A hidden test copy keeps its copies off the Mac's own clipboard'), its own broken copy seen red (_captures/index-background/pr1/notch-selftest-ba04e00f2.log.txt; e12f3e7fb still printed 37)."
 }

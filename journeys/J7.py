@@ -1,5 +1,9 @@
-"""J7: The same arrival on the iPhone (JOURNEYS J7.1-J7.5). Runs on the iPhone simulator socket
-($WHOOSH_SOCKET_DIR); step J7.5 reads the Mac rig copy through $WHOOSH_MAC_SOCKET_DIR.
+"""J7: The same arrival on the iPhone (JOURNEYS J7.1-J7.5), re-pointed to docs/IPHONE-JOURNEYS.md P6 (22 Nov, iphone-seams): after J7.4 the steps P6.1
+to P6.7 (step ids p6-1 to p6-7: journeys/lib/harness.py reads a mutant row's step as J<n>.<n> or a lower-case word) drive the notices part's doors (`iphone-notices.*`): a mail of each kind arrives by its weight, Done and Snooze from the notice, a reply from the
+notice, the notice's tap opens the mail, Copy on the code notice, a Focus that leaves an account out. P6.8 (the Mac follows) is J7.5, kept under its
+id so the round's ledger keeps its history. P6.6 ("X opened your mail") is not driven: no phone source posts a notice from a tracking event (the
+contract holds `tracking-event`, core/crates/contracts/src/records.rs:559; Sources/Features/NoticesPhone and PushClient name none): a journey note
+says so on every run. Runs on the iPhone simulator socket ($WHOOSH_SOCKET_DIR); step J7.5 reads the Mac rig copy through $WHOOSH_MAC_SOCKET_DIR.
 
 Written from docs/JOURNEYS.md J7, docs/CAPABILITY-CONTRACT.md C-J7.1-C-J7.4, the design fixture and
 fixtures/tests-j7.json, never from a built screen. The iPhone ax ids follow the grammar of
@@ -19,7 +23,7 @@ import time
 from lib.ctl import Ctl, CouldNotDrive, Unreadable
 from lib.fixture import FX, MSG, ACCOUNT, const, ROOT, write_arrival
 from lib.phonestart import leave_welcome
-from lib import phonedictate
+from lib.pagedrawn import wait_drawn, stack_rows  # noqa: E402
 from lib import sharedserver
 
 ID = "J7"
@@ -32,6 +36,14 @@ with open(os.path.join(ROOT, "fixtures", "tests-j7.json"), encoding="utf-8") as 
     T = json.load(_f)
 ARR = T["arrival"]
 SPOKEN = T["dictation"]["spoken"]
+
+
+def drawn_or_why(s, surface, words):
+    """Root round 16s: the words when they name `surface` AND its page is drawn (journeys/lib/pagedrawn.py); else the words with the evidence, so the
+    round's log prints it: not drawn, and `rows iphone-root.stack` (the router's path, the path shown, the stack's last moves)."""
+    if words != surface or wait_drawn(s.ctl, surface):
+        return words
+    return "%s named, not drawn; iphone-root.stack %s" % (words, stack_rows(s.ctl))
 
 
 def wait_for(s, read, want, secs=6.0):
@@ -68,6 +80,53 @@ def why_not_driven():
 
 def norm(text):
     return re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
+
+
+# Root round 14: the swipe acts are the swipes part's (Sources/Features/SwipesPhone/SwipesPhoneFeature.swift:41); the selftest's door broken copy puts
+# back the inbox's removed doors here and must see J7.3 red.
+SWIPE_DOORS = {"right-short": "iphone-inbox.list.row.%d.swipe.right-short", "left-short": "iphone-inbox.list.row.%d.swipe.left-short"}
+OLD_SWIPE_DOORS = {"right-short": "iphone-inbox.list.row.%d.swipe-archive", "left-short": "iphone-inbox.list.row.%d.swipe-snooze"}
+
+
+REPLY = "iphone-reply"   # the reply screen's surface and id prefix (Sources/Features/ReplyPhone/ReplyPhoneIds.swift)
+
+
+def reply_state(s):
+    """The reply's state row (ReplyPhoneProbe.state); Unreadable when the screen serves none."""
+    rows = s.ctl.rows(REPLY + ".state")
+    if not rows:
+        raise Unreadable("the reply screen serves no state row")
+    return rows[0]
+
+
+def dictate_row(s):
+    rows = s.ctl.rows(REPLY + ".dictate")
+    if not rows:
+        raise Unreadable("the reply screen serves no dictation row")
+    return rows[0]
+
+
+def reply_cards(s):
+    """The thread's send cards (ReplyPhoneProbe.cards), oldest first; Unreadable when there is none."""
+    rows = s.ctl.rows(REPLY + ".cards")
+    if not rows:
+        raise Unreadable("the thread shows no send card")
+    return rows
+
+
+def discard_ai_draft(s):
+    if reply_state(s).get("ai_mark"):
+        s.ctl.click(REPLY + ".ai.discard")
+        wait_for(s, lambda: reply_state(s).get("ai_mark"), "")
+
+
+def finish_dictation(s):
+    """After the first microphone tap: the download lands on its own, the session listens, the words are spoken, the stop ends the session."""
+    wait_for(s, lambda: dictate_row(s).get("model"), "ready")
+    wait_for(s, lambda: dictate_row(s).get("state"), "listening")
+    s.ctl.send("fixture", "speak", SPOKEN)
+    s.ctl.click(REPLY + ".dictate.stop")
+    wait_for(s, lambda: dictate_row(s).get("state"), "text")
 
 
 def drive(j):
@@ -176,9 +235,24 @@ def drive(j):
                 raise Unreadable("the list rows are not in the expected shape")
         s._act(run)
 
+    def swipe(i, slot):
+        return SWIPE_DOORS[slot] % i
+
+    def snooze(i):
+        """The short left swipe opens the Snooze sheet (`rows iphone-swipe-row.snooze`: its `lines`); Tomorrow is picked, the first line if absent."""
+        s.ctl.click(swipe(i, "left-short"))
+        sheet = s.ctl.rows("iphone-swipe-row.snooze")
+        lines = sheet[0].get("lines") if sheet else None
+        if not lines:
+            raise Unreadable("the short left swipe opened no Snooze sheet with lines")
+        s.ctl.click("iphone-swipe-row.snooze." + ("tomorrow" if "tomorrow" in lines else lines[0]))
+
     s.expect("rows-before", lambda: before.append(s.ctl.rows(LIST)) or len(before[0]) > 3, True)
-    act(lambda: s.ctl.click("iphone-inbox.list.row.%d.swipe-archive" % pick(0)))
-    act(lambda: s.ctl.click("iphone-inbox.list.row.%d.swipe-snooze" % pick(1)))
+    # Root round 14: the inbox's test doors `.swipe-archive` and `.swipe-snooze` are gone; the swipes part owns the act (SwipesPhoneFeature.swift:41,
+    # `iphone-inbox.list.row.<i>.swipe.<slot>`). The short right swipe is Done (the archive, SwipeSettings.standard); the short left swipe opens the
+    # Snooze sheet and the row leaves when a line of it is picked (SwipeCommit.swift, SnoozeRequest).
+    act(lambda: s.ctl.click(swipe(pick(0), "right-short")))
+    act(lambda: snooze(pick(1)))
     ARCH = lambda: (bef(0), before[0][pick(0)]["id"])[1]
     SNZ = lambda: (bef(0), before[0][pick(1) + 1]["id"])[1]
     s.expect("archived-row-leaves", lambda: ARCH() in ids(), False)
@@ -188,36 +262,43 @@ def drive(j):
     s.expect("snoozed-in-core", lambda: s.ctl.core("message/%s/snoozed" % SNZ()), True)
     s.expect("undo-control-shows", lambda: len(s.ctl.rows("iphone-inbox.undo")), 1)
     s.expect("undo-entries-written", lambda: s.ctl.core("undo_entry/count"), 2)
-    act(lambda: s.ctl.click("iphone-inbox.list.row.%d.swipe-archive" % (lambda: ids().index(REFUSED["id"]) if REFUSED["id"] in ids() else (_ for _ in ()).throw(Unreadable("refused row not listed")))()))
+    act(lambda: s.ctl.click(swipe((lambda: ids().index(REFUSED["id"]) if REFUSED["id"] in ids() else (_ for _ in ()).throw(Unreadable("refused row not listed")))(), "right-short")))
     s.expect("refused-row-comes-back", lambda: REFUSED["id"] in ids(), True)
     s.expect("refusal-names-the-account", lambda: ACCOUNT[REFUSED["account"]]["name"] in s.ctl.rows("iphone-inbox.failure")[0]["text"], True)
 
     # --- J7.4 dictated reply
+    # Root round 12: the reply is its own full screen (surface `iphone-reply`, Sources/Features/ReplyPhone): the open mail's Reply arrives there, never on the
+    # composer. Ids and rows are the reply part's (ReplyPhoneIds.swift, ReplyPhoneProbe.swift), the door and the waits those of checks/replyphone-check.py:
+    # the state row (`from`, `text`, `ai_mark`), the dictation row (`model`, `percent`, `state`), Send on the act key, then the thread again with the send's
+    # card (`iphone-reply.cards`: waiting, then sent) and the capsule with Undo (`iphone-reply.capsule`).
     s = j.step("J7.4", "Dictated reply")
     s._act(lambda: s.ctl.click("iphone-inbox.list.row.%d" % where(ARR["id"])))
-    s.expect("arrives-by-control", lambda: s.ctl.uistate()["surface"], "iphone-thread")
+    s.expect("arrives-by-control", lambda: drawn_or_why(s, "iphone-thread", s.ctl.uistate()["surface"]), "iphone-thread")
     s.click("iphone-thread.reply")
-    s.expect("composer-opens", lambda: s.ctl.uistate()["surface"], "iphone-composer")
-    s.expect("from-address", lambda: s.ctl.rows("iphone-composer.from")[0]["text"], ARR_ACCOUNT["address"])
-    # The signature is drawn under the text, its own field of the body row (ComposerPhoneProbe.body: `signature`), never inside `text`
-    # (phone round 5: the case read `text` and got False on both themes). The account's served signature ends with the mock's name line.
-    s.expect("signature-present", lambda: FX["open_thread"]["quick_reply"]["signature"] in (s.ctl.rows("iphone-composer.body")[0].get("signature") or ""), True)
-    # The dictation by the ONE sequence composerphone-check drives (journeys/lib/phonedictate.py). Phone round 6: this step set
-    # `fixture speech-model ready` mid-download, which CANCELS the download (PhoneSpeech.rigSet), so the session never listened: '' twice.
-    s._act(lambda: phonedictate.start(s.j.ctl))
-    s.expect("model-downloads-with-progress", lambda: (s.ctl.rows("iphone-composer.speech-model")[0]["state"],
-             0 <= s.ctl.rows("iphone-composer.speech-model")[0]["progress"] <= 1), ("downloading", True))
-    s._act(lambda: phonedictate.finish(s.j.ctl, SPOKEN))
-    s.expect("dictated-text", lambda: norm(s.ctl.rows("iphone-composer.body")[0]["dictated"]), norm(SPOKEN))
-    s.click("iphone-composer.send")                  # the composer's Send control (phone round 5: `key send` is no key, nothing was sent)
-    s.expect("undo-send-bar", lambda: len(s.ctl.rows("iphone-composer.undo")), 1)
+    s.expect("reply-opens", lambda: drawn_or_why(s, REPLY, wait_for(s, lambda: s.ctl.uistate()["surface"], REPLY)), REPLY)
+    s._act(lambda: discard_ai_draft(s))      # a live AI draft may open with the reply (replyphone-check open_reply): the words below are the dictation's
+    s.expect("from-address", lambda: reply_state(s)["from"], ARR_ACCOUNT["address"])
+    # The dictation on the reply's microphone. The model is missing: the first tap starts its download, which is left to land on its own (setting the model
+    # ready mid-download cancels it, phone round 6); the session listens, the words are spoken, the stop ends it, the words join the reply's text.
+    s.raw("fixture", "speech-model", "missing")
+    s.click(REPLY + ".key.tools.1")
+    s.expect("model-downloads-with-progress", lambda: (dictate_row(s)["model"], 0 <= dictate_row(s)["percent"] <= 100), ("downloading", True))
+    s._act(lambda: finish_dictation(s))
+    s.expect("dictated-text", lambda: wait_for(s, lambda: norm(SPOKEN) in norm(reply_state(s).get("text", "")), True), True)
+    s.click(REPLY + ".key.act")                      # the reply's Send key: the screen goes back to the thread, the send waits in its undo window
+    s.expect("back-on-the-thread", lambda: wait_for(s, lambda: s.ctl.uistate()["surface"], "iphone-thread"), "iphone-thread")
+    # The signature goes out at the end of the words (QuickReplyModel.send: the text, a blank line, the account's served signature): the send's card holds it.
+    s.expect("signature-present", lambda: FX["open_thread"]["quick_reply"]["signature"] in (reply_cards(s)[0].get("text") or ""), True)
+    s.expect("undo-capsule", lambda: [c.get("undo") for c in s.ctl.rows(REPLY + ".capsule")], [REPLY + ".capsule.undo"])
     s.expect("outbox-undoable", lambda: s.ctl.core("outbox_entry/0/state"), "undoable")
     s.raw("clock", "advance", const("UNDO_SEND_DEFAULT_S") + 1)
     s.expect("outbox-sent-after-window", lambda: s.ctl.core("outbox_entry/0/state"), "sent")
-    # "Sent" is the composer's own bar after the window (ComposerPhoneProbe.undo), read as composerphone-check reads it, before it closes
-    s.expect("sent-label", lambda: wait_for(s, lambda: (s.ctl.rows("iphone-composer.undo") or [{}])[0].get("text", ""), "Sent"), "Sent")
+    # the end of the send is the card's own state, the engine's word for the entry (ReplyPhoneProbe.cards), read as replyphone-check reads it
+    s.expect("sent-card", lambda: wait_for(s, lambda: [c.get("state") for c in reply_cards(s)][:1], ["sent"]), ["sent"])
 
-    # --- J7.5 the Mac shows the same
+    drive_p6(j)
+
+    # --- J7.5 the Mac shows the same (P6.8 "The Mac follows")
     s = j.step("J7.5", "The Mac shows the same")
     ctx["archived"] = lambda: ARCH()
     mrows = lambda: on_mac().rows("mac-main.list")
@@ -231,6 +312,94 @@ def drive(j):
     s.expect("reply-text-on-mac", lambda: no_server(), True)
     if mac:
         mac.close()
+
+
+# P6: the notices part's rig (Sources/Features/NoticesPhone/NoticeRig.swift). Kinds in the order they arrive; the weight each carries is the DESIGN's start
+# value (screen 55), the same table as checks/noticesphone-check.py KINDS. A promotion posts no notice, so the posted ones are recorded 0 to 4 in this order.
+N = "iphone-notices"
+P6_KINDS = [("vip", "msg-01", "breaks-through"), ("needs_reply", "msg-07", "breaks-through"), ("primary", "msg-08", "quiet-banner"),
+            ("updates", "msg-04", "badge-only"), ("promotions", "msg-13", None), ("sign_in_codes", "msg-09", "breaks-through")]
+P6_REPLY = "12,000 units works for us"            # screen 68's reply field (checks/noticesphone-check.py REPLY_WORDS)
+P6_MSG = {m["id"]: m for m in FX["messages"]}
+TRACKING_NOTE = ("P6.6 not driven: no phone source posts a notice from a tracking event (the contract holds `tracking-event`, "
+                 "core/crates/contracts/src/records.rs:559; Sources/Features/NoticesPhone and PushClient name none): the engine and the app lack it")
+
+
+def recorded(s):
+    return s.ctl.rows(N + ".recorded")
+
+
+def notice_at(s, kind):
+    """The place of the recorded notice of this kind; Unreadable when none was posted."""
+    for i, r in enumerate(recorded(s)):
+        if r.get("kind") == kind:
+            return i
+    raise Unreadable("no %s notice recorded" % kind)
+
+
+def drive_p6(j):
+    # --- P6.1 it arrives, by its weight
+    s = j.step("p6-1", "A mail of each kind arrives by its weight")
+    s.raw("fixture", "reset")                     # the recorder, the seen store and the Focus filter start empty (NoticeRig, IntentsPhoneRig)
+    for kind, _m, _w in P6_KINDS:
+        s.click("%s.stage.arrive.%s" % (N, kind))
+    s.expect("five-posted", lambda: len(recorded(s)), 5)
+    s.expect("weights-by-kind", lambda: [(r.get("kind"), r.get("weight")) for r in recorded(s)], [(k, w) for k, _m, w in P6_KINDS if w])
+    s.expect("promotion-posts-none", lambda: "promotions" in [r.get("kind") for r in recorded(s)], False)
+
+    # --- P6.2 act from the notice: Done, Snooze; the app never opens
+    s = j.step("p6-2", "Done and Snooze from the notice")
+    s._act(lambda: s.ctl.click("%s.recorded.%d.action.done" % (N, notice_at(s, "vip"))))
+    s._act(lambda: s.ctl.click("%s.recorded.%d.action.snooze" % (N, notice_at(s, "needs_reply"))))
+    s.expect("done-written", lambda: s.ctl.core("message/msg-01/archived"), True)
+    s.expect("snooze-written", lambda: s.ctl.core("message/msg-07/snoozed"), True)
+    s.expect("app-never-opened", lambda: s.ctl.uistate().get("surface"), "iphone-inbox")
+
+    # --- P6.3 answer from the notice: the field, the words, Send; one outbox entry from the mail's own account, in its undo window
+    s = j.step("p6-3", "Reply from the notice")
+    s._act(lambda: s.ctl.click("%s.recorded.%d.action.reply" % (N, notice_at(s, "primary"))))
+    s.expect("reply-field-opens", lambda: [r.get("notice") for r in s.ctl.rows(N + ".reply")] == [notice_at(s, "primary")], True)
+    s._act(lambda: s.ctl.type(P6_REPLY))
+    s.click(N + ".reply.send")
+    last = lambda: (s.ctl.rows(N + ".outbox") or [{}])[-1]
+    s.expect("reply-from-the-mails-account", lambda: last().get("from_address"), ACCOUNT[P6_MSG["msg-08"]["account"]]["address"])
+    s.expect("reply-words-kept", lambda: norm(last().get("body") or "").startswith(norm(P6_REPLY)), True)
+    s.expect("reply-in-its-undo-window", lambda: last().get("state"), "undoable")
+
+    # --- P6.4 the notice's tap opens the mail, already stored
+    s = j.step("p6-4", "Open it from the notice")
+    s.raw("fixture", "notification-tap", "msg-08")
+    s.expect("opens-the-mail", lambda: s.ctl.uistate().get("surface"), "iphone-thread")
+    s.expect("the-mail-itself", lambda: s.ctl.rows("iphone-thread.subject")[0]["subject"], P6_MSG["msg-08"]["subject"])
+
+    # --- P6.5 Copy on the code notice
+    s = j.step("p6-5", "Copy the sign-in code from the notice")
+    s._act(lambda: s.ctl.click("%s.recorded.%d.action.copy" % (N, notice_at(s, "sign_in_codes"))))
+    s.expect("code-copied", lambda: [r.get("code") for r in s.ctl.rows(N + ".copied")], [str(P6_MSG["msg-09"]["login_code"])])
+
+    # --- P6.6 "X opened your mail": not driven (TRACKING_NOTE)
+    j.notes.append(TRACKING_NOTE)
+
+    # --- P6.7 quiet hours: a Focus that allows one account; a mail of another account posts nothing, one of the allowed account posts
+    s = j.step("p6-7", "A Focus lets only its accounts notify")
+    s.raw("fixture", "reset")
+    s.raw("fixture", "intent", "focus", P6_MSG["msg-01"]["account"])
+    s.click(N + ".stage.arrive.primary")         # msg-08, another account
+    s.expect("other-account-silent", lambda: len(recorded(s)), 0)
+    s.click(N + ".stage.arrive.vip")             # msg-01, the allowed account
+    s.expect("allowed-account-notifies", lambda: [r.get("id") for r in recorded(s)], ["msg-01"])
+    s.raw("fixture", "intent", "focus", "off")
+
+
+def reply_shows(r):
+    """The lead's ruling of 22 Nov, by the journey's own words (docs/JOURNEYS.md:105, J7.5: "the reply shows in its thread", no place named): True when the
+    entry that holds the phone's reply shows the reply's own words, wherever it sits. Else what the Mac's thread shows instead.
+    FINDING kept out of the case (for the owner, the Mac reader's part): a newer reply is drawn ABOVE the mail it answers when that older mail is the
+    one opened (J7-shared.log:24-27; journeys/lib/sharedserver.py:511 "the reader puts the opened row last")."""
+    texts = r["thread_texts"]
+    if any(norm(t or "").startswith(norm(SPOKEN)) for t in texts):
+        return True
+    return "no entry of the Mac's %d shows the reply's own words: %r" % (len(texts), [(t or "")[:40] for t in texts])
 
 
 def drive_shared(j, mac):
@@ -259,7 +428,7 @@ def drive_shared(j, mac):
     s.expect("mac-probe-works", lambda: val(lambda r: len(r["accounts"]["mac"]) > 0), True)
     s.expect("archived-gone-on-mac", lambda: val(lambda r: r["gone_on_mac"]), True)
     s.expect("reply-in-thread-on-mac", lambda: val(lambda r: r["reply_in_thread"] or r.get("reply_note", False)), True)
-    s.expect("reply-text-on-mac", lambda: val(lambda r: bool(r["thread_texts"]) and norm(r["thread_texts"][-1]).startswith(norm(SPOKEN))), True)
+    s.expect("reply-text-on-mac", lambda: val(reply_shows), True)
     if mac:
         mac.close()
 
@@ -268,7 +437,7 @@ def drive_shared(j, mac):
 # One broken copy per declared mutant: label -> (the copy, what it breaks). The copy is ("fixture", mut) (the fixture-core run J7.1 to J7.5, fakephone.Phone.mut: see
 # journeys/lib/fakephone.py) or ("shared", name) (the run on the shared mail server, J7.5 only: journeys/lib/sharedserver.py's stand-in world mutant `name`).
 # A declared mutant with no row here, or a copy that leaves its own check green, makes the self-test exit 1.
-LOCK, THREAD, COMPOSER, INBOX = "iphone-lock.notifications", "iphone-thread", "iphone-composer", "iphone-inbox"
+LOCK, THREAD, INBOX = "iphone-lock.notifications", "iphone-thread", "iphone-inbox"
 BROKEN_COPIES = {
     "J7.1/notification-shown": (("fixture", ("read", ("rows", LOCK), "empty")), "the lock-screen rows are empty"),
     "J7.1/notification-fields": (("fixture", ("read", ("rows", LOCK), "change")), "the notification's sender, subject and account are other words"),
@@ -298,15 +467,31 @@ BROKEN_COPIES = {
     "J7.3/refused-row-comes-back": (("fixture", ("flag", "refused-drops-row")), "a refused archive drops the row anyway"),
     "J7.3/refusal-names-the-account": (("fixture", ("read", ("rows", INBOX + ".failure"), "empty")), "the refusal shows no reason"),
     "J7.4/arrives-by-control": (("fixture", ("act", ("click", INBOX + ".list.row.0"))), "the row tap opens nothing"),
-    "J7.4/composer-opens": (("fixture", ("act", ("click", THREAD + ".reply"))), "Reply opens nothing"),
-    "J7.4/from-address": (("fixture", ("read", ("rows", COMPOSER + ".from"), "change")), "the reply is from another address"),
-    "J7.4/signature-present": (("fixture", ("flag", "no-signature")), "the signature is missing"),
+    "J7.4/reply-opens": (("fixture", ("act", ("click", THREAD + ".reply"))), "Reply opens nothing"),
+    "J7.4/from-address": (("fixture", ("flag", "reply-from-other")), "the reply is from another address"),
     "J7.4/model-downloads-with-progress": (("fixture", ("act", ("fixture", "speech-model:missing"))), "the speech model is never missing: no download, no progress"),
-    "J7.4/dictated-text": (("fixture", ("read", ("rows", COMPOSER + ".body"), "change")), "the dictation inserts other words"),
-    "J7.4/undo-send-bar": (("fixture", ("read", ("rows", COMPOSER + ".undo"), "empty")), "no undo bar"),
+    "J7.4/dictated-text": (("fixture", ("flag", "dictation-lost")), "the dictation's words never join the reply's text"),
+    "J7.4/back-on-the-thread": (("fixture", ("act", ("click", REPLY + ".key.act"))), "Send does nothing: the reply screen stays up"),
+    "J7.4/signature-present": (("fixture", ("flag", "no-signature")), "the signature is missing"),
+    "J7.4/undo-capsule": (("fixture", ("read", ("rows", REPLY + ".capsule"), "empty")), "no capsule with Undo"),
     "J7.4/outbox-undoable": (("fixture", ("read", ("core", "outbox_entry/0/state"), "change")), "the outbox entry is in no undoable state"),
     "J7.4/outbox-sent-after-window": (("fixture", ("act", ("clock", "advance"))), "the clock never moves: the reply never leaves the outbox"),
-    "J7.4/sent-label": (("fixture", ("read", ("rows", COMPOSER + ".undo"), "change")), "the bar never says Sent"),
+    "J7.4/sent-card": (("fixture", ("read", ("rows", REPLY + ".cards"), "change")), "the send's card never says sent"),
+    "p6-1/five-posted": (("fixture", ("act", ("click", N + ".stage.arrive.vip"))), "a VIP mail's arrival posts nothing"),
+    "p6-1/weights-by-kind": (("fixture", ("read", ("rows", N + ".recorded"), "change")), "each notice carries another weight"),
+    "p6-1/promotion-posts-none": (("fixture", ("flag", "promotion-posts")), "a promotion posts a notice"),
+    "p6-2/done-written": (("fixture", ("act", ("click", N + ".recorded.0.action.done"))), "Done from the notice is not written"),
+    "p6-2/snooze-written": (("fixture", ("act", ("click", N + ".recorded.1.action.snooze"))), "Snooze from the notice is not written"),
+    "p6-2/app-never-opened": (("fixture", ("flag", "notice-act-opens-app")), "an act on the notice opens the app"),
+    "p6-3/reply-field-opens": (("fixture", ("act", ("click", N + ".recorded.2.action.reply"))), "Reply on the notice opens no field"),
+    "p6-3/reply-from-the-mails-account": (("fixture", ("flag", "notice-reply-other-account")), "the reply goes out from another account"),
+    "p6-3/reply-words-kept": (("fixture", ("flag", "notice-reply-loses-words")), "the reply leaves with no words"),
+    "p6-3/reply-in-its-undo-window": (("fixture", ("read", ("rows", N + ".outbox"), "change")), "the reply's entry is in no undo window"),
+    "p6-4/opens-the-mail": (("fixture", ("act", ("fixture", "notification-tap:msg-08"))), "the notice's tap opens nothing"),
+    "p6-4/the-mail-itself": (("fixture", ("read", ("rows", THREAD + ".subject"), "change")), "the tap opens another mail"),
+    "p6-5/code-copied": (("fixture", ("act", ("click", N + ".recorded.4.action.copy"))), "Copy on the code notice copies nothing"),
+    "p6-7/other-account-silent": (("fixture", ("flag", "focus-ignored")), "the Focus is ignored: a left-out account notifies"),
+    "p6-7/allowed-account-notifies": (("fixture", ("flag", "focus-blocks-all")), "the Focus silences the allowed account too"),
     "J7.5/mac-probe-works": (("fixture", ("read", ("rows", "mac-main.list"), "empty")), "the Mac rows probe answers no rows"),
     "J7.5/archived-gone-on-mac": (("shared", "archive-not-propagated"), "the phone's archive never reaches the Mac"),
     "J7.5/reply-in-thread-on-mac": (("shared", "reply-not-propagated"), "the reply never reaches the Mac's thread"),
@@ -363,19 +548,19 @@ def selftest():
 
     class _SharedCopy(sharedserver._Copy):
         def type(self, text):
-            if self.composer:
-                self.typed = [text]             # the stand-in keeps every typed string (the account's address and password too): the reply is what the composer was typed
+            if self.reply_open:
+                self.typed = [text]             # the stand-in keeps every typed string (the account's address and password too): the reply is what the reply screen was typed
             else:
                 sharedserver._Copy.type(self, text)
 
         def rows(self, ax):
             got = sharedserver._Copy.rows(self, ax)
-            if ax == "mac-main.reader.thread" and self.w.mutant == "reply-other-text" and self.w.reply and len(got) > 1:
-                got = got[:-1] + [{"text": "On Monday you wrote: " + got[-1]["text"]}]
+            if ax == "mac-main.reader.thread" and self.w.mutant == "reply-other-text" and self.w.reply:   # the reply's own entry shows another body
+                got = [dict(g, text="On Monday you wrote: " + g["text"]) if self.w.reply[1] in (g.get("text") or "") else g for g in got]
             return got
 
     try:
-        Ctl.instant = True                      # the stand-in answers at once: wait_for and phonedictate read once
+        Ctl.instant = True                      # the stand-in answers at once: wait_for reads once
         sharedserver.POLL_S, sharedserver.THREAD_EVERY_S = 0.05, 0.1
         sharedserver.ADD_WAIT_S, sharedserver.LIST_WAIT_S, sharedserver.PROPAGATE_WAIT_S, sharedserver.SEND_WAIT_S = 3, 3, 2, 3
         phone_srv, mac_srv = fakephone.Server(ph), fakephone.Server(ph, mac=True)
@@ -433,6 +618,25 @@ def selftest():
             print("mutant %-38s -> %s  (%s)%s" % (lab, "RED" if state == "fail" else "NOT RED (%s)" % state, what, ("  also red: " + ", ".join(also)) if also else ""))
             out["bad"] += state != "fail"
             reds[lab] = state == "fail"
+        # Root round 14, the door broken copies: the inbox's removed doors put back (J7.3 here, the shared drive's archive) must never read green
+        global SWIPE_DOORS
+        keep_doors, SWIPE_DOORS = SWIPE_DOORS, OLD_SWIPE_DOORS
+        try:
+            got = {c[0]: c[1] for c in fixture_run(None)["cases"]}
+        finally:
+            SWIPE_DOORS = keep_doors
+        bad = [k for k in ("J7.3/archived-row-leaves", "J7.3/snoozed-row-leaves", "J7.3/archived-in-core", "J7.3/snoozed-in-core") if got.get(k) == "pass"]
+        print("door broken copy (the inbox's removed swipe doors): %s" % ("RED, " + ", ".join("%s %s" % (k, got.get(k)) for k in sorted(got) if k.startswith("J7.3/") and got[k] != "pass")
+                                                                       if not bad else "NOT RED: green on %s" % bad))
+        out["bad"] += bool(bad) or not any(got.get(k) in ("fail", "unjudged") for k in ("J7.3/archived-row-leaves",))
+        keep_archive, sharedserver.ARCHIVE_DOOR = sharedserver.ARCHIVE_DOOR, "iphone-inbox.list.row.0.swipe-archive"
+        try:
+            gs = {c[0]: c[1] for c in shared_run(None)["cases"]}
+        finally:
+            sharedserver.ARCHIVE_DOOR = keep_archive
+        green = [k for k, v in gs.items() if v == "pass"]
+        print("door broken copy, shared drive (the removed archive door): %s" % ("RED on %d of %d" % (sum(v == "fail" for v in gs.values()), len(gs)) if not green else "NOT RED: green on %s" % green))
+        out["bad"] += bool(green) or not gs
         # a normal run of J7 on the clean stand-in is the same journey: no mutant row missing, none stray
         print("through run_journey on the clean stand-in (fixture core; its not judged are the J7.5 cases that need the shared server): %s, %d steps, %d checks, %d failed, %d not judged, no mutant row for %s, stray rows %s"
               % (r["verdict"], r["steps"], r["checks"], r["failed"], r["unjudged"], r["no_mutant"], r["stray_mutant"]))
@@ -486,15 +690,31 @@ def selftest():
 # J7.3/refused-row-comes-back | a refused archive drops the row anyway
 # J7.3/refusal-names-the-account | the refusal shows no reason
 # J7.4/arrives-by-control | the row does not open
-# J7.4/composer-opens | Reply opens nothing
+# J7.4/reply-opens | Reply opens nothing (root round 12: the reply screen, was composer-opens)
 # J7.4/from-address | the reply goes out from another account
-# J7.4/signature-present | the signature is missing
 # J7.4/model-downloads-with-progress | a missing speech model fails silently, no progress
 # J7.4/dictated-text | dictation inserts nothing or other words
-# J7.4/undo-send-bar | no undo bar
+# J7.4/back-on-the-thread | Send leaves the reply screen up, nothing sent
+# J7.4/signature-present | the signature is missing
+# J7.4/undo-capsule | no capsule with Undo (root round 12, was undo-send-bar)
 # J7.4/outbox-undoable | send writes no outbox entry in its undo window
 # J7.4/outbox-sent-after-window | the reply never leaves the outbox
-# J7.4/sent-label | the reply never reports Sent
+# J7.4/sent-card | the reply never reports sent (root round 12: the send's card, was sent-label)
+# p6-1/five-posted | a mail of a posting kind arrives and no notice is posted
+# p6-1/weights-by-kind | a notice carries another weight than its kind's
+# p6-1/promotion-posts-none | a promotion posts a notice
+# p6-2/done-written | Done from the notice not written
+# p6-2/snooze-written | Snooze from the notice not written
+# p6-2/app-never-opened | an act on the notice opens the app
+# p6-3/reply-field-opens | Reply on the notice opens no field
+# p6-3/reply-from-the-mails-account | the notice's reply goes out from another account
+# p6-3/reply-words-kept | the notice's reply loses its words
+# p6-3/reply-in-its-undo-window | the notice's reply has no undo window
+# p6-4/opens-the-mail | the notice's tap opens nothing
+# p6-4/the-mail-itself | the notice's tap opens another mail
+# p6-5/code-copied | Copy on the code notice copies nothing
+# p6-7/other-account-silent | a Focus is ignored: an account it leaves out notifies
+# p6-7/allowed-account-notifies | a Focus silences the account it allows
 # J7.5/mac-probe-works | the Mac rows probe is broken (control for the absence below)
 # J7.5/archived-gone-on-mac | the iPhone archive does not sync to the Mac
 # J7.5/reply-in-thread-on-mac | the reply is missing on the Mac

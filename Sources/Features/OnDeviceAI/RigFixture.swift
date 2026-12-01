@@ -13,10 +13,14 @@ struct RigFixture {
     private struct File: Decodable { let name: String; let base: String; let dir: String; let files: [ModelFile]; let apple: String? }
 
     static func load() -> RigFixture? {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard let run = ProcessInfo.processInfo.environment["WHOOSH_SOCKET_DIR"],
               let data = FileManager.default.contents(atPath: run + "/ondeviceai-fixture.json"),
               let f = try? JSONDecoder().decode(File.self, from: data), let base = URL(string: f.base) else { return nil }
         return RigFixture(spec: MlxModelSpec(name: f.name, licence: "Apache-2.0", baseURL: base, files: f.files),
                           directory: URL(fileURLWithPath: f.dir, isDirectory: true), appleKey: f.apple ?? AppleReason.deviceNotEligible.rawValue)
+        #else
+        return nil
+        #endif
     }
 }

@@ -82,21 +82,10 @@ fn is_loopback(host: &str) -> bool {
     host.eq_ignore_ascii_case("localhost") || host.parse::<IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(false)
 }
 
+/// detect-ios point 3: the one set-up shared with the detector's probe (autoconfig adapters/tls_trust.rs): the ring provider, native
+/// roots plus the person's extra trusted certificates, or on the iPhone the system's verifier with those same extra certificates.
 fn connector(extra_roots_der: &[Vec<u8>]) -> io::Result<tokio_rustls::TlsConnector> {
-    let mut roots = rustls::RootCertStore::empty();
-    let native = rustls_native_certs::load_native_certs();
-    for cert in native.certs {
-        roots.add(cert).map_err(|e| io::Error::other(e.to_string()))?;
-    }
-    for der in extra_roots_der {
-        roots.add(rustls::pki_types::CertificateDer::from(der.clone())).map_err(|e| io::Error::other(format!("a trusted certificate was refused: {e}")))?;
-    }
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let config = rustls::ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .map_err(|e| io::Error::other(e.to_string()))?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+    let config = autoconfig::adapters::tls_trust::client_config(autoconfig::adapters::tls_trust::Trust::current(), extra_roots_der).map_err(io::Error::other)?;
     Ok(tokio_rustls::TlsConnector::from(Arc::new(config)))
 }
 

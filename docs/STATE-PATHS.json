@@ -233,6 +233,16 @@
    "served_by_fixture": true
   },
   {
+   "path": "index/pace",
+   "kind": "string",
+   "note": "served by the real core only (UNIT IX1, engine/src/rust_core.rs line 925, the arm \"index/pace\" of `state`: Indexer::pace_line, engine/src/indexer.rs line 426): one line of numbers and code names, state= queued= steps= mails= errors= step_ms= step_mails= rest_ms= commit_s= backfill=; the test engine serves nothing (the phone writes state=unserved)",
+   "read_by": [],
+   "readers": [
+    "Sources/Features/SettingsAIPhone/PhoneIndexPace.swift"
+   ],
+   "served_by_fixture": false
+  },
+  {
    "path": "label/<label>/chains/<placement>",
    "kind": "array",
    "read_by": [
@@ -824,6 +834,16 @@
    "empty_by_design": "only after a search ran: the stage of the last answer (words, ranked, no_model, model_failed, filtered, failed)"
   },
   {
+   "path": "search/last/stages",
+   "kind": "object",
+   "readers": [
+    "Sources/Features/SearchPhone/SearchPhoneTimes.swift"
+   ],
+   "served_by_fixture": false,
+   "empty_by_design": "only after a search ran: unit SR7b, the word index's stage times of the last search in ms (forms_ms, match_ms, places_ms, order_ms, page_ms, rest_ms, slow_forms_ms), the slow forms' segments walked, kept and guard stops (walked, kept, guard), its matches, its segments, stopped (1: a newer search started); numbers only (search_text::last_stages, search_cmd.rs state)",
+   "note": "unit SR7b: the phone's ui.log search line ends with these numbers (SearchPhoneTimes.word, iOS only)"
+  },
+  {
    "path": "search/recent",
    "kind": "array",
    "read_by": [],
@@ -833,6 +853,35 @@
    ],
    "served_by_fixture": true,
    "note": "served by both cores (real core: engine/src/recent_search.rs, from search_history, written by RecordSearch)"
+  },
+  {
+   "path": "settings_sync/devices",
+   "kind": "array",
+   "empty_by_design": "the real core answers nothing: the sync between the Mac and the iPhone is not built in the engine (the phone build plan, 'Not in this plan'); the phone then shows no paired Mac",
+   "read_by": [],
+   "readers": [
+    "Sources/Features/WelcomePhone/WelcomeReads.swift"
+   ],
+   "served_by_fixture": true,
+   "note": "the paired Macs' names, a JSON array (the test engine: FixtureCore.swift, `fixture sync`); read by the quick start's background read (WelcomeReads.swift, core.state) and by Settings > Devices through its own helper (SettingsPhoneSync.swift `value(core, …)`, a spelling the path scan does not see); row typed by the lead, 19 Nov 2026"
+  },
+  {
+   "path": "settings_sync/last_sync_ms",
+   "kind": "number",
+   "empty_by_design": "the real core answers nothing: the sync between the Mac and the iPhone is not built in the engine (the phone build plan, 'Not in this plan'); the phone then shows no paired Mac",
+   "read_by": [],
+   "readers": [],
+   "served_by_fixture": true,
+   "note": "the last successful sync, milliseconds; absent on a phone never paired; read by Settings > Devices through its own helper (SettingsPhoneSync.swift), which the path scan does not see; row typed by the lead, 19 Nov 2026"
+  },
+  {
+   "path": "settings_sync/error",
+   "kind": "string",
+   "empty_by_design": "the real core answers nothing: the sync between the Mac and the iPhone is not built in the engine (the phone build plan, 'Not in this plan'); the phone then shows no paired Mac",
+   "read_by": [],
+   "readers": [],
+   "served_by_fixture": true,
+   "note": "the reason of a failed sync, answered by the test engine only while `fixture sync broken` is on; read by Settings > Devices through its own helper (SettingsPhoneSync.swift), which the path scan does not see; row typed by the lead, 19 Nov 2026"
   },
   {
    "path": "smart_folder/<folder>/count",
@@ -848,6 +897,16 @@
    "readers": [
     "Sources/Features/SearchMac/SearchMacSave.swift",
     "Sources/Features/Sidebar/SidebarData.swift"
+   ],
+   "served_by_fixture": true
+  },
+  {
+   "path": "smart_folder/<folder>/threads",
+   "kind": "array",
+   "note": "served by both cores (real core: engine/src/smart_folder_cmds.rs `state`, lines 98 to 113, the arm \"threads\": the folder's thread ids from the same reading as its count, as a JSON array of strings)",
+   "read_by": [],
+   "readers": [
+    "Sources/Features/SearchPhone/SearchPhoneSearch.swift"
    ],
    "served_by_fixture": true
   },

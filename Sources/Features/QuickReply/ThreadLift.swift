@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one material of the thread's foot (board cards-s3, owner pick 00:35 "Lifted until it lands"): what is still
+/// The one material of the thread's foot (board cards-s3, owner pick 00:35): what is still
 /// yours (a reply in its undo window, a draft, a failed send) floats as lifted glass; once a reply has gone it LANDS
 /// and lies flat like every message: no fill, the hairline edge only (round 18; the `mine` tint before). The landing is opacity and transform
 /// only, never a layout change, and it gates no key: the state flips on the input frame, the material catches up.

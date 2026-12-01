@@ -12,6 +12,7 @@
 //! in a memory keychain, behind the decision crate's own `DecisionPort` (`ProviderPort`). The flow reads it through `flow_ctx::port_of`
 //! when the app set none (the owner's copy never arms it, so there the slot stays what the app made it). `WHOOSH_CORE_MUTANT=
 //! flow-never-asks-ai` arms nothing: the flow has no provider again. The transport reaches loopback only; nothing leaves this Mac.
+#![cfg_attr(not(feature = "test-hooks"), allow(dead_code, unused_imports))]   // root round 15e (A204): a hidden check's seed, unused without the test hooks
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -39,8 +40,10 @@ pub(crate) const RENEWALS: &str = "Renewals";
 /// step 1 picks the same "renewal" subjects, so the check's AI has two labels to choose from and answers a mail that shares no word with
 /// Renewals' meaning with this one (the fake's first option): Renewals then holds one mail the AI accepted and one it said no to.
 pub(crate) const LATER: &str = "Later";
+#[cfg(feature = "test-hooks")]   // root round 15e (A204)
 const AISORT_VARIABLE: &str = "WHOOSH_CORE_CHECK_AISORT";
 
+#[cfg(feature = "test-hooks")]
 const AI_VARIABLE: &str = "WHOOSH_CORE_CHECK_AI";
 const NEVER_ASKS: &str = "flow-never-asks-ai";
 /// The only address the check's AI transport reaches, whatever a request names.
@@ -60,6 +63,7 @@ fn spec(name: &str, description: &str, rule: RuleCondition) -> LabelSpec {
 }
 
 /// Seeds the two labels once (a second open finds them and adds nothing), and arms the check's AI provider when asked.
+#[cfg(feature = "test-hooks")]
 pub(crate) fn seed(store: &Store) -> Result<(), String> {
     arm_ai()?;
     let held = store.labels_full().map_err(|e| format!("the check's labels could not be looked up: {e}"))?;
@@ -93,6 +97,7 @@ pub(crate) fn ai_port() -> Option<Arc<dyn DecisionPort>> {
 }
 
 /// Reads `WHOOSH_CORE_CHECK_AI=<port>` once and arms the provider. A value that is not a port is refused in words.
+#[cfg(feature = "test-hooks")]
 fn arm_ai() -> Result<(), String> {
     let Ok(value) = std::env::var(AI_VARIABLE) else { return Ok(()) };
     let port: u16 = value.trim().parse().map_err(|_| format!("{AI_VARIABLE} is {value:?}, which is not a port number"))?;

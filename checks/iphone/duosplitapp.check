@@ -1,0 +1,3 @@
+# Whoosh beside another app on the Duo (M9): the key column on the outer edge. The lead runs it twice with RIG_SPACE set to a half and RIG_OUTER_EDGE=leading, then =trailing
+# (docs/lanes/duosplitapp.md); without an outer edge the check says NOT JUDGED and names the remedy.
+duosplitapp|p|python3 checks/duosplitapp-check.py

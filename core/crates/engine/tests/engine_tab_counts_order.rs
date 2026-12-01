@@ -4,7 +4,7 @@
 //! labels in tree order with the tabs that have a `split_tab` row in the order of those rows, a hidden tab out; the enabled tabs that are no label
 //! (shipped Social and VIPs are not pinned) come after. After ReorderSplitTabs both lists move alike.
 //! Real core, real store on a temp folder, 2,000 stored mails, no network. Each timed step prints "<what>: N ms on 2000 mails" and is held under 50 ms
-//! (the owner: "The objective is <50ms for any operation").
+//! (the owner).
 //!
 //! Broken copies (one per behaviour; each is a single edit and names the test that then fails):
 //! - T1 store/src/changes.rs `streams_for_table`: `"label_assignment" | "label" => &[StreamKind::Inbox, StreamKind::Counts],` -> `&[StreamKind::Inbox],`

@@ -90,11 +90,15 @@ final class Delivery: @unchecked Sendable {
 }
 
 actor ActionLog: ActionCore {
-    var archived: [String] = []; var replies: [(String, String)] = []; var fail = false
+    var archived: [String] = []; var snoozed: [String] = []; var replies: [(String, String)] = []; var fail = false
     func setFail(_ v: Bool) { fail = v }
     func archive(accountRoutingID: String, messageID: String) async throws {
         if fail { struct Refused: Error {}; throw Refused() }
         archived.append("\(accountRoutingID)/\(messageID)")
+    }
+    func snooze(accountRoutingID: String, messageID: String) async throws {
+        if fail { struct Refused: Error {}; throw Refused() }
+        snoozed.append("\(accountRoutingID)/\(messageID)")
     }
     func reply(accountRoutingID: String, messageID: String, text: String) async throws {
         if fail { struct Refused: Error {}; throw Refused() }

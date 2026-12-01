@@ -56,7 +56,9 @@ extension ComposerModel {
             do {
                 let text = try await w.draft(instruction: ins, to: to, subject: subj, fromAddress: from)
                 self.session.setPlain(text); self.aiText = text; self.aiFieldOpen = false; self.aiInput = ""; m.typed = ""
+                #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
                 (m.core as? FixtureCore)?.noteAIJob(voiceProfileAddress: from)   // the fixture core's `ai_job/last/*` (J3.3); the real core records its own jobs
+                #endif
                 _ = self.focus(.body)    // the field that held the keys is gone: the cursor goes back to the text, so the owner's next key edits it (J3.3 edit-lands-in-the-draft)
             } catch { self.line = Self.writerWords(error) }
         }

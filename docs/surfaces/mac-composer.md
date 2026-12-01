@@ -1,7 +1,7 @@
 surface: mac-composer
 inherited from docs/DESIGN.md (the app-level pair; named on its inherits: line by the P1 plan, 2026-11-07)
-picked-layout: three-pane — owner: "Keep the app look (Recommended)" (card 13:35, 2026-11-08: the composer keeps the app pair, a Native Glass sheet or window in the three-pane spine; the earlier inherited pick: "Classic three-pane", 2026-11-07)
-picked-style:  native-glass — owner: "Keep the app look (Recommended)" (card 13:35, 2026-11-08; the earlier inherited pick: "Native-glass is the best", 2026-11-07)
+picked-layout: three-pane — owner (card 13:35, 2026-11-08: the composer keeps the app pair, a Native Glass sheet or window in the three-pane spine; the earlier inherited pick: "Classic three-pane", 2026-11-07)
+picked-style:  native-glass — owner (card 13:35, 2026-11-08; the earlier inherited pick, 2026-11-07)
 layout-alternatives: inherited
 layout-axis:         inherited
 style-alternatives:  inherited

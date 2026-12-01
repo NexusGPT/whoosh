@@ -138,7 +138,7 @@ build_run() {
     k=${kv%%=*}; v=${kv#*=}
     plutil -replace "$k" -string "$v" "$PL" >> "$LOG" 2>&1 || { say "BUILD $L STAMP FAILED: plutil could not write $k"; return 3; }
   done
-  # LOCAL SYMBOLS LEAVE THE SHIPPED EXECUTABLE (owner 2026-11-12: "You're overbloating the app"; measured on main88: 196 MB, of which
+  # LOCAL SYMBOLS LEAVE THE SHIPPED EXECUTABLE (owner 2026-11-12; measured on main88: 196 MB, of which
   # 92 MB symbol tables; 114 MB after `strip -x`). KEEP_SYMBOLS=1 keeps them for a profiling build (perf/profile-aggregate.py names functions).
   EXE="$APP/Contents/MacOS/$APP_NAME"
   if [ "${KEEP_SYMBOLS:-0}" != 1 ] && [ -f "$EXE" ]; then

@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Performance: the iPhone's resident memory with the 30-account fixture stays at or under MEM_IPHONE_MB (docs/CONSTANTS.md).
 
-Drives the running iPhone app in the simulator over the control socket. Reads `measure iphone.memory` -> {"mb": <number>}
-(assumed reply field; the iPhone shell registers it) after the 30-account fixture has loaded and one scroll of the list.
+Drives the running iPhone app in the simulator over the control socket. Reads `measure app.memory` -> {"mb": <number>} (the app's
+physical footprint, Sources/ControlSocket/WindowVerbs.swift PerfMeasures: served on the iPhone as on the Mac) and counts the rows of
+`iphone-mailboxes.accounts` (InboxPhoneFeature). 17 Nov 2026: it read `measure iphone.memory` and `core state accounts/count`, which no
+build serves, so every run ended NOT JUDGED (lead-tools audit iphone-main205) while the stand-in below answered both.
 Exit 0 only when judged and within budget; exit 1 over budget, and exit 1 NOT JUDGED when the socket, the 30-account
 fixture or a calm machine is missing. Prints the build stamp and the machine load first.
 Self-test, no app: python3 perf/memory-iphone.py --selftest runs main() against a stand-in socket; exit 1 when a case differs from its expected exit and verdict.
+The figure is read after the TEST-PLAN path (IP-seams-memory, 22 Nov): launch, 9 with its foot handed, then a search ("quote") with its results
+listed; a step that does not happen is NOT JUDGED with the step named (a figure read before the search is a flattering one).
 Run: sh scripts/launch-one.sh <iphone-bundle> -- --fixture-core sh -c 'WHOOSH_SOCKET_DIR="$D" python3 perf/memory-iphone.py'
 """
 
@@ -114,11 +118,44 @@ def judged_load():
     return True, ""
 
 
+SEARCH_WAIT_S = 10.0
+
+
+def search_path(ctl, secs=None):
+    """9 with the foot handed, then a search for "quote" with its results listed. '' when done, else the step that did not happen."""
+    import time
+    secs = SEARCH_WAIT_S if secs is None else secs
+
+    def until(pred):
+        end = time.time() + secs
+        while time.time() < end:
+            try:
+                if pred():
+                    return True
+            except Unreadable:
+                pass
+            time.sleep(0.1)
+        return False
+
+    frame = lambda: (ctl.rows("iphone-frame.state") or [{}])[0]
+    if not until(lambda: frame().get("surface") == "iphone-inbox" and frame().get("foot_handed") is True):
+        return "step 9: the inbox never showed with its foot handed (surface %r)" % frame().get("surface")
+    try:
+        ctl.click("iphone-search.open")
+        ctl.type("quote")
+    except Unreadable as e:
+        return "step search: %s" % e
+    if not until(lambda: len(ctl.rows("iphone-search.results")) > 0):
+        return "step search: no result listed for \"quote\""
+    return ""
+
+
 MUTANTS = [
     ("memory/over-budget", "the iPhone holds more than MEM_IPHONE_MB with 30 accounts"),
     ("memory/fixture-is-30", "the fixture loads fewer than 30 accounts, so the memory figure is flattering"),
-    ("memory/read", "the app registers no iphone.memory measure"),
+    ("memory/read", "the app's memory cannot be read"),
     ("memory/load-gate", "a busy machine makes the memory check NOT JUDGED, hiding an over-budget figure"),
+    ("memory/before-the-search", "the figure is read before the search ran (the search never lists a result)"),
 ]
 
 
@@ -133,9 +170,12 @@ def main():
         if constant("PERF_LOAD_MAX") is None:
             return finish("memory-iphone", MUTANTS, "NOT JUDGED", "PERF_LOAD_MAX has no number in docs/CONSTANTS.md", ctl)
         limit = constant("MEM_IPHONE_MB")
+        step = search_path(ctl)
+        if step:
+            return finish("memory-iphone", MUTANTS, "NOT JUDGED", step, ctl)
         try:
-            accounts = ctl.core("accounts/count")
-            mb = float(ctl.measure("iphone.memory")["mb"])
+            accounts = len(ctl.rows("iphone-mailboxes.accounts"))
+            mb = float(ctl.measure("app.memory")["mb"])
         except (Unreadable, KeyError, TypeError, ValueError) as e:
             return finish("memory-iphone", MUTANTS, "NOT JUDGED", "read failed: %s" % e, ctl)
         if accounts != len(json.load(open(os.path.join(ROOT, "docs/design/fixtures/mac-main-sample.json")))["accounts"]):
@@ -201,18 +241,31 @@ def _verdict(err):
 
 def selftest():
     """Every case below has its expected exit code and verdict written before it runs; the table lists each case that differs as a problem."""
+    global SEARCH_WAIT_S
+    SEARCH_WAIT_S = 0.3
     limit = constant("MEM_IPHONE_MB")
     cap = constant("PERF_LOAD_MAX")
     fixture_accounts = len(json.load(open(os.path.join(ROOT, "docs/design/fixtures/mac-main-sample.json")))["accounts"])
 
-    def standin(mb, accounts, measure_ok=True):
+    def standin(mb, accounts, measure_ok=True, search_ok=True):
         def reply(verb, args):
+            if verb == "rows" and args == ["iphone-frame.state"]:
+                return {"ok": True, "rows": [{"surface": "iphone-inbox", "foot_handed": True}]}
+            if verb in ("click", "type"):
+                return {"ok": True}
+            if verb == "rows" and args == ["iphone-search.results"]:
+                return {"ok": True, "rows": [{"id": "msg-01"}] if search_ok else []}
+            # as the app answers: the accounts are rows, the memory is `app.memory`; the two reads this script made before are refused, as the app refuses them
+            if verb == "rows" and args == ["iphone-mailboxes.accounts"]:
+                return {"ok": True, "rows": [{"ax": "iphone-mailboxes.account.%d" % i, "id": "acc-%02d" % (i + 1)} for i in range(accounts)]}
             if verb == "core" and args[-1] == "accounts/count":
-                return {"ok": True, "value": accounts}
+                return {"ok": False, "error": "no core value at accounts/count"}
             if verb == "core":
                 return {"ok": True, "value": "stand-in"}
+            if verb == "measure" and args == ["app.memory"]:
+                return {"ok": True, "mb": mb} if measure_ok else {"ok": False, "error": "not judged: the app's memory could not be read"}
             if verb == "measure" and args == ["iphone.memory"]:
-                return {"ok": True, "mb": mb} if measure_ok else {"ok": False, "error": "no such measure"}
+                return {"ok": False, "error": "no measurement at iphone.memory"}
             return {"ok": False, "error": "stand-in: no verb %s" % verb}
         return reply
 
@@ -225,6 +278,7 @@ def selftest():
         ("no-measure", "memory/read", standin(100.0, fixture_accounts, measure_ok=False), calm, 1, "NOT JUDGED"),
         ("busy-machine-is-judged-all-the-same", "-", standin(100.0, fixture_accounts), cap + 0.5, 0, "WITHIN BUDGET"),
         ("no-socket", "-", None, calm, 1, "NOT JUDGED"),
+        ("search-lists-nothing", "memory/before-the-search", standin(100.0, fixture_accounts, search_ok=False), calm, 1, "NOT JUDGED"),
         # PERF_LOAD_MAX scales with the cores (one runnable per core): raw 20 on 24 cores is 0.83 per core, raw 5 on 4 cores is 1.25 per core
         ("busy-24-cores-is-judged", "memory/load-gate", standin(100.0, fixture_accounts), 20.0, 0, "WITHIN BUDGET", 24),
         ("busy-4-cores-is-judged-and-over-is-red", "memory/load-gate", standin(300.0, fixture_accounts), 50.0, 1, "OVER BUDGET", 4),
@@ -242,6 +296,7 @@ def selftest():
         print("| %s | %s | %d, %s | %d, %s | %s |" % (name, mutant, want_code, want_verdict, got[0], got[1], "yes" if same else "NO"))
     print("limit read from docs/CONSTANTS.md: MEM_IPHONE_MB %g, PERF_LOAD_MAX %g; fixture accounts %d" % (limit, cap, fixture_accounts))
     print("selftest: %d cases, %d differ" % (len(cases), bad))
+    print("%d checks, %d failed, 0 not judged" % (len(cases), bad))
     return 1 if bad else 0
 
 

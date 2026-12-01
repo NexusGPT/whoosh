@@ -41,6 +41,8 @@ public enum WhooshPalette {
     /// reader/conversation `--mine` your own blocks in a conversation.
     public static let mine = ThemeColor(light: RGBA(0, 122, 255, 0.08), dark: RGBA(10, 132, 255, 0.16))
     /// `--warn` the failing-account dot only; words beside it carry the meaning.
+    /// The matched words' marker in a search result (look S1, index.html `--mark`: #fff1b8 light, #5c4a00 dark; the mock-up judges the phone's look).
+    public static let searchMark = ThemeColor(light: RGBA(hex: 0xFFF1B8), dark: RGBA(hex: 0x5C4A00))
     public static let warning = ThemeColor(light: RGBA(hex: 0xFF9500), dark: RGBA(hex: 0xFF9F0A))
 
     // Sidebar (vibrant material, not glass)
@@ -55,10 +57,12 @@ public enum WhooshPalette {
     // Controls
     /// `--thumb` selected segment of the glass split control.
     public static let thumb = ThemeColor(light: Shared.white, dark: Shared.darkWhite16)
+    public static let iconShadow = ThemeColor(light: RGBA(8, 34, 110, 0.28), dark: RGBA(8, 34, 110, 0.28))
     /// `--key` key-cap fill in the trainer hint.
     public static let keyCap = ThemeColor(light: RGBA(hex: 0xF2F2F4), dark: RGBA(hex: 0x3A3A3E))
     /// v2 `--panel` sheets and the settings window.
     public static let panel = ThemeColor(light: RGBA(hex: 0xF6F6F8), dark: RGBA(hex: 0x262628))
+    public static let draftCard = ThemeColor(light: RGBA(hex: 0x3D3F46), dark: RGBA(hex: 0x12131B))   // .draftx over the stage, opaque
     /// v2 `--fld` fields and cards inside a panel.
     public static let field = ThemeColor(light: Shared.white, dark: RGBA(255, 255, 255, 0.07))
     /// v2 `.dim` scrim under a sheet (one value in both themes).

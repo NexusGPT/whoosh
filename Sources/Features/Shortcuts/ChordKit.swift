@@ -25,8 +25,7 @@ public enum ChordKit {
             return flags == [.control] ? "⌃Tab" : prefix + "Tab"
         }
         // The digit row is read by its physical key, not by the character the layout gives it: on a French AZERTY keyboard
-        // the "2" key types "é" and ⌘2 never matched (owner, 2026-11-09 23:25: "cmd+2, cmd+3, etc. don't work on my azerty
-        // keyboard"). Key codes 18 to 29 are the digit row on every layout; a Shift-only chord keeps the typed character.
+        // the "2" key types "é" and ⌘2 never matched (owner, 2026-11-09 23:25). Key codes 18 to 29 are the digit row on every layout; a Shift-only chord keeps the typed character.
         let digitRow: [UInt16: String] = [18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6", 26: "7", 28: "8", 25: "9", 29: "0"]
         if flags != [.shift], !flags.isEmpty, let digit = digitRow[e.keyCode] { return prefix + digit }
         let ch = flags == [.shift] ? (e.characters ?? "") : unshifted(e, flags)

@@ -128,7 +128,7 @@ pub fn decode_transfer(encoding: &str, body: &[u8]) -> Vec<u8> {
 
 /// The calendar data of a meeting invitation: a `text/calendar` (or `application/ics`) part the sender gave no file name and did not declare
 /// an attachment. It is another form of the message itself (Mail and Outlook draw it as the invitation), never a file the sender attached,
-/// so it is listed with `inline` set: no tile, no paperclip, no "has attachment" (owner's picture 212, 13 Nov 2026: "fantom attachment",
+/// so it is listed with `inline` set: no tile, no paperclip, no "has attachment" (owner's picture 212, 13 Nov 2026,
 /// a tile "1 attachment" on a forwarded invitation). An .ics the sender named or attached stays a file.
 fn is_invitation_data(p: &MessagePart<'_>) -> bool {
     (p.is_content_type("text", "calendar") || p.is_content_type("application", "ics"))

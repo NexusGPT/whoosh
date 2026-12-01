@@ -85,9 +85,9 @@ struct SendWaveOverlayView: View {
                 Image(decorative: shot, scale: CGFloat(shot.width) / model.size.width)
                     .resizable()
                     .frame(width: model.size.width, height: model.size.height)
-                    .layerEffect(SendWaveShader.make(t: t, size: model.size, origin: model.origin, hole: model.hole,
-                                                     dark: model.dark, reach: model.reach),
-                                 maxSampleOffset: SendWaveShader.maxOffset)
+                    .layerEffect(SendWaveShader.cyber(t: t, size: model.size, origin: model.origin, hole: model.hole,
+                                                      dark: model.dark, reach: model.reach, hue: SendWaveHue.mac),
+                                 maxSampleOffset: SendWaveShader.cyberMaxOffset)
             }
             .frame(width: model.size.width, height: model.size.height)
             .allowsHitTesting(false)

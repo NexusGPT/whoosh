@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// The state table of the mail view's keys (the owner: "shortcuts are contextual"). ONE answer, `MessageBodyFeature.readerHoldsKeys`
+// The state table of the mail view's keys (the owner). ONE answer, `MessageBodyFeature.readerHoldsKeys`
 // (a mail is open: surface mac-reader), is read by the bottom key bar, shift I, O and the colours hint; the pane focus is never asked.
 //   LIST   no mail open                       bar = list set     shift I = filter-important   Escape: the list's own
 //   READER a mail is open, no reply field     bar = reader set   shift I = toggle-colours     Escape: the pane goes to the list, the list's Escape closes the mail

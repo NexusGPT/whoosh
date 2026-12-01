@@ -44,7 +44,7 @@
       "kind": "hidden",
       "core": "fixture",
       "run": "python3 checks/probes-check.py",
-      "pass": "^OK +ai-setup-marks-are-drawn-in-their-six-places: 6 of 6 places drawn",
+      "pass": "^OK +ai-setup-marks-are-drawn-in-their-six-places: 7 of 7 places drawn",
       "fail": "^(FAIL|NOT JUDGED) +ai-setup-marks-are-drawn-in-their-six-places",
       "timeout_s": 600
     },

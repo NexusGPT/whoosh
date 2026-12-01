@@ -1,7 +1,7 @@
 //! fix-labelstreams (main88 wave): a pinned label's tab and its figures reach the app at once (the Counts and Inbox streams, no refresh call), and Z
 //! works after CreateLabel, RenameLabel and MoveLabel; Z after RemoveAllLabels keeps each filing's decider. Real core, real store on a temp
 //! folder, 2,000 stored mails, no network. Every command it measures prints its time ("<what>: N ms on 2000 mails") and is held under 50 ms,
-//! each timed alone (the owner: "The objective is <50ms for any operation").
+//! each timed alone (the owner).
 //!
 //! Broken copies (one per behaviour; each is a single edit and names the test that then fails):
 //! - S1 store/src/writer.rs `COUNTS_TABLES`: drop "label" -> a_pin_publishes_counts_and_the_label_tab_without_any_refresh

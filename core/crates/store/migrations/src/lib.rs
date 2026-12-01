@@ -39,6 +39,8 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (31, include_str!("../sql/0031_decided_model.sql")),
     (32, include_str!("../sql/0032_invitation_data_inline.sql")),
     (33, include_str!("../sql/0033_notch_alerts.sql")),
+    (34, include_str!("../sql/0034_sender_lookup.sql")),
+    (35, include_str!("../sql/0035_screen_read_indexes.sql")),
 ];
 
 /// The reversal of each migration: (version it undoes, its SQL). `revert_to` runs these newest first.
@@ -73,6 +75,8 @@ pub const REVERSALS: &[(i64, &str)] = &[
     (31, include_str!("../sql/0031_decided_model.down.sql")),
     (32, include_str!("../sql/0032_invitation_data_inline.down.sql")),
     (33, include_str!("../sql/0033_notch_alerts.down.sql")),
+    (34, include_str!("../sql/0034_sender_lookup.down.sql")),
+    (35, include_str!("../sql/0035_screen_read_indexes.down.sql")),
 ];
 
 /// The schema version a database reaches after `migrate`.

@@ -1,4 +1,4 @@
--- 0021 (attach-engine round 4, the owner's "The objective is <50ms for any operation"): a full-text index over `source_chunk`, so one search over the stored
+-- 0021 (attach-engine round 4, the owner's words): a full-text index over `source_chunk`, so one search over the stored
 -- excerpts of the reply sources reads the rows that hold the query's words instead of scanning every row (10,000 excerpts took 240 ms to scan).
 --   source_chunk_fts   an FTS5 table with EXTERNAL CONTENT (`content='source_chunk'`): it stores no second copy of the text, only the index; its rowid is the
 --                      excerpt's id. The words of title and text are indexed lower-cased by FTS5's default unicode61 splitter, which also folds Latin diacritics (a search for "cafe" finds "café"). The schema must not hold the word the secrets check (migration_v1 no_raw_secret_column) forbids, so the splitter is left at its default instead of being named.

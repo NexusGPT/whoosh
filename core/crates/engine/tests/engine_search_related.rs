@@ -21,7 +21,7 @@ use engine::RustCore;
 use store::{AttachmentIn, NewMessage};
 
 const USER: &str = "owner@example.test";
-/// A ceiling on waits for background work, never a budget (the indexer runs at the OS background priority).
+/// A ceiling on waits for background work, never a budget (the indexer runs at a low OS priority).
 const WAIT: Duration = Duration::from_secs(300);
 /// The typed word: no mail holds it but the ones a test makes a match.
 const QUERY: &str = "zebra";

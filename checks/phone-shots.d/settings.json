@@ -1,0 +1,320 @@
+[
+ {
+  "screen": "iphone-settings",
+  "state": "home",
+  "drawing": 52,
+  "caption": "Screen 52 · Settings home",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Accounts",
+   "Notifications",
+   "Swipes",
+   "Devices",
+   "General",
+   "About",
+   "Find a setting"
+  ],
+  "absent": [
+   "Unified",
+   "Appearance",
+   "Language",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "accounts",
+  "drawing": 53,
+  "caption": "Screen 53 · Accounts, in Settings",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.accounts"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Accounts",
+   "Add account"
+  ],
+  "absent": [
+   "Unified",
+   "Notifications",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "account",
+  "drawing": 54,
+  "caption": "Screen 54 · One account",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.accounts"
+   ],
+   [
+    "click",
+    "iphone-settings.accounts.row.0"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Signature",
+   "Pause syncing",
+   "Remove from this iPhone",
+   "Notifications",
+   "By kind"
+  ],
+  "absent": [
+   "Unified",
+   "Add account",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "notifications",
+  "drawing": 55,
+  "caption": "Screen 55 · Notifications",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.notifications"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Notifications",
+   "Breaks through",
+   "Quiet banner",
+   "Badge only",
+   "Icon on a notice",
+   "Account emblem",
+   "App icon",
+   "The badge counts",
+   "Sound",
+   "Per account"
+  ],
+  "absent": [
+   "Unified",
+   "Retry",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "sync-ok",
+  "drawing": 63,
+  "caption": "Screen 63 · Devices, in sync",
+  "steps": [
+   [
+    "fixture",
+    "sync",
+    "ok"
+   ],
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.sync"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Devices",
+   "This iPhone",
+   "In sync with",
+   "Sync now"
+  ],
+  "absent": [
+   "Unified",
+   "Retry",
+   "Appearance",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "sync-broken",
+  "drawing": 63,
+  "caption": "Screen 63 · Devices, sync failed, with its reason",
+  "steps": [
+   [
+    "fixture",
+    "sync",
+    "broken"
+   ],
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.sync"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Devices",
+   "Not in sync with",
+   "Sync now",
+   "The last sync did not finish"
+  ],
+  "absent": [
+   "Unified",
+   "Retry",
+   "Appearance",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "sync-none",
+  "drawing": 63,
+  "caption": "Screen 63 · Devices, no Mac paired",
+  "steps": [
+   [
+    "fixture",
+    "sync",
+    "none"
+   ],
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.sync"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Devices",
+   "This iPhone",
+   "No Mac is paired yet"
+  ],
+  "absent": [
+   "Unified",
+   "Sync now",
+   "Retry",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "swipes",
+  "drawing": 64,
+  "caption": "Screen 64 · Swipes, in Settings",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.swipes"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "Swipes",
+   "Right, short",
+   "Right, long",
+   "Left, short",
+   "Left, long",
+   "Try each swipe on this row."
+  ],
+  "absent": [
+   "Unified",
+   "Appearance",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-settings",
+  "state": "general",
+  "drawing": 65,
+  "caption": "Screen 65 · General",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.settings"
+   ],
+   [
+    "click",
+    "iphone-settings.row.general"
+   ]
+  ],
+  "want": "iphone-settings",
+  "must": [
+   "General",
+   "Language",
+   "Appearance",
+   "Show account emblems",
+   "Quick start",
+   "Show again"
+  ],
+  "absent": [
+   "Unified",
+   "Retry",
+   "Smart folders"
+  ]
+ }
+]

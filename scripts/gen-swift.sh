@@ -9,6 +9,7 @@
 #   ios   aarch64-apple-ios-sim and aarch64-apple-ios       (an iOS build passes it)
 #   all   the three
 # Any other value is refused with exit 2.
+# WHOOSH_REQUIRE_SLICES=1 (root round 15, the device build): a slice whose rustup target is missing is refused with exit 2, never skipped.
 #
 # The contract crate is the single source; Sources/CoreBridge/Generated/contracts.swift and the C
 # header module in core/crates/ffi/swift/WhooshFFI/include are DERIVED and never edited by hand.
@@ -98,7 +99,13 @@ for t in $TRIPLES; do
       aarch64-apple-darwin) dt="MACOSX_DEPLOYMENT_TARGET=$MACOS_MIN" ;;
       *) dt="IPHONEOS_DEPLOYMENT_TARGET=$IOS_MIN" ;;
     esac
-    ( cd "$CORE" && env "$dt" cargo build -j "${WHOOSH_JOBS:-2}" -q -p ffi --lib --release --target "$t" )
+    # Root round 15e (A204): the iPhone device slice is built without the engine's test hooks (core/crates/engine/Cargo.toml `test-hooks`, on by
+    # default): a Release iPhone program holds no test switch and no WHOOSH_ test name. The Mac and the simulator slices keep them (the test copies).
+    case "$t" in
+      aarch64-apple-ios) hooks="--no-default-features" ;;
+      *) hooks="" ;;
+    esac
+    ( cd "$CORE" && env "$dt" cargo build -j "${WHOOSH_JOBS:-2}" -q -p ffi --lib --release --target "$t" $hooks )
     echo "built core/target/$t/release/libwhoosh_ffi.a"
     case "$t" in
       aarch64-apple-darwin) prelink "$t" macos "$MACOS_MIN" ;;
@@ -106,6 +113,12 @@ for t in $TRIPLES; do
       aarch64-apple-ios) prelink "$t" ios "$IOS_MIN" ;;
     esac
   else
+    # Root round 15: a build for a real iPhone sets WHOOSH_REQUIRE_SLICES=1 (scripts/build-ios-device.sh): a slice it asked for and cannot
+    # build is a refusal, never a skip (a skipped device slice let an older libwhoosh_ffi.a, or none, reach the link).
+    if [ "${WHOOSH_REQUIRE_SLICES:-0}" = 1 ]; then
+      echo "REFUSED: the slice $t is needed and its rustup target is not installed. Install it: rustup target add $t" >&2
+      exit 2
+    fi
     echo "skipped $t: rustup target not installed"
   fi
 done

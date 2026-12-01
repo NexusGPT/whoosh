@@ -44,9 +44,17 @@ key("⌘K")
 try: ms("frame")
 except Exception: pass
 c.type("q"); p = c.measure("mac-main.interaction.phases")["phases"]
+def cpu_line(name, p):
+    # 17 Nov 2026: the main thread's own processor time beside each wall-clock span (a build without the read prints nothing). Little processor time in a long
+    # span = the main thread was not given a processor or waited on another process; processor time near the span = the app's own work.
+    if "main.cpu.update" not in p: return
+    print("%s, the main thread's processor time: before the handler %.1f of %.1f ms, in the handler %.2f of %.2f ms, from the handler to the commit %.1f of %.1f ms" % (
+        name, p.get("main.cpu.arrival.queue", -1), p.get("arrival.queue", 0), p.get("main.cpu.dispatch", -1), p.get("dispatch", 0), p.get("main.cpu.update", -1), p.get("update", 0)))
 print("one typed letter: the app's work %.2f ms, wait for the main queue %.1f ms, wait for the display update %.1f ms" % (p.get("dispatch", 0), p.get("arrival.queue", 0), p.get("update.queue", 0)))
+cpu_line("one typed letter", p)
 c.type("uote"); key("Enter"); p = c.measure("mac-main.interaction.phases")["phases"]
 print("one Enter: the app's work %.2f ms, wait for the main queue %.1f ms, wait for the display update %.1f ms" % (p.get("dispatch", 0), p.get("arrival.queue", 0), p.get("update.queue", 0)))
+cpu_line("one Enter", p)
 key("Escape"); key("Escape")
 end = os.getloadavg()[0]
 print("load at end %.1f" % end)

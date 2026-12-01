@@ -3,8 +3,7 @@ import Testing
 @testable import WhooshUI
 
 // SPEC A150 (the list in three parts: matches, related, one closed line "All other mail"), A152 (the passage on the row: text, attachment, thread) and A153
-// (the sender-domain filter), owner 2026-11-11: "it's subject+body+attachment and they should be all related"; "+thread too btw"; "in search we should also be
-// able to filter based on domain of sender btw"; card answers "Same, plus a closed \"All other mail\" line" and "P1 The passage on the row (Recommended)".
+// (the sender-domain filter), owner 2026-11-11; card answers "Same, plus a closed \"All other mail\" line" and "P1 The passage on the row (Recommended)".
 // The drawing is docs/design/boards/search-r3-parts/designs.js. Run with WHOOSH_FIXTURE_CORE=1 like the neighbours. Each test names its one-line broken copy.
 //
 // The engine's new case is `MatchedIn.related` (a mail with none of the typed letters, clearly above the search's average closeness); `.meaningOnly` is "all

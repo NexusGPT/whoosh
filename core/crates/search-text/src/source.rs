@@ -15,6 +15,8 @@ pub struct Indexed {
     pub to: String,
     pub body: String,
     pub attachments: String,
+    /// unit SR7b: received_at_ms (the date field, schema.rs RECEIVED)
+    pub received_ms: i64,
 }
 
 pub fn open_reader(path: &Path) -> Result<Connection, Error> {
@@ -30,7 +32,8 @@ const STAMP_COLUMNS: &str = "m.rowid, m.id, octet_length(m.body_text), octet_len
      (SELECT coalesce(sum(octet_length(a.extracted_text)), 0) FROM attachment a WHERE a.message_id = m.id)";
 
 const TEXT_COLUMNS: &str = "m.sender_name, m.from_address, m.to_json, m.cc_json, m.subject, m.preview, m.body_text, m.body_html, \
-     (SELECT group_concat(a.file_name || ' ' || coalesce(a.extracted_text, ''), char(10)) FROM attachment a WHERE a.message_id = m.id)";
+     (SELECT group_concat(a.file_name || ' ' || coalesce(a.extracted_text, ''), char(10)) FROM attachment a WHERE a.message_id = m.id), \
+     m.received_at_ms";
 
 fn stamp_of(row: &Row<'_>) -> rusqlite::Result<(i64, String, u64)> {
     let rowid: i64 = row.get(0)?;
@@ -59,6 +62,7 @@ fn indexed_of(row: &Row<'_>) -> rusqlite::Result<Indexed> {
     let body_text: Option<String> = row.get(13)?;
     let body_html: Option<String> = row.get(14)?;
     let attachments: Option<String> = row.get(15)?;
+    let received_ms: i64 = row.get(16)?;
     let body = match body_text.filter(|t| !t.trim().is_empty()) {
         Some(t) => t,
         None => match body_html.filter(|h| !h.trim().is_empty()) {
@@ -75,6 +79,7 @@ fn indexed_of(row: &Row<'_>) -> rusqlite::Result<Indexed> {
         to: format!("{} {}", addresses(&to_json), addresses(&cc_json)),
         body,
         attachments: attachments.unwrap_or_default(),
+        received_ms,
     })
 }
 

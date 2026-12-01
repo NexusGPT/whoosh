@@ -271,10 +271,11 @@
   },
   {
    "file": "Sources/Features/BackgroundWork/BackgroundWorkFeature.swift",
-   "find": "[MeaningModelDoor.downloadId: { _ in MeaningModelStore.shared.startInBackground() }]",
-   "replace": "[MeaningModelDoor.downloadId: { _ in false }]",
+   "find": "[MeaningModelDoor.downloadId: { _ in MeaningModelStore.shared.startInBackground() },",
+   "replace": "[MeaningModelDoor.downloadId: { _ in false },",
    "proof": 10,
-   "red": "sweep-settingsai/meaning-download-leaves-not-downloaded\\s+fail"
+   "red": "sweep-settingsai/meaning-download-leaves-not-downloaded\\s+fail",
+   "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/BackgroundWork/BackgroundWorkFeature.swift | '[MeaningModelDoor.downloadId: { _ in MeaningModelStore.shared.startInBackground() }]' -> '[MeaningModelDoor.downloadId: { _ in false }]'"
   },
   {
    "file": "Sources/Features/SettingsAIMac/SettingsAIMacFeature.swift",
@@ -761,10 +762,11 @@
   },
   {
    "file": "Sources/Features/FirstStart/FirstStartFeature.swift",
-   "find": "public static func typeText(_ text: String, _ app: AppModel) -> Bool { m.tryType(text) }",
+   "find": "public static func typeText(_ text: String, _ app: AppModel) -> Bool { FirstStartModel.runsHere && m.tryType(text) }",
    "replace": "public static func typeText(_ text: String, _ app: AppModel) -> Bool { false }",
    "proof": 13,
-   "red": "sweep-firststart/try-it-field-finds-by-meaning\\s+fail"
+   "red": "sweep-firststart/try-it-field-finds-by-meaning\\s+fail",
+   "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/FirstStart/FirstStartFeature.swift | 'public static func typeText(_ text: String, _ app: AppModel) -> Bool { m.tryType(text) }' -> 'public static func typeText(_ text: String, _ app: AppModel) -> Bool { false }'"
   },
   {
    "file": "Sources/Features/FirstStart/FirstStartFeature.swift",

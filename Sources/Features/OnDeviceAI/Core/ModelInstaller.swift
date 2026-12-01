@@ -52,6 +52,20 @@ public final class ModelInstaller: @unchecked Sendable {
         set(.corrupt(reason: reason))
     }
 
+    /// The owner's Remove (the iPhone's language model page): a download in flight stops, then the model's files, their parts, the manifest and the
+    /// folder itself are deleted, and the disk is read again (notInstalled). The Mac draws no Remove; its files stay until a damaged model is fetched again.
+    public func remove() {
+        request(.cancel)
+        let fm = FileManager.default
+        for f in spec.files {
+            try? fm.removeItem(at: directory.appendingPathComponent(f.path))
+            try? fm.removeItem(at: directory.appendingPathComponent(f.path + ".part"))
+        }
+        try? fm.removeItem(at: ModelDisk.manifestURL(directory))
+        try? fm.removeItem(at: directory)
+        refresh()
+    }
+
     private func discardPartials() {
         for f in spec.files { try? FileManager.default.removeItem(at: directory.appendingPathComponent(f.path + ".part")) }
     }
@@ -68,7 +82,7 @@ public final class ModelInstaller: @unchecked Sendable {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
             let need = spec.totalBytes - ModelDisk.bytesOnDisk(spec, in: directory)
             if let free = ModelDisk.freeBytes(near: directory), free < need {
-                return fail(Words.text("Not enough space: the model needs %@ more and this Mac has %@ free.", ModelInstallState.size(need), ModelInstallState.size(free)))
+                return fail(OnDevicePlaceWords.noSpace(ModelInstallState.size(need), ModelInstallState.size(free)))   // the device's own word (OnDevicePlaceWords)
             }
             var done: Int64 = 0
             resetPercent()

@@ -15,6 +15,8 @@ public final class CoreHost: @unchecked Sendable {
         LaunchClock.trace("corehost-begin")
         defer { LaunchClock.trace("corehost-end") }
         let env = ProcessInfo.processInfo.environment
+        // Root round 15: the test engine and its sample mail are chosen only on the Mac and on Debug builds; a Release iPhone build always opens the real core.
+        #if os(macOS) || DEBUG
         let wantsFixture = CommandLine.arguments.contains("--fixture-core") || env["WHOOSH_FIXTURE_CORE"] == "1"
         if wantsFixture {
             if let url = FixtureFile.locate(), let f = try? FixtureCore(url: url, clock: clock) {
@@ -24,6 +26,7 @@ public final class CoreHost: @unchecked Sendable {
             }
             return
         }
+        #endif
         let place = CorePlace.current(env: env)
         do {
             // the on-device decision model (Laya) goes in with the core; nothing loads until the label AI asks its first question
@@ -44,7 +47,11 @@ public struct CorePlace: Equatable {
     public let dataDir: URL
     public let rig: Bool
     public static func current(env: [String: String], bundleId: String? = Bundle.main.bundleIdentifier, arguments: [String] = CommandLine.arguments) -> CorePlace {
+        #if os(macOS) || DEBUG   // root round 15e: a Release iPhone build reads no test name (it is never a test copy, isRig below)
         let runDir = env["WHOOSH_SOCKET_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+        #else
+        let runDir: URL? = nil
+        #endif
         let rig = isRig(env: env, bundleId: bundleId, arguments: arguments)
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         if rig {
@@ -55,12 +62,17 @@ public struct CorePlace: Equatable {
     }
 
     /// The test-copy decision alone (no folder looked up): a bundle id ending ".rig", a non-empty WHOOSH_SOCKET_DIR, WHOOSH_RIG_HIDDEN=1 or --rig-hidden.
+    /// Root round 15: a Release iPhone build is never a test copy, whatever its launch says (no test flag is read there).
     public static func isRig(env: [String: String], bundleId: String? = Bundle.main.bundleIdentifier, arguments: [String] = CommandLine.arguments) -> Bool {
-        (bundleId?.hasSuffix(".rig") ?? false) || !(env["WHOOSH_SOCKET_DIR"] ?? "").isEmpty || env["WHOOSH_RIG_HIDDEN"] == "1" || arguments.contains("--rig-hidden")
+        #if os(macOS) || DEBUG
+        return (bundleId?.hasSuffix(".rig") ?? false) || !(env["WHOOSH_SOCKET_DIR"] ?? "").isEmpty || env["WHOOSH_RIG_HIDDEN"] == "1" || arguments.contains("--rig-hidden")
+        #else
+        return false
+        #endif
     }
 }
 
-/// The one network rule of a test copy (owner: "nothing leaves this Mac except the relay"). A test copy (a rig, as `CorePlace` decides)
+/// The one network rule of a test copy (owner). A test copy (a rig, as `CorePlace` decides)
 /// may ask only this Mac: a host 127.0.0.1, ::1 or localhost. The owner's copy is never changed by it: with no explicit environment the
 /// answer is one read of a flag decided once per process. Every Swift call site is listed in docs/lanes/rig-net-swift.md.
 public enum RigNet {

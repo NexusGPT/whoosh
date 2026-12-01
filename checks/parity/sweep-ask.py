@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sweep-ask: the control sweep of Ask (`mac-ask`). Owner, 2026-11-11: "you haven't properly tested every button/feature".
+"""sweep-ask: the control sweep of Ask (`mac-ask`). Owner, 2026-11-11: [words not kept].
 
 RESULT OF THE READING: Ask has no control to click. The Ask panel was retired on purpose (commit 59f91f249 "Retire the Ask panel (Sources/Features/AskMac, par-askmac, the citation seam;
 askmac lane retired in the partition; roster without mac-ask)"; docs/DESIGN.md:26 "mac-ask retires into mac-search ... the results are the matching messages and nothing else"; SPEC A26 "no

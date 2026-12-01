@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>Mail</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Sign-in codes</string>
+			<key>Key</key>
+			<string>notices.weight.sign_in_codes</string>
+			<key>DefaultValue</key>
+			<string>breaks-through</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>VIPs</string>
+			<key>Key</key>
+			<string>notices.weight.vip</string>
+			<key>DefaultValue</key>
+			<string>breaks-through</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Mail to answer</string>
+			<key>Key</key>
+			<string>notices.weight.needs_reply</string>
+			<key>DefaultValue</key>
+			<string>breaks-through</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Other primary mail</string>
+			<key>Key</key>
+			<string>notices.weight.primary</string>
+			<key>DefaultValue</key>
+			<string>quiet-banner</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Updates</string>
+			<key>Key</key>
+			<string>notices.weight.updates</string>
+			<key>DefaultValue</key>
+			<string>badge-only</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Promotions</string>
+			<key>Key</key>
+			<string>notices.weight.promotions</string>
+			<key>DefaultValue</key>
+			<string>nothing</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>Whoosh tells you</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>A snoozed mail is back</string>
+			<key>Key</key>
+			<string>notices.weight.snooze_back</string>
+			<key>DefaultValue</key>
+			<string>quiet-banner</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>A send failed</string>
+			<key>Key</key>
+			<string>notices.weight.send_failed</string>
+			<key>DefaultValue</key>
+			<string>breaks-through</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>An account needs you</string>
+			<key>Key</key>
+			<string>notices.weight.account_needs_you</string>
+			<key>DefaultValue</key>
+			<string>quiet-banner</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>A reply draft is waiting</string>
+			<key>Key</key>
+			<string>notices.weight.draft_waiting</string>
+			<key>DefaultValue</key>
+			<string>badge-only</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>The morning count</string>
+			<key>Key</key>
+			<string>notices.weight.morning_count</string>
+			<key>DefaultValue</key>
+			<string>nothing</string>
+			<key>Titles</key>
+			<array>
+				<string>Breaks through</string>
+				<string>Banner</string>
+				<string>Badge only</string>
+				<string>Off</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>breaks-through</string>
+				<string>quiet-banner</string>
+				<string>badge-only</string>
+				<string>nothing</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Morning count at</string>
+			<key>Key</key>
+			<string>notices.morning_hour</string>
+			<key>DefaultValue</key>
+			<integer>8</integer>
+			<key>Titles</key>
+			<array>
+				<string>6:00</string>
+				<string>7:00</string>
+				<string>8:00</string>
+				<string>9:00</string>
+				<string>10:00</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<integer>6</integer>
+				<integer>7</integer>
+				<integer>8</integer>
+				<integer>9</integer>
+				<integer>10</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>The icon</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>The badge counts</string>
+			<key>Key</key>
+			<string>notices.badge</string>
+			<key>DefaultValue</key>
+			<string>needs-reply</string>
+			<key>Titles</key>
+			<array>
+				<string>Mail to answer</string>
+				<string>Unread</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>needs-reply</string>
+				<string>unread</string>
+			</array>
+		</dict>
+	</array>
+	<key>StringsTable</key>
+	<string>Notifications</string>
+	<key>Title</key>
+	<string>Notifications</string>
+</dict>
+</plist>

@@ -1,7 +1,7 @@
 //! ai-settings-core: the AI settings of Settings, AI and agents in the real core, and the one answer every other engine part asks
 //! for: "the model to use" for a job (`model_for`).
 //!
-//! - SaveProviderKey answers at once (the owner's "The objective is <50ms for any operation"). The pasted key is checked by ONE model
+//! - SaveProviderKey answers at once (the owner's words). The pasted key is checked by ONE model
 //!   listing on its own thread (`ai_providers::check::check_key`); state `ai_provider/<id>/state` reads "checking" meanwhile, then
 //!   "connected" or "refused" with the provider's own words at `ai_provider/<id>/refusal`. An accepted key goes to the Keychain through
 //!   the core's secrets port, THEN its provider row (models, the Keychain reference) to the store; a refused key stores nothing.

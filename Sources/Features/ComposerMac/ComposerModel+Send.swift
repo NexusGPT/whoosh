@@ -68,7 +68,6 @@ extension ComposerModel {
     /// The window the outbox granted this entry (until minus created), not a number of this lane.
     private func countdown(for id: String, _ m: AppModel) -> UndoCountdown {
         guard let e = m.core.outbox().first(where: { $0.id == id }) else { return UndoCountdown(startedAt: Date()) }
-        entryDraftId = e.draft.id
         guard case .undoable(let until) = e.state, until > e.createdAtMs else { return UndoCountdown(startedAt: Date()) }
         return UndoCountdown(startedAt: Date(), seconds: Int((until - e.createdAtMs) / 1000))
     }
@@ -208,25 +207,31 @@ extension ComposerModel {
         return true
     }
 
-    /// The core is the truth about the entry: gone from the open list means it was cancelled (the shell's Z, another
-    /// device), and a state other than undoable means the window closed. The view asks every 200 ms while counting.
+    /// The core is the truth about the entry. Open and undoable: the window runs. Open in another state (sending, failed): the window closed.
+    /// Gone from the open list: the engine says what became of it, by the entry's own id (`outbox/<id>/send_state`, core/crates/engine/src/
+    /// outbox_tick.rs `send_state`): sent ends on `expire`, cancelled (the shell's Z, another device) goes back to editing, and no answer yet
+    /// keeps counting and asks again on the next tick, never a guess. Root round 11: the earlier test looked for the draft's id among the Sent
+    /// rows; the real engine names its sent copy after the entry, so every real send went back to editing (J6.7 had the same symptom).
+    /// The view asks every 200 ms while counting.
     public func reconcile(_ m: AppModel) {
         guard let id = outboxId else { return }
-        guard let e = m.core.outbox().first(where: { $0.id == id }) else {
-            // the open list no longer holds the entry: it left (the Sent list holds its draft) or it was cancelled elsewhere (J6.7: the core's
-            // window ended before the bar's own; reading that as a cancel reopened the composer after a send that went out)
-            if wentOut(m) { expire(m) } else { phase = .editing }
+        if let e = m.core.outbox().first(where: { $0.id == id }) {
+            if case .undoable = e.state { return }
+            expire(m)
             return
         }
-        if case .undoable = e.state { return }
-        expire(m)
+        switch Self.endState(of: id, m.core) {
+        case "sent": expire(m)
+        case "cancelled": phase = .editing
+        default: return
+        }
     }
 
-    /// True when the Sent list holds the draft of this send's entry.
-    private func wentOut(_ m: AppModel) -> Bool {
-        guard let d = entryDraftId else { return false }
-        let q = InboxQuery(tabId: "", accountId: nil, labelId: nil, mailbox: .sent, accountIds: [], filters: [], smartFolderId: nil)
-        return m.core.inbox(query: q).contains { $0.messageId == d }
+    /// The engine's word for an entry that left the open list ("sent" or "cancelled"), read from its `send_state` path; nil while it cannot say.
+    static func endState(of id: String, _ core: WhooshCore) -> String? {
+        guard let json = core.state(path: "outbox/\(id)/send_state"),
+              let d = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return nil }
+        return d["state"] as? String
     }
 
     /// The pasted pictures this entry carries are removed once it has gone out (the engine reads a file at send, not before).

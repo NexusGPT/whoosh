@@ -1,5 +1,4 @@
--- 0002 nested labels (owner, 2026-11-07: "labelling and sublabelling (e.g., client>Provanta) and
--- sub-sub-labelling (up to like 3-5 levels)"). docs/DATA-MAP.md "## Nested labels".
+-- 0002 nested labels (owner, 2026-11-07). docs/DATA-MAP.md "## Nested labels".
 -- Reversal: 0002_nested_labels.down.sql. v1 already holds label.parent_id (nullable, references label);
 -- this migration adds the two derived columns, the rules that keep them true, and the indexes.
 --

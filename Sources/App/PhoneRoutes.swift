@@ -12,8 +12,24 @@ import Foundation
 enum PhoneRoute: Hashable, Sendable {
     case inbox
     case thread(String)          // the message the thread was opened on
+    /// An open mail, whatever message it was opened on.
+    var isThread: Bool { if case .thread = self { true } else { false } }
     case settings
     case labelsContacts
+    /// A screen a part registered (Sources/App/PhoneRegistry.swift), named by its words and the argument it was opened on.
+    case part(PhoneScreenKey)
+
+    /// The surfaces of the four cases above: their screens are registered like any other, but the reducer opens them itself.
+    static let builtInSurfaces: Set<String> = ["iphone-inbox", "iphone-thread", "iphone-settings", "iphone-labels-contacts"]
+
+    /// What the screen was opened on: the thread's message, a part's argument; "" for the others.
+    var argument: String {
+        switch self {
+        case .thread(let id): id
+        case .part(let key): key.argument
+        case .inbox, .settings, .labelsContacts: ""
+        }
+    }
 
     /// The `AppModel.overlay` word a screen sets while it is up; nil for the inbox (it is the surface, not an overlay).
     var overlayName: String? {
@@ -22,6 +38,7 @@ enum PhoneRoute: Hashable, Sendable {
         case .thread: "iphone-thread"
         case .settings: "iphone-settings"
         case .labelsContacts: "iphone-labels-contacts"
+        case .part(let key): key.overlay
         }
     }
 
@@ -31,13 +48,13 @@ enum PhoneRoute: Hashable, Sendable {
         case .thread: "iphone-thread"
         case .settings: "iphone-settings"
         case .labelsContacts: "iphone-labels-contacts"
+        case .part(let key): key.surface
         }
     }
 }
 
-/// What opens over the stack as an iOS sheet.
+/// What opens over the stack as an iOS sheet (the composer is a pushed page since 21 Nov: PhoneRegistry.addScreen).
 enum PhoneSheet: String, Sendable {
-    case composer = "iphone-composer"
     case palette = "iphone-palette"
 }
 
@@ -47,6 +64,10 @@ struct PhoneNav: Equatable, Sendable {
     var sheet: PhoneSheet?
     /// The search is open in place in the inbox (under anything pushed above it).
     var searching = false
+    /// The search opened on two panes kept the mail right above the inbox (`openSearchKeepingThread`): ONE Back closes the search and keeps the
+    /// mail (the lead's ruling, 23 Nov). True only while that shape stands (`searchKeepsMail`).
+    var keptBySearch = false
+    var searchKeepsMail: Bool { searching && keptBySearch && path.count >= 2 && path.last?.isThread == true && path[path.count - 2] == .inbox }
 
     /// The `AppModel.overlay` word for what is on top now: the sheet, else the top route's own word, else none.
     var overlayName: String? { sheet?.rawValue ?? path.last?.overlayName }
@@ -70,9 +91,12 @@ enum PhoneNavAction: Equatable, Sendable {
     case openThread(String)
     case openSettings
     case openLabelsContacts
-    case openComposer
+    /// A registered screen (PhoneRouter.openPart): pushed, or the top replaced when it is the same surface.
+    case openPart(PhoneScreenKey)
     case openPalette
     case openSearch
+    /// The search opened on TWO PANES (the owner's O3, 23 Nov): the mail right above the inbox stays, on the right half, from the first frame.
+    case openSearchKeepingThread
     case closeSearch
     /// The sheet closes by itself (a swipe down, Cancel, the end of "Sent").
     case dismissSheet
@@ -108,21 +132,30 @@ enum PhoneNavReducer {
         case .openLabelsContacts:
             s.sheet = nil
             if s.path.last != .labelsContacts { s.path.append(.labelsContacts) }
-        case .openComposer:
-            s.sheet = .composer                              // from the palette too: the palette's sheet gives way
-        case .openPalette:
-            if s.sheet != .composer { s.sheet = .palette }
-        case .openSearch:
+        case .openPart(let key):
             s.sheet = nil
-            if let i = s.path.lastIndex(of: .inbox) { s.path = Array(s.path[...i]) } else { s.path = [.inbox] }
+            if case .part(let top)? = s.path.last, top.surface == key.surface { s.path[s.path.count - 1] = .part(key) }
+            else { s.path.append(.part(key)) }
+        case .openPalette:
+            s.sheet = .palette
+        case .openSearch, .openSearchKeepingThread:
+            s.sheet = nil
+            if let i = s.path.lastIndex(of: .inbox) {
+                // two panes: the thread right above the inbox is kept (the right half keeps its mail); else the stack is cut to the inbox
+                let keep = a == .openSearchKeepingThread && i + 1 < s.path.count && s.path[i + 1].isThread
+                s.path = Array(s.path[...(keep ? i + 1 : i)])
+                s.keptBySearch = keep
+            } else { s.path = [.inbox]; s.keptBySearch = false }
             s.searching = true
         case .closeSearch:
             s.searching = false
+            s.keptBySearch = false
         case .dismissSheet:
             s.sheet = nil
         case .back:
             if s.sheet != nil { s.sheet = nil }
             else if s.searching, s.path.last == .inbox { s.searching = false }
+            else if s.searchKeepsMail { s.searching = false; s.keptBySearch = false }   // two panes: the search closes, the mail stays
             else if !s.path.isEmpty { s.path.removeLast() }
         case .deepLinkThread(let id):
             s.sheet = nil; s.searching = false
@@ -152,7 +185,6 @@ enum PhoneNavReducer {
             else { reduce(&s, .openThread("")) }
         case settings: reduce(&s, .openSettings)
         case labels: reduce(&s, .openLabelsContacts)
-        case PhoneSheet.composer.rawValue: reduce(&s, .openComposer)
         case PhoneSheet.palette.rawValue: reduce(&s, .openPalette)
         default: break
         }

@@ -27,7 +27,7 @@ public enum InteractionProbe {
     private static var frameMs: Double?
     private static var gapMs: Double?, times: [CFTimeInterval] = []   // the gap, and its tick timeline
     private static var events = 0
-    #if os(macOS)
+    #if os(macOS) || os(iOS)   // the phone measures its acts too (lead, 20 Nov: no commit ever arrived for a phone row tap)
     private static var observer: CFRunLoopObserver?
     private static var link: CADisplayLink?
     private static var rigTimer: Timer?   // hidden rig only: the display link's stand-in
@@ -52,18 +52,32 @@ public enum InteractionProbe {
         case chromeBodies, chromeBodiesInDispatch
         // round 7: COUNTS of the list rows' body evaluations for the event (all, and while the handler ran)
         case rowBodies, rowBodiesInDispatch
+        // 17 Nov 2026: the core reads made inside the reader's view bodies on an open (the 20 ms of `update` that no counter split): the
+        // reply cards' outbox, accounts and drafts (QuickReplyThreadCards.body), and the draft-card test of the closed reply line
+        case cardsReads, draftCardRead
+        // 17 Nov 2026: the main thread's own processor time (MainThreadCPU) beside three of the waits above. A wait with little processor time
+        // was not work of this app: the main thread was not given a processor (a loaded Mac) or waited on another process. -1: not read.
+        case cpuArrival, cpuDispatch, cpuUpdate
+        // 18 Nov 2026: the two parts of a launched search that no phase named (J2.1, first search screen 55 to 72 ms on main213): the search itself
+        // inside the key handler (the engine ask, and on the test engine its inline answer and the result build), and the turn that swaps the
+        // skeleton rows for the results
+        case searchRun, searchSettle
         var name: String {
             ["arrival.queue", "dispatch", "TriageActions.targets", "WhooshCore.run", "AppModel.refresh.inbox", "AppModel.refresh.counts",
              "SearchMacModel.acted", "InboxListState.say", "ReaderThread.make", "ReaderFocus.changed", "ReaderSummaryStore.load", "update",
              "update.queue", "update.observers", "update.commit", "InboxListState.say.writes", "InboxListState.say.task",
-             "ListChrome.body (count)", "ListChrome.body in dispatch (count)", "InboxRowView.body (count)", "InboxRowView.body in dispatch (count)"][rawValue]
+             "ListChrome.body (count)", "ListChrome.body in dispatch (count)", "InboxRowView.body (count)", "InboxRowView.body in dispatch (count)",
+             "QuickReplyThreadCards core reads", "ThreadCardsRegistry.showsDraftCard",
+             "main.cpu.arrival.queue", "main.cpu.dispatch", "main.cpu.update",
+             "SearchMacModel.runSearch", "SearchMacModel.settle"][rawValue]
         }
     }
     private static var phaseMs = [Double](repeating: 0, count: Phase.allCases.count)   // allocated once; reset in place per event
     private static var phasesOn = false
     private static var dispatchEnd: CFTimeInterval = 0
+    private static var cpuDispatchEnd: Double = 0
     private static var idleFirst: CFTimeInterval = 0, idleBeforeCommit: CFTimeInterval = 0   // the two split points of `update`
-    #if os(macOS)
+    #if os(macOS) || os(iOS)   // the phone measures its acts too (lead, 20 Nov: no commit ever arrived for a phone row tap)
     private static var splitObservers: [CFRunLoopObserver] = []
     #endif
 
@@ -98,15 +112,20 @@ public enum InteractionProbe {
         arm(generation)
         let began = CACurrentMediaTime()
         phaseMs[Phase.arrivalQueue.rawValue] = (began - arrival) * 1000
+        let (cpuArrived, cpuBegan) = (ControlArrival.takeMainCpu(), MainThreadCPU.ms())
+        phaseMs[Phase.cpuArrival.rawValue] = cpuArrived > 0 && cpuBegan > 0 ? cpuBegan - cpuArrived : -1
+        phaseMs[Phase.cpuDispatch.rawValue] = -1; phaseMs[Phase.cpuUpdate.rawValue] = -1
         let out = try dispatch()
         dispatchEnd = CACurrentMediaTime()
+        cpuDispatchEnd = MainThreadCPU.ms()
         phaseMs[Phase.dispatch.rawValue] = (dispatchEnd - began) * 1000
+        if cpuBegan > 0, cpuDispatchEnd > 0 { phaseMs[Phase.cpuDispatch.rawValue] = cpuDispatchEnd - cpuBegan }
         debugSlow()
         return out
     }
 
     private static func arm(_ gen: Int) {
-        #if os(macOS)
+        #if os(macOS) || os(iOS)   // the phone measures its acts too (lead, 20 Nov: no commit ever arrived for a phone row tap)
         if let o = observer { CFRunLoopObserverInvalidate(o) }
         link?.invalidate(); link = nil
         // after Core Animation's own commit observer (order 2_000_000), at the first idle point of the main run loop
@@ -133,7 +152,12 @@ public enum InteractionProbe {
         // 21 to 41 ms on every event, frame and gap never, even 1 s after the key with the main queue free). A main run-loop
         // timer at RIG_FRAME_TICK_HZ stands in: it fires in the measure's own run-loop wait, and a blocked main thread delays
         // its ticks exactly as it delays frames, so the gap reads the same. The owner's copy keeps the window's display link.
-        if HiddenRig.isOn {
+        #if os(macOS)
+        let hidden = HiddenRig.isOn
+        #else
+        let hidden = false   // the phone's simulated screen keeps its display link in the hidden rig (no window of the Mac shown)
+        #endif
+        if hidden {
             let t = Timer(timeInterval: 1 / Double(WhooshConstants.RIG_FRAME_TICK_HZ), repeats: true) { _ in
                 MainActor.assumeIsolated { let now = CACurrentMediaTime(); tick(at: now, target: now, gen: ticker.armed.gen, after: ticker.armed.commit) }
             }
@@ -141,19 +165,25 @@ public enum InteractionProbe {
             rigTimer = t
             return
         }
+        #if os(macOS)
         guard let w = WindowBridge.mainWindow() else { return }
         let l = w.displayLink(target: ticker, selector: #selector(Ticker.tick(_:)))
+        #else
+        let l = CADisplayLink(target: ticker, selector: #selector(Ticker.tick(_:)))   // the phone's screen
+        #endif
         l.add(to: .main, forMode: .common)
         link = l
         #endif
     }
 
-    #if os(macOS)
+    #if os(macOS) || os(iOS)   // the phone measures its acts too (lead, 20 Nov: no commit ever arrived for a phone row tap)
     private static func committed(_ gen: Int) {
         guard gen == generation, commitMs == nil else { return }
         let now = CACurrentMediaTime()
         commitMs = (now - arrival) * 1000
         phaseMs[Phase.update.rawValue] = (now - dispatchEnd) * 1000
+        let cpuNow = MainThreadCPU.ms()
+        if cpuDispatchEnd > 0, cpuNow > 0 { phaseMs[Phase.cpuUpdate.rawValue] = cpuNow - cpuDispatchEnd }
         if idleFirst > 0, idleBeforeCommit >= idleFirst {
             phaseMs[Phase.updateQueue.rawValue] = (idleFirst - dispatchEnd) * 1000
             phaseMs[Phase.updateObservers.rawValue] = (idleBeforeCommit - idleFirst) * 1000
@@ -223,7 +253,7 @@ public enum InteractionProbe {
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(iOS)   // the phone measures its acts too (lead, 20 Nov: no commit ever arrived for a phone row tap)
 @MainActor
 private final class Ticker: NSObject {
     var armed: (gen: Int, commit: CFTimeInterval) = (0, 0)

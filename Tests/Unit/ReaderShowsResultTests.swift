@@ -3,8 +3,7 @@ import Testing
 @testable import WhooshUI
 
 // The reader always shows the selected search result, wherever the mail is, and Enter opens it with the results kept (docs/SPEC.md A148,
-// lane reader-result). Owner 2026-11-11: "when I go enter on this email , it doesn't open it, it just goes straight to no search" and
-// "we don't even see email". The search is `to:fay` on the test engine: its three hits are the sent seed (`sent-seed-1..3`), mail that is in
+// lane reader-result). Owner 2026-11-11: [words not kept]. The search is `to:fay` on the test engine: its three hits are the sent seed (`sent-seed-1..3`), mail that is in
 // NO inbox tab, so no result is among the loaded inbox rows (`m.rows`). Run with WHOOSH_FIXTURE_CORE=1 like the neighbours.
 // Each test names, in its comment, the one-line broken copy that must turn it red.
 
@@ -104,7 +103,7 @@ import Testing
     s.text = "to:fay invoice"
     #expect(s.fieldMode)
     #expect(m.press("Enter"))
-    #expect(m.surface == "mac-search")                      // the owner: "WHEN pressing cmd+k enter is to validate the search"
+    #expect(m.surface == "mac-search")                      // the owner: [words not kept]
     #expect(s.launchedText == "to:fay invoice")
 }
 

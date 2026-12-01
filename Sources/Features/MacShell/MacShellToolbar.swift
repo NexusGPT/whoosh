@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The window's action controls, at the trailing end of the title band (owner 2026-11-08, "you don't show enough the shortcuts"):
+/// The window's action controls, at the trailing end of the title band (owner 2026-11-08):
 /// compose, reply, reply all, forward, archive, delete, junk, snooze, label, more. Each runs the engine's command through the
 /// same CommandRegistry a key does, shows its key in the tooltip, and greys out with no message selected (compose needs none).
 struct MacToolbarItem: Identifiable {

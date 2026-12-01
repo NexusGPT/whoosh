@@ -18,7 +18,14 @@ import Intents
 enum NotchFocus {
     private static var started = false
     /// The owner's own copy on a real engine: the only one that reads the Mac's Focus. A hidden test copy and the test engine keep the stage's value.
-    static var readsTheSystem: Bool { !HiddenRig.isOn && AppModel.shared.host.fixture == nil }
+    /// The phone has no notch surface and no hidden test copy of this kind (`HiddenRig` is the Mac's): it never reads a Focus here.
+    static var readsTheSystem: Bool {
+        #if os(macOS)
+        return !HiddenRig.isOn && AppModel.shared.host.fixture == nil
+        #else
+        return false
+        #endif
+    }
 
     /// Once, from the first install: asks for the permission when Focus is followed and this is a real core
     /// (a rig run must never wait on a system dialog), then reads on app switches.

@@ -10,8 +10,21 @@ pub enum NetError {
     Timeout,
     Refused,
     Tls(String),
+    /// The server's certificate was refused (unknown issuer, expired, wrong name, none presented). Its own words kept for a
+    /// screen; the detection log writes the class word only (trace.rs).
+    TlsCertificate(String),
+    /// One part of the detector could not start (detect-ios point 2): the steps that need it miss with this class.
+    NotStarted(Part),
     /// Anything else, with the real message.
     Other(String),
+}
+
+/// The three parts of the detector, each built once when the first detection runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part { Http, Dns, Probe }
+
+impl Part {
+    pub fn as_str(self) -> &'static str { match self { Self::Http => "http", Self::Dns => "dns", Self::Probe => "probe" } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

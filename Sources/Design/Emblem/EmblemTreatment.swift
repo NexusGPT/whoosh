@@ -3,7 +3,7 @@ import Foundation
 /// A calmer drawing of the quiet marks (list row, sidebar, compact) for the owner's emblem board. A Debug build reads
 /// WHOOSH_EMBLEM_TREATMENT once at launch (faint | ring | neutral | glass1 | glass2 | glass3); absent or unknown, the
 /// lit disc draws as before. Release compiles the override out, so `current` is always nil there.
-/// Board round 4 (owner: "more neutral and classy and consistent (glass style consistent shade)"): the glass cases draw
+/// Board round 4 (owner): the glass cases draw
 /// the disc in the design's own glass tokens (EmblemGlassChip.swift), one shade for every account; only the glyph or a
 /// dot carries the account colour.
 enum EmblemTreatment: String, Sendable {

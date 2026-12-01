@@ -1,4 +1,4 @@
-//! Owner's picture 212 (13 Nov 2026): "fantom attachment". A forwarded meeting invitation showed a tile "1 attachment": the calendar data of
+//! Owner's picture 212 (13 Nov 2026): [words not kept]. A forwarded meeting invitation showed a tile "1 attachment": the calendar data of
 //! the invitation (a text/calendar part with no file name) was listed as a file. Found with it: the list's paperclip count, the label rules'
 //! "has attachment" fact and a mail's attachment names counted EVERY stored part, pictures shown inside the text included.
 //! MUTANTS (each turns the test named red):

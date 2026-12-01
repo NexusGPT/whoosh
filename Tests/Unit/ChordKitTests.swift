@@ -5,7 +5,7 @@ import Testing
 #if os(macOS)
 import AppKit
 
-// SPEC A99 (owner, 2026-11-09 23:25): "cmd+2, cmd+3, etc. don't work on my azerty keyboard". ChordKit.chord reads the digit row by
+// SPEC A99 (owner, 2026-11-09 23:25): [words not kept]. ChordKit.chord reads the digit row by
 // physical key (key codes 18 to 29), not by the character the layout types. Every event below is a real NSEvent shaped as the
 // hardware sends it. The expected chord text is typed here from the SPEC, never read back from ChordKit or KeyCodeVerb.
 // MUTANTS: each test names, in its trailing comment, the mutation of ChordKit.chord (or KeyCodeVerb) that must turn it red.

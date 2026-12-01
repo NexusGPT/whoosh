@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Light focus (round 5, owner 2026-11-08 10:51: "navigation with arrows is WAYYYY TOO SLOW AND HEAVY").
+/// Light focus (round 5, owner 2026-11-08 10:51).
 /// A passing focus in the list (J, K, the arrows) costs the reader nothing: the pane keeps what it shows until
 /// FOCUS_SLIDE_MS has gone by with no further move, and only then builds the new thread (and, in an open reader,
 /// loads the body) and cross-fades to it. The list's own state changes on the key's frame as before; this class

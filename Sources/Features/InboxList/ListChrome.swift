@@ -115,7 +115,7 @@ struct SelectionBar: View {
     }
 }
 
-/// How a row enters and leaves (owner 2026-11-11: "on superhman they go on the left and dissolve gently", "but fast"). The
+/// How a row enters and leaves (owner 2026-11-11). The
 /// leaving line slides LEFT and dissolves (transform and opacity) while its height closes after a short delay, so the rows
 /// below rise behind it: four numbers in WhooshMotion (`rowExit*`). A new row drops in over ROW_INSERT_MS (unchanged). The
 /// model already dropped the row on the key frame (MOTION law 1); the transaction that carries the drop is animated by

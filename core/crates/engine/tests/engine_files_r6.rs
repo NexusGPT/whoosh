@@ -274,6 +274,46 @@ fn forward_carries_the_originals_files_and_sends_them_one_too_large_is_refused_u
 // mutant "forward-carries-no-files": draft_files.rs `forward`, `for row in forward_attachments(id.clone(), original) { ctx.draft_file_insert(&row)?; }` -> `for _ in [0u8; 0] {}` (red: the draft lists nothing)
 // mutant "forwarded-file-never-fetched": draft_files.rs `stored_bytes`, the server fetch replaced by `Err(fail("off".into()))` (red: the send fails in words, nothing reaches SMTP)
 
+/// Unit A2 (ruling A2.5): a forward of a kept file whose row names the data folder of an EARLIER install (an iPhone's app folder moves at each
+/// install) reads the file that sits at the same tail `attachments/<key>/<file>` under the CURRENT data folder, and does not take the server's
+/// copy. The device's copy holds other bytes than the server's, so the message SMTP got shows which one was read. Made-up files only.
+/// Red on 9d240f9c8: `stored_attachment` handed `stored_bytes` the raw old path, the read failed and the whole message came from the server.
+#[test]
+fn a_forward_reads_a_kept_file_moved_with_the_data_folder_and_not_the_servers_copy() {
+    let on_server = b"%PDF the quote, as the server holds it".to_vec();
+    let on_device = b"%PDF the quote, kept on this device".to_vec();
+    let plan = binary(1024, 5);
+    let r = rig(vec![original_with_files(&on_server, &plan)]);
+    let store = r.core.store();
+    let s = store.clone();
+    wait_until("the original is stored", || s.write(|c| Ok(c.tx.query_row("SELECT id FROM message WHERE subject = 'The quote and the plan'", [], |r| r.get::<_, String>(0)).ok())).unwrap().is_some());
+    let mid = store.write(|c| Ok(c.tx.query_row("SELECT id FROM message WHERE subject = 'The quote and the plan'", [], |r| r.get::<_, String>(0))?)).unwrap();
+    assert!(r.core.settle_bodies(WAIT));
+    // the row as an earlier install left it: an absolute path under a data folder that is gone; the file at the same tail under today's folder
+    let tail = Path::new("attachments").join("0123456789abcdef").join("000-quote.pdf");
+    let earlier = r.files.path().join("gone-install").join(&tail).to_string_lossy().into_owned();
+    let now = r._db.path().join(&tail);
+    std::fs::create_dir_all(now.parent().unwrap()).unwrap();
+    std::fs::write(&now, &on_device).unwrap();
+    let (m, qlen) = (mid.clone(), on_device.len() as i64);
+    store.write(move |c| {
+        c.tx.execute("DELETE FROM attachment WHERE message_id = ?1", [&m])?;
+        c.tx.execute("INSERT INTO attachment (id, message_id, file_name, mime_type, size_bytes, local_path) VALUES ('a1', ?1, 'quote.pdf', 'application/pdf', ?2, ?3)", rusqlite::params![m, qlen, earlier])?;
+        Ok(())
+    }).unwrap();
+    let draft = r.core.run(Command::Forward { message_id: mid.clone() }).expect("forward").created_id.unwrap();
+    let (rows, _) = listed(&r.core, &format!("draft/{draft}/attachments"));
+    assert_eq!(rows.iter().map(|x| (x.0.as_str(), x.1.as_str())).collect::<Vec<_>>(), vec![("quote.pdf", "ready")], "the moved file is on this device");
+    let (subject, body): (String, String) = { let d = draft.clone(); store.write(move |c| Ok(c.tx.query_row("SELECT subject, body FROM draft WHERE id = ?1", [&d], |r| Ok((r.get(0)?, r.get(1)?)))?)).unwrap() };
+    r.core.run(Command::UpdateDraft { draft_id: draft.clone(), from_account_id: None, to: vec!["boss@example.test".into()], cc: vec![], bcc: vec![], subject, body }).expect("a recipient");
+    send_now(&r.core, &draft);
+    let got = r.smtp.received();
+    assert_eq!(got.len(), 1, "{:?}", r.core.outbox().iter().map(|e| format!("{:?}", e.state)).collect::<Vec<_>>());
+    assert_eq!(send::part_bytes(got[0].data.as_bytes(), "quote.pdf", 0), Some(on_device), "the device's copy went, not the server's");
+    let here: serde_json::Value = serde_json::from_str(&r.core.state("attachment/a1/local".into()).expect("attachment/<id>/local is served")).unwrap();
+    assert_eq!(here["path"].as_str(), Some(&*now.to_string_lossy()), "attachment/<id>/local names the moved file");
+}
+
 // ---------------------------------------------------------------- 5. a removed file is not sent
 
 #[test]

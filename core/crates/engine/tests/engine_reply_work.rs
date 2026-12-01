@@ -335,7 +335,7 @@ fn the_messages_the_imap_sync_stores_go_through_the_auto_use_and_the_mail_is_a_s
     // the mail itself is a source: the INBOX tile, switched on, is searched by the word index
     wait_until("the INBOX tile", || val(&core, "reply/sources")["accounts"].as_array().is_some_and(|a| a.iter().any(|c| c["folders"].as_array().is_some_and(|f| f.iter().any(|t| t["source"]["folder"] == "INBOX")))));
     run(&core, Command::SetReplySourceEnabled { source: ReplySourceRef::MailFolder { account_id: account.clone(), folder: "INBOX".into() }, enabled: true });
-    // the indexer embeds every chunk too (the test's meaning model) at the background priority: on a loaded machine that takes longer than 20 s
+    // the indexer embeds every chunk too (the test's meaning model) at a low priority: on a loaded machine that takes longer than 20 s
     // Wait for what retrieval needs, read from the store: every INBOX body cut into chunks and embedded (`indexed`), then the word index committed.
     // NOT `settle_index` alone: it can answer "idle" in the gap between the indexer taking a job and marking itself busy (indexer.rs, next_job/run),
     // which a loaded machine widens: the draft then ran before anything was indexed. Calm load: under 2 s (docs/lanes/reply-engine.md, round 8).

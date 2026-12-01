@@ -46,9 +46,25 @@ impl ReqwestHttp {
     }
 }
 
+/// A rustls error anywhere in the error's chain that refuses the server's certificate (inside an io::Error too: its own
+/// `source()` skips the error it wraps, so each io::Error is opened by `get_ref`).
+fn refused_certificate(e: &reqwest::Error) -> bool {
+    let mut at: Option<&(dyn std::error::Error + 'static)> = Some(e);
+    while let Some(err) = at {
+        if err.downcast_ref::<rustls::Error>().is_some_and(crate::adapters::tls_probe::is_certificate_error) { return true; }
+        let wrapped = err.downcast_ref::<std::io::Error>().and_then(|io| io.get_ref()).and_then(|i| i.downcast_ref::<rustls::Error>());
+        if wrapped.is_some_and(crate::adapters::tls_probe::is_certificate_error) { return true; }
+        at = err.source();
+    }
+    false
+}
+
 fn net_error(e: reqwest::Error) -> NetError {
     let chain = format!("{e:?}");
-    if e.is_timeout() {
+    if refused_certificate(&e) {
+        // before is_connect: a refused certificate fails the connect too (it was Refused before detect-ios; every step misses on both)
+        NetError::TlsCertificate(chain)
+    } else if e.is_timeout() {
         NetError::Timeout
     } else if e.is_connect() && (chain.contains("dns error") || chain.contains("failed to lookup")) {
         NetError::HostNotFound

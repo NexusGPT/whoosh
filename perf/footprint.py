@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Footprint gate (owner 2026-11-08 14:46, "beware of app speed and heavyness on ram and CPU"): memory, CPU and launch of the rig copy,
+"""Footprint gate (owner 2026-11-08 14:46): memory, CPU and launch of the rig copy,
 each against a ledger budget (docs/CONSTANTS.md). The embedding model must load on the first meaning search and leave when idle.
 
   python3 perf/footprint.py <App.app> [--weights DIR] [--measure footprint|rss] [--unload-s N] [--mutant launch|keep]   the real gate (about 7 minutes)
@@ -12,7 +12,7 @@ The real gate launches the rig copy once through scripts/launch-one.sh on the fi
   2. resident memory (ps rss, summed over the rig copy's processes) IDLE_S after the first frame, at idle, no search done   RSS_IDLE_MAX_MB
   3. CPU of the rig copy averaged over the next CPU_S seconds, still idle, no sync (the fixture core has none)           CPU_IDLE_MAX_PCT
   4. resident memory right after a driven meaning search (the model is loaded)                                          RSS_MODEL_MAX_MB
-  5. resident memory EMBED_IDLE_UNLOAD_S + 5 s later (the model is unloaded)                                            RSS_IDLE_MAX_MB
+  5. resident memory EMBED_IDLE_UNLOAD_S + 5 s after the copy's last work (the model is unloaded)                                            RSS_IDLE_MAX_MB
 "The model is loaded" is read off check 4: the memory after the search must exceed RSS_IDLE_MAX_MB, the ledger's own line between "no model"
 and "model"; else the model never loaded (no weights, or the search never reached it) and checks 4 and 5 are NOT JUDGED, never a pass.
 A refusal before the launch, and NOT JUDGED rows, follow perf/launch.py: the machine load above PERF_LOAD_MAX gives no verdict; the end-of-run load
@@ -50,6 +50,10 @@ SEARCH_WAIT_S = 240     # the first search loads the model; a slow disk or a loa
 MIN_UNLOAD_S = 15       # the shortest test-only unload wait: the model must still be loaded when the loaded-model reading is taken
 FIXTURE_LOAD_WAIT_S = 180   # the longest the large fixture may take to load before the run is judged not the one asked for
 SETTLE_S = 3            # after the first results, before reading the memory of the loaded model
+# The model unloads EMBED_IDLE_UNLOAD_S after its LAST use, and the copy goes on embedding after the first results. The unload wait starts when
+# the copy's CPU stayed under QUIET_CPU_PCT for QUIET_S (17 Nov 2026: started at the first results, main208 read 900 MB in one run and 128 MB in
+# another). TAIL_MAX_S bounds the wait for that quiet; a copy that never goes quiet is read as it is, and the output says so.
+QUIET_S, QUIET_CPU_PCT, TAIL_MAX_S = 10, 5.0, 240
 
 
 # ---------------------------------------------------------------- stamp, load, rows
@@ -281,6 +285,23 @@ class Run:
         self.connect, self.timeouts, self.guard_windows, self.fixture, self.late_fixture = connect, 0, False, None, None
         self.ctl, self.meter, self.idle_s, self.cpu_s, self.unload_s, self.query, self.margin_s, self.measure = connect(), meter, idle_s, cpu_s, unload_s, query, margin_s, measure
         self.samples, self.t0, self.m = [], time.monotonic(), {}
+        self.quiet_s = QUIET_S
+
+    def wait_quiet(self, phase):
+        """(when the copy stopped working, whether it did): the start of the first stretch of `quiet_s` seconds with its CPU under QUIET_CPU_PCT.
+        Never quiet within TAIL_MAX_S: (now, False)."""
+        step = min(SAMPLE_S, self.quiet_s)
+        t_busy, end = time.monotonic(), time.monotonic() + TAIL_MAX_S
+        cpu0, w0 = self.read(phase)[1], time.monotonic()
+        while time.monotonic() < end:
+            time.sleep(step)
+            cpu1, w1 = self.read(phase)[1], time.monotonic()
+            if (cpu1 - cpu0) / max(1e-6, w1 - w0) * 100.0 >= QUIET_CPU_PCT:
+                t_busy = w1
+            elif w1 - t_busy >= self.quiet_s:
+                return t_busy, True
+            cpu0, w0 = cpu1, w1
+        return time.monotonic(), False
 
     def read(self, phase):
         r = self.meter.read()
@@ -366,7 +387,9 @@ class Run:
             self.load_fixture(self.late_fixture)
             self.wait(SAMPLE_S, "fixture-late")
             m["footprint_model_plus_fixture"] = self.samples[-1]["footprint_mb" if self.measure == "footprint" else "rss_mb"]
-        self.wait(max(0.0, self.unload_s + self.margin_s - (time.monotonic() - t_found)), "unload-wait")
+        t_quiet, went_quiet = self.wait_quiet("embed-tail")     # the model's last use, never the first results
+        m["embed_tail_s"], m["went_quiet"], m["t_quiet"] = t_quiet - t_found, went_quiet, t_quiet - self.t0
+        self.wait(max(0.0, self.unload_s + self.margin_s - (time.monotonic() - t_quiet)), "unload-wait")
         m["rss_unloaded"] = self.read("unloaded")[0]
         return m
 
@@ -414,11 +437,15 @@ def inside(argv):
         print("footprint: info, not judged: fixture %s loaded AFTER the search (model resident): %.0f MB with the model and the fixture together (load took %.1f s); the unloaded row above holds the fixture and no model; an UPPER BOUND, the fixture core keeps its mail in memory" % (m["fixture"], m["footprint_model_plus_fixture"], m.get("fixture_load_s", float("nan"))))
     elif "fixture" in m:
         print("footprint: info, not judged: fixture %s: memory at first frame %.0f MB, %.0f MB right after it loaded (load took %.1f s); this fixture holds its mail in memory, so every figure here is an UPPER BOUND for a real core" % (m["fixture"], m["footprint_first_frame"], m.get("footprint_after_fixture", float("nan")), m.get("fixture_load_s", float("nan"))))
-    early = [x for x in run.samples if x["phase"] == "unload-wait" and "t_found" in m and x["t"] < m["t_found"] + unload_s - SAMPLE_S]
+    if "embed_tail_s" in m:
+        print("footprint: info, not judged: the copy went on working %.0f s after the first results (%s); the unload wait of %d + %d s starts there" % (
+            m["embed_tail_s"], "its CPU then stayed under %.0f %% for %d s" % (QUIET_CPU_PCT, run.quiet_s) if m.get("went_quiet") else "it NEVER went quiet within %d s: the unloaded reading below is of a working copy" % TAIL_MAX_S,
+            unload_s, UNLOAD_MARGIN_S))
+    early = [x for x in run.samples if x["phase"] == "unload-wait" and "t_found" in m and x["t"] < m.get("t_quiet", m["t_found"]) + unload_s - SAMPLE_S]
     if early:
         key = "footprint_mb" if measure == "footprint" else "rss_mb"
         low = min(x[key] for x in early)
-        print("footprint: info, not judged: lowest memory BEFORE the unload deadline (%d s after the results) %.0f MB%s" % (
+        print("footprint: info, not judged: lowest memory BEFORE the unload deadline (%d s after the copy's last work) %.0f MB%s" % (
             unload_s, low, "; it is already under RSS_IDLE_MAX_MB, so the drop is not the idle unload and the 'model unloaded' row cannot show it" if low < const("RSS_IDLE_MAX_MB") else ""))
     if "search_s" in m:
         print("footprint: info, not judged: the first meaning search returned its results after %.1f s; %d control-socket reads timed out meanwhile (the app's main thread was busy loading the model)" % (m["search_s"], run.timeouts))
@@ -566,6 +593,7 @@ def fake(argv):
             time.sleep(0.1)
         os.environ["WHOOSH_SOCKET_DIR"] = d
         run = Run(lambda: Ctl().connect(), Meter(pid=p.pid), 4, 4, unload, "fake query", 2, "footprint")
+        run.quiet_s = 2
         print("footprint: DRY RUN against a fake process (pid %d), memory figure: footprint, mutant %s: idle %d s, CPU window %d s, unload %d s + %d s" % (p.pid, mutant, 4, 4, unload, 2))
         m = run.go()
         rows = judge(m, os.getloadavg()[0])

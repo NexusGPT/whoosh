@@ -47,13 +47,30 @@ struct FlowCardShell<Content: View>: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("\(LabelGeo.base).flow.\(key)")
     }
 
+    /// The note under the card's title. With a door (the card cannot do its work until a setup step is taken: the decision model's weights,
+    /// Apple Intelligence, the Decisions choice) it is the missing-setup mark of the rest of the app (design W1, SPEC A128): the amber dot, the
+    /// sentence in the warn colour, and the amber button that fixes it, on its own line (the inspector is narrow and the sentence may wrap).
+    /// Without a door it stays a grey note. The ids are the same in both looks.
     @ViewBuilder private var noteLine: some View {
         if let note {
-            Text(note).whooshText(WhooshTypography.subhead).foregroundStyle(WhooshPalette.secondaryLabel).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("\(LabelGeo.base).flow.\(key).note").whooshAx(LabelGeo.free("\(key).note"))
             if let door {
-                Button(action: door.run) { Text(door.title).whooshText(WhooshTypography.subhead, emphasized: true).foregroundStyle(WhooshPalette.accent) }
-                    .buttonStyle(.plain).accessibilityIdentifier("\(LabelGeo.base).flow.\(key).door")
+                VStack(alignment: .leading, spacing: WhooshSpacing.s6) {
+                    HStack(alignment: .firstTextBaseline, spacing: WhooshSpacing.s8) {
+                        Circle().fill(WhooshPalette.warning).frame(width: 7, height: 7)
+                            .background(Circle().fill(WhooshPalette.warning.opacity(0.24)).frame(width: 13, height: 13))
+                            .frame(width: 13, height: 13).accessibilityHidden(true)
+                            .whooshAx(LabelGeo.free("\(key).mark"))
+                        Text(note).whooshText(WhooshTypography.subhead).foregroundStyle(WhooshPalette.warning).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("\(LabelGeo.base).flow.\(key).note").whooshAx(LabelGeo.free("\(key).note"))
+                    }
+                    AISetupButton(title: door.title, amber: true, action: door.run)
+                        .accessibilityIdentifier("\(LabelGeo.base).flow.\(key).door")
+                        .padding(.leading, 13 + WhooshSpacing.s8)      // under the sentence, not under the dot
+                }
+                .padding(.top, WhooshSpacing.s2)
+            } else {
+                Text(note).whooshText(WhooshTypography.subhead).foregroundStyle(WhooshPalette.secondaryLabel).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("\(LabelGeo.base).flow.\(key).note").whooshAx(LabelGeo.free("\(key).note"))
             }
         }
     }

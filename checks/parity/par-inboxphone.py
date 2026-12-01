@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Parity: iPhone inbox, customisable swipe buttons and pull to refresh (plan todo par-inboxphone).
+"""Parity: iPhone inbox, pull to refresh (plan todo par-inboxphone). The swipe picks are Settings › Swipes (screen 64), the settings
+part's page with its own ids and check (lead's ruling of 19 Nov, round 2): their doors and cases left this file.
 
 Drives the RUNNING iPhone app over the control socket ($WHOOSH_SOCKET_DIR, docs/CONTROL-SOCKET.md) through journeys/lib,
 the same harness as checks/inboxphone-check.py. Expected values come from the fixture and the board defaults
-(swipe right archives, swipe left snoozes: docs/design/boards/iphone-layout-3/mail-26), never from a built screen.
+(docs/design/boards/iphone-layout-3/mail-26), never from a built screen.
 Run: sh scripts/launch-one.sh <iphone-bundle> -- --fixture-core sh -c 'WHOOSH_SOCKET_DIR="$D" python3 checks/parity/par-inboxphone.py'
 Self-test: python3 checks/parity/par-inboxphone.py --selftest   (the stand-in socket of checks/inboxphone-check.py: every case passes on it and goes RED on its mutant)
 Prints a line per case, then the MUTANTS table then 'N checks, F failed, U not judged'; exit 1 when F > 0 or U > 0.
@@ -14,14 +15,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "journeys"))
-from lib.harness import run_journey, print_cases                                 # noqa: E402
+from lib.harness import run_journey, print_cases, print_model_cases, declared_mutants, Journey   # noqa: E402
+from lib.ctl import Unreadable                                                  # noqa: E402
 from lib.fixture import ROWS                                                    # noqa: E402
 
 ID = "par-inboxphone"
-TITLE = "iPhone inbox: customisable swipe buttons, pull to refresh"
+TITLE = "iPhone inbox: pull to refresh"
 TARGET = "LOCAL"
-VISIBLE_OUTCOME = "the owner picks what each swipe does and the rows follow the pick; a pull reads the mail again and keeps the rows on screen"
-FAILING = "acc-18"
+VISIBLE_OUTCOME = "a pull reads the mail again and keeps the rows on screen"
 
 
 def why_not_driven():
@@ -41,51 +42,80 @@ def drive(j):
     if j.ctl is None and why_not_driven():
         j.notes.append("could-not-drive: " + why_not_driven())
     L = "iphone-inbox.list"
-    ids = lambda: [r["id"] for r in s.ctl.rows(L)]
-    setting = lambda k: s.ctl.rows("iphone-inbox.swipe-settings")[0][k]
-    s = j.step("par-inboxphone-swipe", "Customisable swipe buttons")
-    s.expect("default-leading-archives", lambda: setting("leading"), "archive")
-    s.expect("default-trailing-snoozes", lambda: setting("trailing"), "snooze")
-    s.click("iphone-inbox.swipe-settings.leading.pin")
-    s.expect("pick-is-kept", lambda: setting("leading"), "pin")
-    s.expect("rows-follow-the-pick", lambda: {r["swipe_leading"] for r in s.ctl.rows(L)}, {"pin"})
-    k = [i for i, m in enumerate(ROWS) if not m["pinned"] and m["account"] != FAILING][0]
-    target = ROWS[k]["id"]
-    s.click("iphone-inbox.list.row.%d.swipe-leading" % k)
-    s.expect("leading-swipe-pins", lambda: s.ctl.core("pin/%s" % target), True)
-    s.expect("pinned-row-stays", lambda: target in ids(), True)
-    s.click("iphone-inbox.swipe-settings.leading.archive")
-    s.expect("pick-restored", lambda: setting("leading"), "archive")
     r = j.step("par-inboxphone-refresh", "Pull to refresh")
+    ids = lambda: [x["id"] for x in r.ctl.rows(L)]
     before = {}
     r.expect("rows-before-refresh", lambda: before.setdefault("ids", ids()) is not None, True)
-    r.expect("stamp-before", lambda: before.setdefault("t", s.ctl.rows("iphone-inbox.refresh")[0]["refreshed_at"]) is not None, True)
+    r.expect("stamp-before", lambda: before.setdefault("t", r.ctl.rows("iphone-inbox.refresh")[0]["refreshed_at"]) is not None, True)
     r.click("iphone-inbox.list.refresh")
-    r.expect("refresh-reads-again", lambda: s.ctl.rows("iphone-inbox.refresh")[0]["refreshed_at"] > before["t"], True)
+    r.expect("refresh-reads-again", lambda: r.ctl.rows("iphone-inbox.refresh")[0]["refreshed_at"] > before["t"], True)
     r.expect("refresh-keeps-the-rows", lambda: ids() == before["ids"], True)
 
 
 # MUTANTS: per check, the mutation of the app that must turn it red.
-# par-inboxphone-swipe/default-leading-archives | swipe right does something other than archive by default
-# par-inboxphone-swipe/default-trailing-snoozes | swipe left does something other than snooze by default
-# par-inboxphone-swipe/pick-is-kept | the leading pick is not stored
-# par-inboxphone-swipe/rows-follow-the-pick | the rows keep the default swipe after a new pick
-# par-inboxphone-swipe/leading-swipe-pins | the leading swipe still archives after picking Pin
-# par-inboxphone-swipe/pinned-row-stays | a pin removes the row
-# par-inboxphone-swipe/pick-restored | the pick cannot be set back to Archive
 # par-inboxphone-refresh/rows-before-refresh | the list region is not registered
 # par-inboxphone-refresh/stamp-before | the refresh region is not registered
 # par-inboxphone-refresh/refresh-reads-again | pull to refresh does nothing
 # par-inboxphone-refresh/refresh-keeps-the-rows | a refresh blanks or reorders the list
 
 
+class ParModel:
+    """The stand-in phone for this check (written from the board and the fixture, never from the app's reply). One mutant per declared label;
+    checks/inboxphone-check.py has its own stand-in for screens 9 to 15."""
+    LIST = "iphone-inbox.list"
+
+    def __init__(self, mut=()):
+        self.mut, self.stamp = set(mut), 1000
+
+    def has(self, label):
+        return label in self.mut
+
+    def close(self):
+        pass
+
+    def rows(self, ax):
+        if ax == self.LIST:
+            if self.has("par-inboxphone-refresh/rows-before-refresh"):
+                return [{"ax": ax}]
+            out = [{"ax": "%s.row.%d" % (ax, i), "id": m["id"]} for i, m in enumerate(ROWS)]
+            if self.has("par-inboxphone-refresh/refresh-keeps-the-rows") and self.stamp > 1000:
+                out.reverse()
+            return out
+        if ax == "iphone-inbox.refresh":
+            return [{"ax": ax}] if self.has("par-inboxphone-refresh/stamp-before") else [{"ax": ax, "refreshed_at": self.stamp}]
+        raise Unreadable("rows %s: not modelled" % ax)
+
+    def click(self, ax):
+        if ax == "iphone-inbox.list.refresh":
+            if not self.has("par-inboxphone-refresh/refresh-reads-again"):
+                self.stamp += 1
+            return
+        raise Unreadable("click %s: no control" % ax)
+
+
 def selftest(path):
-    """The clean stand-in is green on every case and each declared mutant turns its own case red (the model lives in checks/inboxphone-check.py)."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("inboxphone_check", os.path.join(ROOT, "checks", "inboxphone-check.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.selftest_run(path, drive_fn=drive, jid=ID, prefix="par-inboxphone")
+    """The clean stand-in is green on every case and each declared mutant turns its own case red."""
+    labels = declared_mutants(path)
+    def run(mut):
+        j = Journey(ID, ParModel(mut))
+        drive(j)
+        cs = j.checks()
+        return {c.label for c in cs if c.state != "pass"}, {c.label for c in cs}, cs, {c.label for c in cs if c.state == "fail"}
+    bad, seen, cs, _ = run(())
+    print_model_cases(cs)
+    print("| check | mutant (declared) | seen red |")
+    print("|---|---|---|")
+    missed = []
+    for label in labels:
+        red = label in run((label,))[3]     # a mutant is seen red only by a FAIL on its own case, never by a case not judged
+        print("| %s | the model carries this mutant | %s |" % (label, "RED on this case" if red else "NOT RED"))
+        if not red:
+            missed.append(label)
+    stray = sorted(seen - set(labels))
+    print("%d mutants, %d not seen red; %d clean failures, %d cases without a mutant" % (len(labels), len(missed), len(bad), len(stray)))
+    f = len(missed) + len(bad) + len(stray)
+    print("%d checks, %d failed, 0 not judged" % (len(labels) + len(seen), f))
+    return 0 if f == 0 else 1
 
 
 def main():

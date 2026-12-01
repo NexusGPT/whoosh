@@ -1,0 +1,4 @@
+# The opened Duo's two panes (duopanes-o1, -feet, -o2, -keep, -space, -reset). Its cases need a space wide enough for two panes AND the
+# system's column at the trailing edge, as the device: the lead runs it with RIG_SPACE=951x669 RIG_BAR_EDGE=trailing (lead, 20 Nov); in the
+# phone's space every case reads NOT JUDGED with the space it read, and without the edge the column case reads NOT JUDGED.
+duopanes|p|python3 checks/duopanes-check.py

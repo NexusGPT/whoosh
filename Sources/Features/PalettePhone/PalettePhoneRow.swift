@@ -5,10 +5,12 @@ import SwiftUI
 struct PalettePhoneRow: View {
     let item: PalettePhoneItem
     let index: Int
+    /// the ax part: `iphone-palette.<part>.<index>` (the commands' `results`, the account picker's `move`)
+    var part = "results"
     var onTap: () -> Void
 
     var body: some View {
-        Button(action: onTap) {
+        Button(action: { if PhoneLinePress.allowed() { onTap() } }) {
             HStack(spacing: WhooshSpacing.s12) {
                 tile
                 VStack(alignment: .leading, spacing: 0) {
@@ -25,12 +27,12 @@ struct PalettePhoneRow: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("iphone-palette.results.\(index)")
+        .accessibilityIdentifier("iphone-palette.\(part).\(index)")
     }
 
     @ViewBuilder private var tile: some View {
         if let id = item.accountId {
-            PhoneTile(account: PhoneAccounts.of(id, in: AppModel.shared), small: true)
+            PhoneAccountMark(account: PhoneAccounts.of(id, in: AppModel.shared))
         } else {
             Image(systemName: item.symbol)
                 .font(.system(size: PhoneMetrics.tileGlyphSmall, weight: .regular))

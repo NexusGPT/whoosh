@@ -255,7 +255,7 @@ fn preview_and_apply_send_nothing_without_the_owners_consent_and_with_rules_only
     assert!(listener.accept().is_err(), "nothing connected with rules only");
 }
 
-/// The owner's budget: "The objective is <50ms for any operation". The rules-only preview on 20 mails of a 2,000-mail store, PRINTED, and failing over 50 ms. The first
+/// The owner's budget: [words not kept]. The rules-only preview on 20 mails of a 2,000-mail store, PRINTED, and failing over 50 ms. The first
 /// run is the one the owner's click gets (nothing warm), so it is the one judged; four more are printed beside it. A preview WITH a model is bounded by the model's
 /// own time (DECISION_PREVIEW_MS) and the page shows progress: it is not judged by this test.
 #[test]

@@ -1,6 +1,9 @@
 import Foundation
 import UserNotifications
 import Intents
+#if os(iOS)
+import UIKit
+#endif
 
 /// The real notification poster. It only works inside an app bundle: a bare test process has no notification
 /// centre, so `current()` is never called there (the tests use a fake poster and never reach this type).
@@ -60,10 +63,37 @@ public final class NotificationTapDelegate: NSObject, UNUserNotificationCenterDe
 
     public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier
-        // only the mail's id crosses to the main actor (a String): the notice's own dictionary is not sendable
-        guard let id = NotificationTap.messageId(from: response.notification.request.content.userInfo) else { return }
-        await MainActor.run { _ = NotificationTap.handle(actionIdentifier: action, userInfo: NotificationTap.userInfo(messageId: id)) }
+        let info = response.notification.request.content.userInfo
+        // only Strings cross to the main actor: the notice's own dictionary is not sendable
+        #if os(iOS)
+        // unit N1d: a failed send's Retry carries an outbox id and no mail; a tap on a notice that names no mail lands by its own key
+        do {   // N1d fix: its own scope, so `account` here never meets the build's `let account` below (the phone's compile error, SystemPorts.swift:75)
+        let outbox = info[NoticeIDs.outboxKey] as? String, account = info[NoticeIDs.accountKey] as? String, open = info[NoticeIDs.openKey] as? String
+        if action == NoticeIDs.retry, let outbox { return await NoticeActionRunner.retry(outboxId: outbox) }
+        if action == UNNotificationDefaultActionIdentifier, NotificationTap.messageId(from: info) == nil { await MainActor.run { NoticeActionRunner.openFromNotice(account: account, open: open) }; return }
+        }
+        #endif
+        guard let id = NotificationTap.messageId(from: info) else { return }
+        let account = info[NoticeIDs.accountKey] as? String
+        let thread = info[NoticeIDs.threadKey] as? String
+        let code = info[NoticeIDs.codeKey] as? String
+        let typed = (response as? UNTextInputNotificationResponse)?.userText
+        await MainActor.run {
+            if action == UNNotificationDefaultActionIdentifier {
+                _ = NotificationTap.handle(actionIdentifier: action, userInfo: NotificationTap.userInfo(messageId: id))
+            } else {
+                // Done, Snooze, Reply and Copy run in the core and never open the app (notices part: NoticeActionRunner)
+                NoticeActionRunner.runFromNotice(action, messageId: id, accountId: account, threadId: thread, code: code, text: typed)
+            }
+        }
     }
+
+    #if os(iOS)
+    /// unit N1a: the system's own line "Whoosh Notification Settings" (asked with providesAppNotificationSettings) opens Whoosh's page in the iPhone's Settings.
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } }
+    }
+    #endif
 }
 
 /// Focus through Intents. Without the user's Focus-status permission the answer is "not focused".
@@ -77,7 +107,7 @@ public struct SystemFocusStatus: FocusStatus {
 public struct CoreStateSettings: NotificationSettings {
     private let core: WhooshCore
     public init(core: WhooshCore) { self.core = core }
-    public func isEnabled(accountId: String) -> Bool { flag("notification_setting/\(accountId)/enabled") }
+    public func isEnabled(accountId: String) -> Bool { flag("notification_setting/\(accountId)/enabled") && IntentsFocusStore.shared.allows(accountId: accountId) }
     public func followsFocus() -> Bool { flag("notch_setting/follow_focus") }
     private func flag(_ path: String) -> Bool { core.state(path: path).map { $0.trimmingCharacters(in: .whitespaces) != "false" } ?? true }
 }

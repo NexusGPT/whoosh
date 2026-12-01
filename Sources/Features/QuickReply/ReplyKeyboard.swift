@@ -4,7 +4,7 @@ import AppKit
 
 /// The reply's hold on the keyboard, as a STATE the shell's key monitor honours (never a timer).
 ///
-/// Owner, 13 Nov 07:28: "when hitting "R" I should have cursor INSIDE the ansser, and here I cannot type, it stays on list". The first fix asked
+/// Owner, 13 Nov 07:28: [words not kept]. The first fix asked
 /// SwiftUI for the focus at 0, 80 and 240 ms. On a loaded machine the mail's body (a web view) or the pane's host took the keyboard after the last
 /// ask, and the next letters met no text: lost (the reply check on main124: "456" typed after R, the window's first responder the web view).
 ///

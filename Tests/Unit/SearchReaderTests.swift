@@ -75,8 +75,7 @@ private func result(_ row: InboxRow) -> SearchResult {
 }
 
 // Rewritten for A148 (lane reader-result). It was `enterOnAResultStillLeavesTheSearchAndTheReaderTakesThatMail` and asserted the search closed
-// and the inbox focus moved to the result; the owner rejects that (2026-11-11): "when I go enter on this email , it doesn't open it, it just goes
-// straight to no search". Enter on a result now opens it in the reader with the search and its results kept; the inbox focus does not move.
+// and the inbox focus moved to the result; the owner rejects that (2026-11-11): [words not kept]. Enter on a result now opens it in the reader with the search and its results kept; the inbox focus does not move.
 // broken copy: openResult ends with `leave()` as before (the search closes)
 @MainActor @Test func enterOnAResultOpensThatMailAndKeepsTheResults() throws {
     let m = try app(); let s = landed(m); defer { reset(s); m.surface = "mac-main"; MacShellState.shared.focusedPane = .list }

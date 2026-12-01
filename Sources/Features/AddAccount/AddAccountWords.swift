@@ -38,14 +38,19 @@ enum AddAccountWords {
     static var guideLinkShort: String { Words.text("How to get one") }
     /// SPEC A88: over Whoosh's default Microsoft registration, the way to an organisation's own app ID
     static var useOwnId: String { Words.text("Use your organisation’s own ID") }
+    /// ruling M1: the plain line of a Microsoft account found with Whoosh's own registration in use (the phone's one-key form, the Mac's refusal)
+    static var microsoftSignInPage: String { Words.text("Microsoft no longer accepts passwords for mail. Sign in on Microsoft’s page.") }
 
-    // SPEC A87 (owner 14:38 "what does that mean btw ?"): one plain sentence per known refusal cause; the server's own text sits behind Details
+    // SPEC A87 (owner 14:38): one plain sentence per known refusal cause; the server's own text sits behind Details
     static var detailsShow: String { Words.text("Details") }
     static var detailsHide: String { Words.text("Hide details") }
     /// Total over the contract's causes: a new cause is a build error, never a silent default.
     static func causeSentence(_ c: RefusalCause) -> String {
         switch c {
-        case .basicAuthDisabled: return Words.text("Microsoft no longer accepts passwords for mail. Sign in with your organisation’s app ID below.")
+        // ruling M1 (24 Nov): with Whoosh's own registration shipped no app ID is asked for, and a sentence saying "below" may stand only
+        // above what it names: the neutral sentence then (the shipped constant: read on any actor)
+        case .basicAuthDisabled: return DefaultSignInClients.microsoft != nil ? microsoftSignInPage
+            : Words.text("Microsoft no longer accepts passwords for mail. Sign in with your organisation’s app ID below.")
         case .badPassword: return Words.text("The password was refused.")
         case .hostUnreachable: return Words.text("The server did not answer.")
         case .tlsFailed: return Words.text("The secure connection failed.")

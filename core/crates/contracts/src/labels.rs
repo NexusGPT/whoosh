@@ -1,5 +1,4 @@
-//! Nested labels (owner, 2026-11-07: "labelling and sublabelling (e.g., client>Provanta) and
-//! sub-sub-labelling (up to like 3-5 levels)"). A label is named by its PATH: the names from the
+//! Nested labels (owner, 2026-11-07). A label is named by its PATH: the names from the
 //! root down, joined by " > ". Depth = the number of names, 1..=LABEL_DEPTH_MAX.
 use crate::{constants::LABEL_DEPTH_MAX, CoreError};
 

@@ -797,6 +797,13 @@ typedef void (*UniffiCallbackInterfaceWhooshCoreMethod52)(uint64_t, uint64_t, vo
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_WHOOSH_CORE_METHOD53
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_WHOOSH_CORE_METHOD53
+typedef void (*UniffiCallbackInterfaceWhooshCoreMethod53)(uint64_t, RustBuffer, RustBuffer* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_ATTACHMENT_IMAGE_READER
 #define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_ATTACHMENT_IMAGE_READER
 typedef struct UniffiVTableCallbackInterfaceAttachmentImageReader {
@@ -969,6 +976,7 @@ typedef struct UniffiVTableCallbackInterfaceWhooshCore {
     UniffiCallbackInterfaceWhooshCoreMethod50 _Nonnull syncStates;
     UniffiCallbackInterfaceWhooshCoreMethod51 _Nonnull subscribe;
     UniffiCallbackInterfaceWhooshCoreMethod52 _Nonnull unsubscribe;
+    UniffiCallbackInterfaceWhooshCoreMethod53 _Nonnull checkServerNow;
     UniffiCallbackInterfaceFree _Nonnull uniffiFree;
 } UniffiVTableCallbackInterfaceWhooshCore;
 
@@ -1571,6 +1579,11 @@ uint64_t uniffi_contracts_fn_method_whooshcore_subscribe(void*_Nonnull ptr, Rust
 #ifndef UNIFFI_FFIDEF_UNIFFI_CONTRACTS_FN_METHOD_WHOOSHCORE_UNSUBSCRIBE
 #define UNIFFI_FFIDEF_UNIFFI_CONTRACTS_FN_METHOD_WHOOSHCORE_UNSUBSCRIBE
 void uniffi_contracts_fn_method_whooshcore_unsubscribe(void*_Nonnull ptr, uint64_t subscription, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CONTRACTS_FN_METHOD_WHOOSHCORE_CHECK_SERVER_NOW
+#define UNIFFI_FFIDEF_UNIFFI_CONTRACTS_FN_METHOD_WHOOSHCORE_CHECK_SERVER_NOW
+RustBuffer uniffi_contracts_fn_method_whooshcore_check_server_now(void*_Nonnull ptr, RustBuffer account_ids, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CONTRACTS_FN_FUNC_ACCOUNT_REMOVAL_WORDS
@@ -5150,6 +5163,12 @@ uint16_t uniffi_contracts_checksum_method_whooshcore_subscribe(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_CONTRACTS_CHECKSUM_METHOD_WHOOSHCORE_UNSUBSCRIBE
 #define UNIFFI_FFIDEF_UNIFFI_CONTRACTS_CHECKSUM_METHOD_WHOOSHCORE_UNSUBSCRIBE
 uint16_t uniffi_contracts_checksum_method_whooshcore_unsubscribe(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CONTRACTS_CHECKSUM_METHOD_WHOOSHCORE_CHECK_SERVER_NOW
+#define UNIFFI_FFIDEF_UNIFFI_CONTRACTS_CHECKSUM_METHOD_WHOOSHCORE_CHECK_SERVER_NOW
+uint16_t uniffi_contracts_checksum_method_whooshcore_check_server_now(void
     
 );
 #endif

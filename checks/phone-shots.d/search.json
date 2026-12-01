@@ -1,0 +1,345 @@
+[
+ {
+  "screen": "iphone-search",
+  "state": "offers",
+  "caption": "Screen 19 · Typed letters: the offers above the field (the drawing adds the results under them; see the pill state)",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "Linea"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "From"
+  ],
+  "absent": [
+   "Results",
+   "Top results",
+   "Matched by words and by meaning, attachments included.",
+   "Primary"
+  ],
+  "drawing": 19,
+  "all": [
+   "Cancel"
+  ],
+  "duo": {
+   "all": [],
+   "must": [
+    "From",
+    "Cancel"
+   ]
+  }
+ },
+ {
+  "screen": "iphone-search",
+  "state": "pill",
+  "caption": "Screen 19 · Typing: the sender pill, the typed words, the offers and the results under them",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "Linea"
+   ],
+   [
+    "click",
+    "iphone-search.suggest.0"
+   ],
+   [
+    "type",
+    "quote q1"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "From",
+   "match"
+  ],
+  "absent": [
+   "Top results",
+   "Matched by words and by meaning, attachments included.",
+   "Primary"
+  ],
+  "drawing": 19,
+  "all": [
+   "Cancel"
+  ],
+  "duo": {
+   "all": []
+  }
+ },
+ {
+  "screen": "iphone-search",
+  "state": "results",
+  "caption": "Screen 20 · The answer: count line, Related and the closed line",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "quote price run"
+   ],
+   [
+    "click",
+    "iphone-search.field.submit"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "matches",
+   "RELATED",
+   "All other mail"
+  ],
+  "absent": [
+   "Cancel",
+   "Results",
+   "Top results",
+   "Primary"
+  ],
+  "drawing": 20,
+  "duo": {
+   "absent": [
+    "Results",
+    "Top results",
+    "Primary"
+   ]
+  }
+ },
+ {
+  "screen": "iphone-search",
+  "state": "no-match",
+  "caption": "Screen 21 · No match: 0 matches and the sentence",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "zxqv"
+   ],
+   [
+    "click",
+    "iphone-search.field.submit"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "No match",
+   "0 matches"
+  ],
+  "absent": [
+   "Nothing matches",
+   "Save",
+   "Primary"
+  ],
+  "drawing": 21,
+  "all": [
+   "No match"
+  ]
+ },
+ {
+  "screen": "iphone-search",
+  "state": "save-sheet",
+  "caption": "Screen 22 · Save as smart folder: the sheet over the list (no toggles: not built, see notes)",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "print run"
+   ],
+   [
+    "click",
+    "iphone-search.save"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "Save as smart folder",
+   "Name the smart folder"
+  ],
+  "absent": [
+   "Show in Mailboxes",
+   "Keep it up to date",
+   "Primary"
+  ],
+  "drawing": 22,
+  "all": [
+   "Save as smart folder",
+   "Name the smart folder"
+  ]
+ },
+ {
+  "screen": "iphone-search",
+  "state": "command",
+  "caption": "Screen 19 · Typed move: the command Move to another account among the results (layout D folds the palette into the field)",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "move"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "Move to another account"
+  ],
+  "absent": [
+   "Results",
+   "Top results",
+   "Primary"
+  ],
+  "drawing": 19,
+  "all": [
+   "Cancel"
+  ],
+  "duo": {
+   "all": []
+  }
+ },
+ {
+  "screen": "iphone-search",
+  "state": "move-list",
+  "caption": "Screen 19 · Move to which account: the accounts and Close (the command's second step)",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "move"
+   ],
+   [
+    "click",
+    "iphone-search.commands.0"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "Move to which account",
+   "Close"
+  ],
+  "absent": [
+   "Results",
+   "Top results",
+   "Primary"
+  ],
+  "drawing": 19,
+  "all": [
+   "Cancel"
+  ],
+  "duo": {
+   "all": []
+  }
+ },
+ {
+  "screen": "iphone-palette",
+  "state": "move",
+  "caption": "The palette: Move to another account among the commands",
+  "steps": [
+   [
+    "click",
+    "iphone-palette.open"
+   ],
+   [
+    "type",
+    "move"
+   ]
+  ],
+  "want": "iphone-palette",
+  "must": [
+   "Move to another account"
+  ],
+  "absent": [
+   "Subject",
+   "Unified",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-search",
+  "state": "no-match-one-account",
+  "drawing": 21,
+  "caption": "Screen 21 · No match with one account picked: the sentence and the key 'Search every account'",
+  "steps": [
+   [
+    "click",
+    "iphone-search.open"
+   ],
+   [
+    "type",
+    "zxqv"
+   ],
+   [
+    "click",
+    "iphone-search.field.submit"
+   ],
+   [
+    "click",
+    "iphone-search.filter"
+   ],
+   [
+    "click",
+    "iphone-search.filter.account"
+   ],
+   [
+    "click",
+    "iphone-search.filter.account.acc-04"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "No match",
+   "Search every account"
+  ],
+  "absent": [
+   "Save",
+   "Primary"
+  ],
+  "duo": {
+   "steps": [
+    [
+     "click",
+     "iphone-search.open"
+    ],
+    [
+     "type",
+     "zxqv"
+    ],
+    [
+     "click",
+     "iphone-search.field.submit"
+    ],
+    [
+     "click",
+     "iphone-search.key.tools.0"
+    ],
+    [
+     "click",
+     "iphone-search.filter.account"
+    ],
+    [
+     "click",
+     "iphone-search.filter.account.acc-04"
+    ]
+   ]
+  },
+  "note": "on the closed Duo the count line draws no Filter key: the column's Filter key is iphone-search.key.tools.0 (SearchPhoneKeys.swift line 29, lane/search 64ced1ea6); the chips use the same ids on both devices. The run is on the Duo when DUO_DISPLAY is set (the `duo` field of an entry replaces its fields then)"
+ }
+]

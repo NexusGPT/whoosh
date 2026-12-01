@@ -3,7 +3,7 @@ import Testing
 @testable import WhooshUI
 
 // SPEC A149: every search result SHOWS why it matched, and the count line says how many mails match.
-// The owner, 2026-11-11: "makes no sense that this match consultant" (a match whose subject and sender do not show the word),
+// The owner, 2026-11-11 (a match whose subject and sender do not show the word),
 // "makes no sense to have 1 match every time" (the line read "1 match · 182 close in meaning").
 // Each test names its one-line broken copy: the line that, changed in the source, turns the test red.
 

@@ -40,8 +40,8 @@ const OLD: [&str; 3] = [
 fn old_rows(c: &Connection) -> Vec<String> { OLD.iter().map(|q| s(c, q)).collect() }
 fn plus(mut v: Vec<String>, names: &[&str]) -> Vec<String> { v.extend(names.iter().map(|x| x.to_string())); v }
 
-/// The tables of the database without the ones a LATER migration adds (0033: notch_alerts, the notch's alert settings): this test judges its own migration.
-fn earlier_tables(c: &rusqlite::Connection) -> Vec<String> { table_names(c).unwrap().into_iter().filter(|t| t != "notch_alerts").collect() }
+/// The tables of the database without the ones a LATER migration adds (0033: notch_alerts, the notch's alert settings; 0034: sent_recipient, unit S1, the lead's ruling S1.3): this test judges its own migration.
+fn earlier_tables(c: &rusqlite::Connection) -> Vec<String> { table_names(c).unwrap().into_iter().filter(|t| t != "notch_alerts" && t != "sent_recipient").collect() } // sent_recipient: unit S1, the lead's ruling S1.3 (24 Nov 2026)
 
 #[test]
 fn a_copy_of_the_version_before_migrates_keeps_every_row_and_names_every_new_column() {

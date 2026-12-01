@@ -6,6 +6,7 @@
 uniffi::setup_scaffolding!("engine");
 
 mod consts;
+pub mod on_device_writer;   // UNIT LM1 S2: the model the shell hands for the Writer's on-demand jobs
 pub mod imap_source;
 pub mod map;
 pub mod reads;
@@ -60,6 +61,7 @@ pub mod thread_summary;
 mod suggest_offers;
 pub mod sign_in;
 pub mod sync;
+mod sync_state;   // root round 16h: sync/<account>/folder/<role>, what the engine holds of one folder (the shared drive's evidence)
 mod unarchive;
 mod unsubscribe;
 mod vip_mark;   // vip-mark: MarkVip, the sender of a message joins or leaves the VIP list

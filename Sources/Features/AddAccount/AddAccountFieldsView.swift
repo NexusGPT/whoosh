@@ -22,7 +22,7 @@ struct AddAccountFieldsView: View {
                 TextField(AddAccountWords.addressPlaceholder, text: Binding(get: { model.address }, set: { typed($0, .address) }))
                     .textFieldStyle(.plain).focused($focus, equals: .address).accessibilityIdentifier("\(AddAccountWords.surface).address")
                     // Return in a field is the card's Return (Continue): a focused text keeps the key, so the card's own binding never saw it
-                    // (owner, 16 Nov 2026 on main203, the quick start: "I cannot press enter").
+                    // (owner, 16 Nov 2026 on main203, the quick start).
                     .onSubmit { _ = model.primaryAction() }
             } trailing: {
                 ZStack { Color.clear.frame(width: AddAccountMetrics.fieldChip, height: AddAccountMetrics.fieldChip); if let k = model.fieldKind { MarkChip(kind: k, diameter: AddAccountMetrics.fieldChip) } }

@@ -1,5 +1,4 @@
-//! Use case: a fact flipped on a message (the person replied, read it, starred it...). Owner, A92 (2026-11-09 17:25): "When the fact
-//! changes (the person replies), the label leaves the message by itself (a re-run on the fact, not on the model)". A140 (2026-11-11):
+//! Use case: a fact flipped on a message (the person replied, read it, starred it...). Owner, A92 (2026-11-09 17:25): [words not kept]. A140 (2026-11-11):
 //! "A fact that flips (the mail is read) is re-read at once for steps 1 and 3 and the mail leaves or joins; the AI is asked again only
 //! for new mail, on Re-run, or the first time a mail passes step 1."
 //!

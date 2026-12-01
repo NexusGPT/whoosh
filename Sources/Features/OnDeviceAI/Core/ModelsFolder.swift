@@ -18,13 +18,17 @@ public enum ModelsFolder {
     /// Where a rig copy may fetch the Laya weights from instead of the real host: `WHOOSH_RIG_LAYA_BASE`, loopback only (127.0.0.1, ::1 or localhost).
     /// A rig copy given any other host gets an address that refuses at once, so nothing leaves the Mac. nil on the owner's copy and when unset.
     public static func rigLayaBase(env: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard CorePlace.current(env: env).rig, let raw = env["WHOOSH_RIG_LAYA_BASE"], !raw.isEmpty else { return nil }
         return loopbackOnly(raw)
+        #else
+        return nil
+        #endif
     }
 
     /// The address a model download may ask. The owner's copy: the address as given. A rig copy (the hidden test copy): the address
     /// only when its host is this Mac (127.0.0.1, ::1, localhost), else an address that refuses at once, so a test copy asks nothing
-    /// outside this Mac whatever a caller passes (owner: "nothing leaves this Mac except the relay"; found 2026-11-11: a rig copy with no
+    /// outside this Mac whatever a caller passes (owner; found 2026-11-11: a rig copy with no
     /// WHOOSH_RIG_LAYA_BASE fell back to the real host for the decision model).
     /// The rule itself is `RigNet.safe` (Sources/CoreBridge/CoreHost.swift), the one definition every Swift caller shares.
     public static func rigSafe(_ url: URL, env: [String: String] = ProcessInfo.processInfo.environment) -> URL {

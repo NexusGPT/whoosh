@@ -96,7 +96,7 @@ pub struct Bodies {
     log: PathBuf,
     sources: Mutex<HashMap<String, Arc<dyn BodySource>>>,
     /// Message ids being downloaded now: a second ask for one of them waits for the first.
-    in_flight: Mutex<HashSet<String>>,
+    pub(crate) in_flight: Mutex<HashSet<String>>,   // F3.12: the automatic fetch reads it (attachment_auto.rs `one`)
     failed: Mutex<HashMap<String, Failed>>,
     prefetch: Mutex<HashMap<String, Prefetch>>,
     /// The hidden test copy's mutant `body-fetch-sync`: `RustCore::body` waits for the download on the caller's thread.
@@ -342,7 +342,7 @@ impl Bodies {
         let archived = self.store.message(id).ok().flatten().is_some_and(|m| m.archived);
         lock(&self.failed).remove(id);
         if archived { return false; }
-        let gone = self.store.delete_messages(vec![id.to_string()]).unwrap_or(0) > 0;
+        let gone = self.store.delete_messages(vec![id.to_string()]).unwrap_or(0) > 0; if gone { crate::draft_files::download::auto::mails_left(&self.store, &[id.to_string()], &self.log); }   // F3.11: its files leave with it (the tap's too)
         let line = format!("body {id}: the server no longer lists UID {uid} in {folder}: the mail left the folder; its row is removed");
         eprintln!("{line}");
         crate::log::log_line(&self.log, &line);
@@ -423,7 +423,8 @@ impl Bodies {
         let mut bodies = Vec::new();
         // body-r3: the file rows of each parsed message (and, for a message the reader asked for, its files already kept)
         let mut file_rows: Vec<(String, Vec<store::AttachmentIn>)> = Vec::new();
-        let mut file_bytes: Vec<(String, Vec<(usize, String, Vec<u8>)>)> = Vec::new();
+        // unit F3.6: ONE core.log line per keeping pass, numbers and code words only (the lead's read of the owner's phone)
+        let mut pass = (0u64, 0u64, 0u64);
         match got {
             Err(why) => for (_, id) in claimed { self.fail(account, folder, id, &why); },
             Ok(raws) => {
@@ -432,9 +433,18 @@ impl Bodies {
                     match by_uid.get(uid).map(|raw| kept(id, raw, self.earlier_texts(id))) {
                         Some(Ok(b)) => {
                             lock(&self.failed).remove(id);   // fix-realcore round 9: a body that lands ends its tries
-                            let (rows, files) = by_uid.get(uid).map(|raw| self.files_of(id, raw)).unwrap_or_default();
-                            file_rows.push((id.clone(), rows));
-                            if !files.is_empty() { file_bytes.push((id.clone(), files)); }
+                            let (rows, files, background) = by_uid.get(uid).map(|raw| self.files_of(id, raw)).unwrap_or_default();
+                            if files.is_empty() {
+                                file_rows.push((id.clone(), rows));
+                            } else {
+                                // unit F3.8: this message's rows, then its kept files, BEFORE the next message of the batch is decoded: the keep holds
+                                // one message's files at most (a file's place is written in its row, so the row comes first)
+                                if let Err(e) = self.store.put_attachment_rows(vec![(id.clone(), rows)], quiet) {
+                                    crate::log::log_line(&self.log, &format!("attachments of {id}: the rows were not kept: {e}"));
+                                }
+                                let p = self.keep_files(id, files, background);
+                                pass.0 += p.0; pass.1 += p.1; pass.2 += p.2;
+                            }
                             bodies.push(b)
                         }
                         Some(Err(e)) => self.fail(account, folder, id, &format!("the message could not be read: {e}")),
@@ -456,7 +466,10 @@ impl Bodies {
             Ok(_) => {}
             Err(e) => crate::log::log_line(&self.log, &format!("attachments of {account}:{folder}: the rows were not kept: {e}")),
         }
-        for (id, files) in file_bytes { self.keep_files(&id, files); }
+        if pass.0 > 0 || pass.2 > 0 {
+            crate::log::log_line(&self.log, &format!("files: kept={} bytes={} dropped={} total={} by={}", pass.0, pass.1, pass.2,
+                crate::draft_files::download::auto::kept_total(&self.store), if quiet { "crawl" } else { "prefetch" }));
+        }
         if crate::rig::on(self.store.path(), crate::rig::RigMutant::BodiesNeverStored) { bodies.clear(); }
         let ids: Vec<String> = bodies.iter().map(|b| b.message_id.clone()).collect();
         if !bodies.is_empty() && !quiet {
@@ -541,7 +554,12 @@ impl Bodies {
                     Ok(m) => m,
                     Err(e) => { crate::log::log_line(&self.log, &format!("prefetch {account} {folder}: the store did not answer: {e}")); continue; }
                 };
-                for chunk in missing.chunks(BODY_PREFETCH_BATCH as usize) {
+                // unit F3.9: the crawl's byte bound (crawl.rs `batches`: BODY_PREFETCH_BATCH rows and no more than CRAWL_FETCH_MAX_BYTES of their sizes per
+                // fetch, a larger message alone), by the size each row holds (`message.size_bytes`, the RFC822.SIZE of the sync's header fetch; 0 unknown)
+                let sizes = self.sizes_of(&missing);
+                let rows: Vec<crawl::Missing> = missing.iter().map(|(uid, id)| crawl::Missing { uid: *uid, id: id.clone(), received_at_ms: 0, size: sizes.get(id).copied().unwrap_or(0) }).collect();
+                for batch in crawl::batches(&rows) {
+                    let chunk: Vec<(u32, String)> = batch.iter().map(|m| (m.uid, m.id.clone())).collect();
                     // fix-realcore round 13 (main112 --slice-crawl --paused: 9 whole-message fetches while on battery, 6 on Archive and Sent):
                     // only INBOX's newest bodies (what the list shows first) are fetched while the background is held by battery, heat or a hold;
                     // another folder's prefetch stops there and the crawl, which waits for the pause to end, fetches them after it
@@ -561,6 +579,17 @@ impl Bodies {
             p.running = false;
             return;
         }
+    }
+
+    /// Unit F3.9: each row's stored size (`message.size_bytes`, the RFC822.SIZE the sync keeps), 0 when none is stored; one read-only query per id.
+    fn sizes_of(&self, missing: &[(u32, String)]) -> HashMap<String, i64> {
+        let mut out = HashMap::new();
+        let Ok(c) = smart_inbox::load::open_reader(self.store.path()) else { return out };
+        let Ok(mut st) = c.prepare("SELECT size_bytes FROM message WHERE id = ?1") else { return out };
+        for (_, id) in missing {
+            if let Ok(s) = st.query_row(rusqlite::params![id], |r| r.get::<_, Option<i64>>(0)) { out.insert(id.clone(), s.unwrap_or(0).max(0)); }
+        }
+        out
     }
 
     /// The engine's record for bodies stored without a whole one (kept before the engine was wired, or stopped by its time limit): the

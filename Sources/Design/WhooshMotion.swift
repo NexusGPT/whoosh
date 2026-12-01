@@ -11,7 +11,7 @@ public enum WhooshMotion {
     public static let rowInsert = ms(WhooshConstants.ROW_INSERT_MS)             // a new message slides the list down one row
     public static let hoverTint = ms(WhooshConstants.HOVER_TINT_MS)             // hover tints a row, reveals its four actions
     /// A mail that leaves the list (E, H, L, P, a closing filter) slides left and dissolves, and the mails below close the gap
-    /// (owner 2026-11-11: "on superhman they go on the left and dissolve gently", "but fast"). The four numbers are the ROW_EXIT_* rows of docs/CONSTANTS.md.
+    /// (owner 2026-11-11). The four numbers are the ROW_EXIT_* rows of docs/CONSTANTS.md.
     /// The whole card slides `rowExitSlidePt` points left (a value of 0 or less means the row's own width: the card leaves the list).
     /// The defaults are the drawing L2 of round 3 (docs/lanes/done-motion.md); the owner picked L2 on 2026-11-11.
     public static let rowExitSlidePt = CGFloat(WhooshConstants.ROW_EXIT_SLIDE_PT)

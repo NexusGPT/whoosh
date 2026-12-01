@@ -1,0 +1,4 @@
+# Settings of the iPhone (screens 52 to 55 and 63 to 65; test rows IP-settings-1 and IP-settings-2). The second line runs the 14 languages in turn.
+# Trusted only by its own `--selftest` (a stand-in phone, each mutant named and red): `python3 checks/settingsphone-check.py --selftest`.
+settingsphone|p|python3 checks/settingsphone-check.py
+settingsphone-languages|p|python3 checks/settingsphone-check.py --languages all

@@ -1,56 +1,46 @@
 import SwiftUI
 
-/// Sync: the Mac this phone is paired with, the last time they were in sync, and, when they are not, why and Retry.
+/// Devices (screen 63): this iPhone and, only when the pairing state names one, the Mac it is paired with, each with its state in words; Sync now; the sync notes. A device name is the pairing state's own, never typed. With no Mac paired the page says
+/// so in the catalogue's words and the phone stands alone: nothing here asks for a Mac.
 struct SettingsPhoneSyncPage: View {
     private let m = AppModel.shared
     private let state = SettingsPhoneState.shared
 
     var body: some View {
-        SettingsPhoneFrame(title: SettingsPhoneWords.sync, titleAx: "iphone-settings.sync.title", onBack: { _ = state.back() }) {
+        SettingsPhoneFrame(title: SettingsPhoneWords.devices, titleAx: "iphone-settings.sync.title", onBack: { _ = state.back() }) {
             TimelineView(.periodic(from: .now, by: SettingsPhoneMetrics.tick)) { _ in
                 let _ = state.retries
-                let r = SettingsPhoneSync.read(m)
-                SettingsPhoneCard { status(r) }
+                devices(SettingsPhoneSync.read(m))
             }
-            SettingsPhoneNote(text: SettingsPhoneWords.syncLine)
-            SettingsPhoneNote(text: SettingsPhoneWords.syncOwn)
+            // one flowing paragraph, not two forced lines
+            SettingsPhoneNote(text: SettingsPhoneWords.syncLine + " " + SettingsPhoneWords.syncOwn)
         }
     }
 
-    private func status(_ r: SyncReading) -> some View {
-        VStack(alignment: .leading, spacing: WhooshSpacing.s16) {
-            HStack(alignment: .center, spacing: WhooshSpacing.s12) {
-                PhonePaneIcon(symbol: symbol(r), hue: hue(r), size: SettingsPhoneMetrics.heroIcon, radius: SettingsPhoneMetrics.heroIconRadius)
-                VStack(alignment: .leading, spacing: WhooshSpacing.s2) {
-                    Text(SettingsPhoneSync.line(r)).phoneText(PhoneType.title3).foregroundStyle(WhooshPalette.label)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("iphone-settings.sync.line")
-                    let detail = SettingsPhoneSync.detail(r)
-                    if !detail.isEmpty {
-                        Text(detail).phoneText(PhoneType.subhead)
-                            .foregroundStyle(r.phase == .failing ? AnyShapeStyle(WhooshPalette.warning) : AnyShapeStyle(WhooshPalette.secondaryLabel))
-                            .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("iphone-settings.sync.detail")
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
-            if r.retry {
-                Button { state.retry(m) } label: {
-                    Text(SettingsPhoneWords.retry).phoneText(PhoneType.headline).foregroundStyle(WhooshPalette.onAccent)
-                        .frame(width: SettingsPhoneMetrics.retryWidth, height: SettingsPhoneMetrics.retryHeight)
-                        .background(Capsule().fill(WhooshPalette.accent))
-                }
-                .buttonStyle(PressStyle()).accessibilityIdentifier("iphone-settings.sync.retry")
-                .transition(.opacity)
+    private func devices(_ r: SyncReading) -> some View {
+        SettingsPhoneCard {
+            line(id: "this", symbol: "iphone", title: SettingsPhoneWords.thisIphone, sub: SettingsPhoneSync.line(r), warn: r.phase == .failing)
+            if r.phase != .unpaired {
+                SettingsPhoneDivider()
+                line(id: "mac", symbol: "laptopcomputer", title: r.device, sub: SettingsPhoneSync.detail(r), warn: r.phase == .failing)
+                SettingsPhoneDivider()
+                SettingsPhoneLine(ax: "iphone-settings.sync.now", title: SettingsPhoneWords.syncNow, tone: .link) { state.syncNow(m) }
+                    .padding(.top, SettingsPhoneMetrics.syncNowLift)
             }
         }
-        .padding(PhoneMetrics.gutter).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func symbol(_ r: SyncReading) -> String {
-        switch r.phase { case .inSync: return "checkmark.icloud"; case .failing: return "exclamationmark.icloud"; default: return "icloud" }
-    }
-    private func hue(_ r: SyncReading) -> ThemeColor {
-        switch r.phase { case .inSync: return SettingsHue.green; case .failing: return SettingsHue.orange; default: return SettingsHue.gray }
+    /// A device: its sign tile, its name, and its state in words (the in-sync one with the green dot of a device that is up, the warning's amber when it fails).
+    private func line(id: String, symbol: String, title: String, sub: String, warn: Bool) -> some View {
+        HStack(spacing: SettingsPhoneMetrics.paneIconGap) {
+            PhonePaneIcon(symbol: symbol)
+            SettingsPhoneTwoLine(name: title) {
+                if !sub.isEmpty { SettingsPhoneStateLine(text: sub, warn: warn, up: !warn && id == "mac", style: .footnote) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, PhoneMetrics.groupRowLead).padding(.trailing, PhoneMetrics.groupRowTrail)
+        .settingsTwoLineRow()
+        .accessibilityElement(children: .combine).accessibilityIdentifier("iphone-settings.sync.device." + id)
     }
 }

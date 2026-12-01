@@ -1,0 +1,2 @@
+# Intents (iPhone): Search my mail, New message to, a Focus filter on one account (screen 72; IP-intents-1, IP-intents-2). Needs the served verb `fixture intent` (_captures/intents/outside-owns.patch).
+intentsphone|p|python3 checks/intentsphone-check.py

@@ -144,7 +144,7 @@ enum MessageBodyDocument {
           background:\(fill)!important;color:\(second)!important;font-size:\(Int(cap.size))px;line-height:\(Int(cap.lineHeight))px}
         .blocked.mark{padding:0;margin:0;font-size:0;border-radius:4px}
         html.app .blocked{background:\(fill)!important;color:\(second)!important}
-        /* Lead, 13 Nov (owner A162, picture 198 "some emails not super well dsiplayed"): these rules were written `html.orig` while the page's class is
+        /* Lead, 13 Nov (owner A162, picture 198 [words not kept]): these rules were written `html.orig` while the page's class is
            BodyColours' raw value, `original`. None of them ever applied: a designed mail had no paper of the app's (black text on the dark reader when
            the mail sets no background), no inner margin, both documents shown when the engine gives two, and no tile for a blocked picture. */
         html.original{color-scheme:light;background:#fff}

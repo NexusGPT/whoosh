@@ -42,6 +42,17 @@ class Unreadable(Exception):
     """A read or action failed: the check that needed it is not judged."""
 
 
+
+# FL3 (the lead, 30 Nov): the requests go through journeys/lib/ctl.py's client: a reply still owed by a request that timed out is read
+# and dropped before the next request (or the next request is refused), so no reply is ever read as another request's. Imported at
+# the first connect, not with the file: a check copied alone into a tree with no journeys/ still starts (and says what it misses).
+def _ctl():
+    """journeys/lib/ctl.py, imported once at the first use."""
+    if "lib.ctl" not in sys.modules:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "journeys"))
+        import lib.ctl  # noqa: F401
+    return sys.modules["lib.ctl"]
+
 class Rig:
     """Control-socket client (docs/CONTROL-SOCKET.md). One JSON line out, one back."""
 
@@ -52,26 +63,20 @@ class Rig:
     def connect(self):
         if not self.path or not os.path.exists(self.path):
             raise Unreadable("no socket at %r (set WHOOSH_SOCKET_DIR, run under scripts/launch-one.sh)" % self.path)
-        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.s.settimeout(5)
-        self.s.connect(self.path)
+        ctl = _ctl()
+        try:
+            self.c = ctl.Ctl(os.path.dirname(self.path)).connect()   # FL3: journeys/lib/ctl.py's client, its 5 s limit
+        except ctl.CouldNotDrive as e:
+            raise OSError(str(e))   # a refused connect stays an OSError, as the socket's own was
+        self.s = self.c.sock   # the same socket: what closed it before (a self-test, a relaunch) closes it still
         return self
 
     def send(self, verb, *args):
+        """FL3: journeys/lib/ctl.py's Ctl.send (the same line protocol, the same limits, the same words); its Unreadable is this check's."""
         try:
-            self.s.sendall((json.dumps({"verb": verb, "args": list(args)}) + "\n").encode())
-            while b"\n" not in self.buf:
-                chunk = self.s.recv(65536)
-                if not chunk:
-                    raise OSError("socket closed")
-                self.buf += chunk
-            line, self.buf = self.buf.split(b"\n", 1)
-            r = json.loads(line.decode())
-        except (OSError, ValueError) as e:
-            raise Unreadable("%s %s: %s" % (verb, args, e))
-        if not isinstance(r, dict) or r.get("ok") is not True:
-            raise Unreadable("%s %s: %s" % (verb, args, r.get("error") if isinstance(r, dict) else r))
-        return r
+            return self.c.send(verb, *args)
+        except _ctl().Unreadable as e:
+            raise Unreadable(str(e))
 
     def act(self, verb, *args):
         """An action; a dead one is not a check, the read after it shows the effect."""

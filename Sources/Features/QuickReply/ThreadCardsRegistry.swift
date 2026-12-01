@@ -57,7 +57,7 @@ enum ThreadCardsRegistry {
     }
 
     /// The one draft the card draws, the view, the socket row and the card's keys alike.
-    /// Owner, 13 Nov, picture 206: "when you have a draft you shouldn't have a draft + writing an email no ? THat doesn't make sense". NEVER a draft
+    /// Owner, 13 Nov, picture 206: [words not kept]. NEVER a draft
     /// card while the reply is open on that conversation: the reply holds the conversation's draft (R continues it, `resumeSavedDraft`). Round 20
     /// drew "the first draft the open reply does not hold", so a conversation with two saved drafts (the builds before 13 Nov saved a new one at
     /// every R) showed a card over the open reply.
@@ -77,6 +77,7 @@ enum ThreadCardsRegistry {
     static func showsDraftCard(threadId: String, _ m: AppModel = .shared) -> Bool {
         let q = QuickReplyModel.shared
         _ = q.draftsRevision
+        let t0 = InteractionProbe.phaseStart(); defer { InteractionProbe.phaseEnd(.draftCardRead, t0) }
         return cardDraft(q.drafts.drafts(threadId: threadId, core: m.core), q) != nil
     }
     static func sendShownDraft(_ m: AppModel) -> Bool { shownDraft(m).map { QuickReplyModel.shared.sendDraft($0, m) } ?? false }

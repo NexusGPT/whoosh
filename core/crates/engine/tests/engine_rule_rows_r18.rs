@@ -1,4 +1,4 @@
-//! Lane hid-labels, round 18: (1) a rule row the owner removes is removed in the REAL engine (the owner's "still cannot delete rules": the app's side was a
+//! Lane hid-labels, round 18: (1) a rule row the owner removes is removed in the REAL engine (the owner's words: the app's side was a
 //! re-seeded starter row and a hit area; this proves the engine keeps no row the sheet no longer sends), and (2) the negated twins files and counts through the
 //! label's own commands: "Domain is not x" files every mail but x's, and an old stored rule still reads back unchanged.
 //! Mutants: R1 label_meta.rs `write_rules`: the empty-set DELETE is removed -> removing_every_rule_row_leaves_the_label_with_none; R2 the `Not` arm of

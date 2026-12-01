@@ -5,16 +5,24 @@ import Foundation
 /// logits, the temperature and where it came from, the probabilities. No text of the question or the mail. The owner's copy writes nothing.
 enum LayaTrace {
     static let path: String? = {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let env = ProcessInfo.processInfo.environment
         guard CorePlace.current(env: env).rig, let p = env["WHOOSH_LAYA_TRACE"], !p.isEmpty else { return nil }
         return p
+        #else
+        return nil
+        #endif
     }()
     private static let lock = NSLock()
     /// Lane fix-aisort round 7: the broken copy of the per-question cache release in `LayaEngine.answer`, for `checks/laya-sanity.py --mutant`
     /// (`WHOOSH_LAYA_MUTANT=keep-cache`, read on a rig copy only; the owner's copy always releases).
     static let keepCache: Bool = {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let env = ProcessInfo.processInfo.environment
         return CorePlace.current(env: env).rig && env["WHOOSH_LAYA_MUTANT"] == "keep-cache"
+        #else
+        return false
+        #endif
     }()
 
     static func note(id: String, kind: String, bucket: String, bucketFound: Bool, temperature: Double, logits: [Double], probabilities: [Double],

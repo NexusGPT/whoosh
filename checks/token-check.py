@@ -3,8 +3,7 @@
 
 A colour has one home, Sources/Design (the tokens). Anywhere else a hex string, a hex integer or a numeric
 Color(red:...) is a second home. Scans the .swift files of Sources/ (minus Sources/Design and the generated
-bridge) and apps/. ONE exception: a vendor's brand mark drawn in its real colours (owner: "make sure each of the
-logo are the right one"), allowed only in BRAND_MARK_FILES and only on a line that ends in the marker
+bridge) and apps/. ONE exception: a vendor's brand mark drawn in its real colours (owner), allowed only in BRAND_MARK_FILES and only on a line that ends in the marker
 `// brand-mark: <vendor>`; the same line without the marker counts, and a marker in any other file is red.
 Repo root: env WHOOSH_REPO, else this repo. Prints the MUTANTS table then
 'N checks, F failed, U not judged'; exit 1 when F > 0 or U > 0.

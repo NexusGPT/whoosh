@@ -13,7 +13,11 @@ public enum LaunchClock {
     }
 
     /// WHOOSH_LAUNCH_TRACE=1 (the rig's LAUNCH_ENV only; the owner's run never sets it): one stderr line per launch phase.
+    #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
     private static let tracing = ProcessInfo.processInfo.environment["WHOOSH_LAUNCH_TRACE"] == "1"
+    #else
+    private static let tracing = false
+    #endif
 
     /// `launch-trace <phase> <ms since process start>` to stderr (the rig keeps it in the run folder's app.out); one flag read when off.
     /// Phases, in order: app-init, root-body, corehost-begin, corehost-end, appmodel-init-end, first-appear, first-frame, control-socket-end,

@@ -120,7 +120,7 @@ document.body.innerHTML=defs+['light','dark'].map(th=>`<div class="pane ${th}">$
 const st=document.createElement('style');st.textContent=`body{margin:0;width:1000px;background:#E9E9EC;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}.pane{display:flex;gap:24px;padding:16px}.light{background:#fff;color:#1D1D1F}.dark{background:#1E1E20;color:#F2F2F5}.col{width:460px}.h{font:600 11px/24px "Helvetica Neue",Helvetica;opacity:.6}.rw{display:flex;align-items:center;height:44px;border-bottom:.5px solid rgba(128,128,128,.25)}.ud{width:20px;display:flex;justify-content:center}.ud i{width:8px;height:8px;border-radius:4px;background:#007AFF}.bg{width:24px;display:flex}.tx{flex:1;min-width:0}.l1{display:flex;justify-content:space-between;font:400 13px/16px "Helvetica Neue",Helvetica}.l1 span{font-size:12px;opacity:.6}.l2{font:400 12px/16px "Helvetica Neue",Helvetica;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;document.head.appendChild(st);});</script>""" % json.dumps(rows)
     out = os.path.join(CAP, "side-by-side.html")
     open(out, "w").write(html.replace("</body>", script + "</body>"))
-    # C8 used to render this page with a headless Chrome. Owner 2026-11-10 22:13: "don't do any test on chrome" (headless included).
+    # C8 used to render this page with a headless Chrome. Owner's rule of 2026-11-10 22:13: no test on Chrome, headless included.
     # No browser is launched here any more: the page is written for a reader, and the shot is NOT JUDGED until an app-side render exists.
     print("NOT JUDGED C8 side-by-side shot (16 rows, light and dark): no test runs in Chrome (owner's rule); the page is at " + out)
 

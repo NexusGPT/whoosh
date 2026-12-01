@@ -1,10 +1,9 @@
 <div align="center">
 
-<img src="docs/media/icon.png" width="132" alt="The Whoosh app icon: a glass envelope on a deep blue tile">
-
-# Whoosh
-
-**Fast, smooth, truly smart email.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
+  <img src="docs/media/hero-light.png" alt="Whoosh. Fast, smooth, truly smart email. Under the app icon and these words, one inbox in three shapes: the Whoosh window on the Mac with mailboxes, the conversation list and an open conversation; in front of it the iPhone Duo closed, showing the list, and the iPhone Duo opened, showing the list beside the same conversation" width="100%">
+</picture>
 
 A native mail client for Mac and iPhone,<br>for people who run many accounts and want one calm window.
 
@@ -16,11 +15,6 @@ A native mail client for Mac and iPhone,<br>for people who run many accounts and
 <img alt="Your mail stays on your devices" src="https://img.shields.io/badge/mail-stays%20on%20your%20devices-0f9d73?style=flat-square">
 <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-6b7280?style=flat-square">
 </p>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/inbox-dark.png">
-  <img src="docs/media/inbox-light.png" alt="The Whoosh main window: mailboxes on the left, the conversation list in the middle, an open conversation with its summary on the right, and the keys of the moment along the bottom" width="100%">
-</picture>
 
 </div>
 
@@ -35,6 +29,15 @@ A native mail client for Mac and iPhone,<br>for people who run many accounts and
 - **Nothing between you and your mail.** No Whoosh account, no telemetry. Your mail lives on your devices and on your own mail servers.
 
 ## A look around
+
+### The main window: three columns, and the keys of the moment
+
+Mailboxes on the left, the conversation list in the middle, the open conversation with its summary on the right. The bar at the bottom shows the keys that act right now.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/inbox-dark.png">
+  <img src="docs/media/inbox-light.png" alt="The Whoosh main window: mailboxes on the left, the conversation list in the middle, an open conversation with its summary on the right, and the keys of the moment along the bottom" width="100%">
+</picture>
 
 ### The notch: your mail under the camera
 
@@ -130,7 +133,7 @@ Fourteen languages. Light and dark. Every control saves at once and says what it
   <img src="docs/media/settings-general-light.png" alt="Settings, General: language, appearance, the message list, each control on one line" width="100%">
 </picture>
 
-<sub>Every picture on this page comes from the app itself, driven on test data. No real mail is shown.</sub>
+<sub>Every screen on this page comes from the app itself, driven on test data. No real mail is shown. In the top picture, the two phone bodies are drawn around the screens.</sub>
 
 ## How it is built
 
@@ -141,7 +144,7 @@ flowchart LR
     phone["iPhone app<br>SwiftUI"]
   end
   subgraph ui["WhooshUI (Swift package)"]
-    features["46 feature folders<br>one folder per feature"]
+    features["62 feature folders<br>one folder per feature"]
   end
   bridge["UniFFI bridge"]
   subgraph core["Core (Rust, 32 crates)"]
@@ -168,7 +171,7 @@ flowchart LR
 | Layer | What it holds |
 |---|---|
 | `apps/mac`, `apps/ios` | The two app targets. Thin: they host the shared package. |
-| `Sources/` | The Swift package `WhooshUI`: design tokens, one folder per feature, the bridge to the core. 943 files. |
+| `Sources/` | The Swift package `WhooshUI`: design tokens, one folder per feature, the bridge to the core. 1,393 files. |
 | `core/` | The Rust core, one crate per job (`contracts` first), exposed to Swift through UniFFI. 32 crates. |
 | `relay/` | The small push relay. It stores device tokens and routing ids, never a mailbox password. |
 
@@ -176,7 +179,7 @@ One rule shapes all of it: the interface never waits on the network. Everything 
 
 ## Run it
 
-Requirements: a Mac with Xcode 26, Rust (stable, through rustup), Python 3.12 and `xcodegen` (`brew install xcodegen`).
+Requirements: a Mac with Xcode 27 (this copy was built with Xcode 27.2), Rust (stable, through rustup), Python 3.12 and `xcodegen` (`brew install xcodegen`).
 
 ```sh
 git clone https://github.com/NexusGPT/whoosh.git
@@ -191,11 +194,26 @@ The first launch opens the quick start. To look at the app on test data instead 
 open -n build/Whoosh-dev/Build/Products/Debug/Whoosh.app --args --fixture-core
 ```
 
+### The iPhone app
+
+The iPhone build needs two more Rust targets: `rustup target add aarch64-apple-ios-sim aarch64-apple-ios`.
+
+```sh
+sh scripts/build-ios.sh build/Whoosh-ios      # the iPhone app for the simulator, no signing needed
+xcrun simctl install booted build/Whoosh-ios/Build/Products/Debug-iphonesimulator/Whoosh.app
+xcrun simctl launch booted io.nexus.whoosh --fixture-core    # test data, no account needed
+```
+
+The two `simctl` lines need one booted simulator device.
+
+On a real iPhone: set your own Apple team (`DEVELOPMENT_TEAM`) and your own bundle identifiers in `apps/ios/project.yml`. Then `sh scripts/build-ios-device.sh install <device id> <out-dir>` builds a signed Release copy and installs it by cable. `sh scripts/build-ios-device.sh check <out-dir>` compiles the same copy unsigned, with no account and no iPhone.
+
 ## Prove it
 
 ```sh
 sh scripts/gates.sh              # the contract, the constants and the Rust core: one verdict
-GATES_SWIFT=1 sh scripts/gates.sh   # the same, plus a compile check of the Swift sources (needs one finished build)
+# the same, plus a compile check of every Swift source for the Mac (after the build above: it reads the build's package modules)
+GATES_SWIFT=1 GATES_PKG_MODULES="$PWD/build/Whoosh-dev/Build/Products/Debug" sh scripts/gates.sh
 ```
 
 Green prints `GATES GREEN at <commit>`.
@@ -242,6 +260,7 @@ Whoosh is in active development and runs daily on its author's own mail.
 
 - **Works today:** IMAP accounts with send, the inbox with split tabs and labels, search by words and by meaning, the quick reply and the composer, snooze and reminders, the command palette, the notch (alerts, reading, replying, search), the quick start, fourteen languages, light and dark.
 - **Built, proof on real mail in progress:** sorting with the on-device models, and AI drafts with each provider.
+- **The iPhone app, new in this copy:** it is installed on its author's iPhone since 1 December 2026. The layouts for the folding iPhone Duo, indexing in the background and several speed measures on the phone are still in work.
 - **Not built yet:** one-click sign-in for Google and Microsoft accounts (it waits for the app registrations; IMAP with an app password works), a notarised download, push on a real iPhone, and several speed budgets that still wait for their final measure.
 
 ## Licence

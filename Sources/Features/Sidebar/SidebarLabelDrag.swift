@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Re-arranging labels by drag (owner 2026-11-08 09:45: "re-arrange by drag"). The pointer over a row's top quarter drops the label
+/// Re-arranging labels by drag (owner 2026-11-08 09:45). The pointer over a row's top quarter drops the label
 /// before it, over its bottom quarter after it, between them inside it (as its sub-label), over the Labels header at the top level.
 /// The result is the core's `reorderLabel`: the saved order is the tab order of the pinned labels; the core refuses in words a drop
 /// into itself or past LABEL_DEPTH_MAX.

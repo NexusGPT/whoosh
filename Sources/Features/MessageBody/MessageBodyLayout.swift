@@ -44,14 +44,18 @@ enum MessageBodyPictures {
     private static let pixelSize = try! NSRegularExpression(pattern: "\\s(?:width|height)\\s*=\\s*[\"']?[0-2](?![0-9])", options: .caseInsensitive)
 }
 
-/// Web pictures of an opened mail (owner 13 Nov 2026, pictures 213 and 214: "lots of picture not loaded or difficult to load"; 237 of his mails held web
+/// Web pictures of an opened mail (owner 13 Nov 2026, pictures 213 and 214; 237 of his mails held web
 /// pictures, from 72 senders, and each waited for a click): they load when the mail is opened, unless the owner picked "ask first" (Settings > General >
 /// Privacy) or the mail is read in Junk. A tracking pixel is never fetched in either case, and nothing is fetched before the mail is opened. Kept locally
 /// in UserDefaults, like `PicturesAlways`.
 enum PicturesPolicy {
     static let key = "whoosh.messagebody.pictures.onOpen"
     /// The hidden test copy, read as `HiddenRig.isOn` reads it (that flag is tied to the main thread; this rule is read from any).
+    #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
     private static let onTestCopy = ProcessInfo.processInfo.environment["WHOOSH_RIG_HIDDEN"] == "1" || CommandLine.arguments.contains("--rig-hidden")
+    #else
+    private static let onTestCopy = false
+    #endif
     /// Unset: on. A test copy starts with "ask first": it may ask no server off this Mac, so every fixture mail would say that its pictures did not come.
     static var loadsOnOpen: Bool {
         get { (UserDefaults.standard.object(forKey: key) as? Bool) ?? !onTestCopy }
@@ -62,8 +66,12 @@ enum PicturesPolicy {
 /// A test copy's broken copy for the check of the first height (`WHOOSH_BODY_MUTANT=unfold-open`): a measure of a page still on its way counts as the first
 /// measure again, so the real height unfolds at the open. Never on the owner's copy.
 enum BodyOpenMutant {
+    #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
     static let unfolds = (ProcessInfo.processInfo.environment["WHOOSH_RIG_HIDDEN"] == "1" || CommandLine.arguments.contains("--rig-hidden"))
         && ProcessInfo.processInfo.environment["WHOOSH_BODY_MUTANT"] == "unfold-open"
+    #else
+    static let unfolds = false
+    #endif
 }
 
 /// "Always for <sender address>" (A129 part 3): the senders whose pictures the owner asked to load every time. Kept LOCALLY in

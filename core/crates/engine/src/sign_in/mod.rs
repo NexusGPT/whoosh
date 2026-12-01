@@ -3,9 +3,11 @@
 //! Microsoft's `common` authority (then, for a single-tenant ID refused there with AADSTS50194, at the tenant of the
 //! address's domain) and waits on the loopback; `AddAccountConfigured` with oauth2 adds the account on that
 //! sign-in and syncs it by XOAUTH2 (`token`). Every refusal on this path carries a code from `codes`.
+//! The phone signs in by the app's own address instead of the loopback (`in_app`, A208).
 pub mod authority;
 pub mod browser;
 pub mod codes;
+pub mod in_app;
 pub mod mutant;
 pub mod token;
 
@@ -42,7 +44,10 @@ impl SignInParts {
 }
 
 /// The hidden check's local authority (`WHOOSH_CORE_CHECK_AUTHORITY=<port>`, read only by the rig copy).
+#[cfg(feature = "test-hooks")]   // root round 15e (A204)
 pub fn check_authority_port() -> Option<u16> { std::env::var("WHOOSH_CORE_CHECK_AUTHORITY").ok()?.trim().parse().ok() }
+#[cfg(not(feature = "test-hooks"))]
+pub fn check_authority_port() -> Option<u16> { None }
 
 /// The core's sign-ins and what an OAuth2 account's token is refreshed through.
 pub struct SignIn {
@@ -77,9 +82,17 @@ impl SignIn {
 
     /// `StartOAuthSignIn`: `oauth.no_client_id` before a client ID, `oauth.browser` when the page would not open.
     pub fn start(&self, draft: &str) -> Result<CommandOutcome, CoreError> {
+        self.start_with(draft, |_| {})
+    }
+
+    /// `start`, and `then` runs once with the sign-in's final state (the account's sync resumes there: `in_app::start_for`).
+    pub(crate) fn start_with<F>(&self, draft: &str, then: F) -> Result<CommandOutcome, CoreError>
+    where
+        F: FnOnce(&OAuthSignInState) + Send + 'static,
+    {
         let done = CommandOutcome { undo_entry_id: None, created_id: None };
         if self.mutant == OAuthMutant::NeverWaiting { return Ok(done); }
-        match self.sign_ins.start(draft) {
+        match self.sign_ins.start_then(draft, then) {
             Ok(()) => Ok(done),
             Err(e @ CoreError::Action { .. }) => Err(codes::coded(e, codes::BROWSER, draft.trim())),
             Err(e @ CoreError::Invalid { .. }) if matches!(&e, CoreError::Invalid { field, .. } if field == "client_id") => Err(codes::coded(e, codes::NO_CLIENT_ID, draft.trim())),

@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// A hidden test copy (a rig) never opens the sign-in sheet and never asks a sign-in server outside this Mac (owner: "nothing leaves this
-// Mac except the relay"; "on all tests, EVER, i want you to stop the preview opening EVER"). Found 2026-11-11 (rig network audit, gap 2):
+// A hidden test copy (a rig) never opens the sign-in sheet and never asks a sign-in server outside this Mac (owner). Found 2026-11-11 (rig network audit, gap 2):
 // the welcome key started the real Microsoft page in ASWebAuthenticationSession and exchanged the code at the real token endpoint.
 // `RigNet` is the one rule. No test opens a socket or a window: the sheet below is a stand-in that only counts calls.
 

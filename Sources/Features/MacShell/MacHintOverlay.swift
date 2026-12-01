@@ -42,8 +42,7 @@ struct MacHintOverlay: View {
 /// ⌘ held alone starts the timer; any other key or modifier cancels it. One local flags monitor lives for the app; the key monitor
 /// exists only while ⌘ is down, so nothing runs per keystroke while ⌘ is up.
 ///
-/// The caps never stay stuck (owner 2026-11-10: "sometimes the cmd stays stuck and I see the shortcuts everywhere, I have to
-/// repress cmd to have them disappear"; SPEC A106). The ⌘ key-up is lost when ⌘ leaves with the focus (⌘-Tab, a chord that opens
+/// The caps never stay stuck (owner 2026-11-10; SPEC A106). The ⌘ key-up is lost when ⌘ leaves with the focus (⌘-Tab, a chord that opens
 /// a window or a sheet), so the hold ends on every one of these as well: the app resigning active, any window resigning key, any
 /// key or mouse event whose own `modifierFlags` lack ⌘, and the app becoming active while the live `NSEvent.modifierFlags` are not
 /// ⌘ alone. The socket's `app-active off|on` runs the same two handlers.

@@ -35,7 +35,9 @@ def expected():
 # the notch bar draws, the quick reply model's, served at mac-main.undo.bar).
 SURF = ("composer", "quick-reply", "notch")
 OPEN_FULL = "mac-main.reader.open-full-composer"
-NOTCH_OPEN = ("mac-notch.stage.reset", "mac-notch.stage.sample", "mac-notch.stage.hover", "mac-notch.list.row.1")
+# 18 Nov: a row click opens the mail with its words and no reply (the notch's five states, NotchActs.open(id:reply: false)); the reply opens on its own
+# button. Without that click the Send click did nothing and both notch cases were NOT JUDGED (main212, main213).
+NOTCH_OPEN = ("mac-notch.stage.reset", "mac-notch.stage.sample", "mac-notch.stage.hover", "mac-notch.list.row.1", "mac-notch.open.reply")
 
 
 def open_composer(c):

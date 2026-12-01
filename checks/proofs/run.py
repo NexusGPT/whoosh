@@ -51,6 +51,12 @@ def load(root=ROOT, only=None):
             if n != 1: problems.append("%s: broken copy %d: its find string occurs %d times in %s (it must occur once)" % (rel, j, n, m.get("file")))
             if not isinstance(m.get("proof"), int) or not (0 <= m["proof"] < len(proofs)): problems.append("%s: broken copy %d points at proof %r" % (rel, j, m.get("proof")))
             if m.get("find") == m.get("replace"): problems.append("%s: broken copy %d changes nothing" % (rel, j))
+        # PR2 (the lead's ruling 1): a copy whose code is gone is kept in `retired`: the old entry whole, what it broke, the commit, the date
+        for j, r in enumerate(d.get("retired") or []):
+            if not isinstance(r.get("entry"), dict) or not r["entry"].get("file") or "find" not in r["entry"]: problems.append("%s: retired copy %d has no old entry" % (rel, j))
+            if not r.get("broke"): problems.append("%s: retired copy %d does not say what it broke" % (rel, j))
+            if not r.get("commit"): problems.append("%s: retired copy %d names no commit that removed its code" % (rel, j))
+            if not r.get("date"): problems.append("%s: retired copy %d has no date" % (rel, j))
         if d.get("state") == "gap" and not d.get("gap"): problems.append("%s: state gap with no gap text" % rel)
         if d.get("state") == "owner" and not d.get("owner"): problems.append("%s: state owner with no owner text" % rel)
         if d.get("state") == "prove" and not proofs: problems.append("%s: state prove with no proof" % rel)
@@ -155,6 +161,48 @@ def judge_logs(items, kind, logs, out):
     return rows
 
 
+def listing(items, problems):
+    """The lines of `--list`: one per item, the totals, then one per problem."""
+    from collections import Counter
+    c = Counter(d.get("state") for d in items); k = Counter(p.get("kind") for d in items for p in d.get("proofs") or [])
+    out, noleft = [], []
+    for d in items:
+        ret = d.get("retired") or []
+        out.append("%s\t%s\t%d proofs\t%d broken copies\t%s%s" % (d["item"], d.get("state"), len(d.get("proofs") or []), len(d.get("mutants") or []),
+                                                          ("%d retired\t" % len(ret)) if ret else "", (d.get("title") or "")[:60]))
+        live = {m.get("proof") for m in d.get("mutants") or []}
+        gone = sorted({(r.get("entry") or {}).get("proof") for r in ret} - live, key=lambda x: (not isinstance(x, int), x))
+        noleft += ["NO COPY LEFT %s proof %s: the proof proves nothing" % (d["item"], i) for i in gone]
+    nret = sum(len(d.get("retired") or []) for d in items)
+    out.append("%d files; states %s; proofs by kind %s; %d retired copies; %d proofs with no copy left; %d problems" % (len(items), dict(c), dict(k), nret, len(noleft), len(problems)))
+    out += noleft
+    out += ["PROBLEM " + p for p in problems]
+    return out
+
+
+def selftest_retired(tmp):
+    """PR2 (the lead's ruling 1, 30 Nov): a broken copy whose code is gone is moved to `retired` (its old entry whole, what it broke, the commit
+    that removed the code, the date). A file with a retired entry lists clean and counts it; a retired entry without its commit is a PROBLEM;
+    a proof whose every copy is retired prints its own line, counted in the totals. Returns (ok, why)."""
+    g = os.path.join(tmp, "checks", "proofs", "g9"); os.makedirs(g)
+    old = {"file": "gone.txt", "find": "x", "replace": "y", "proof": 0, "red": ""}
+    json.dump({"item": "eeeeeeee", "state": "prove", "proofs": [{"kind": "static", "run": "cat value.txt", "pass": "answer"}, {"kind": "static", "run": "cat value.txt", "pass": "answer"}],
+               "mutants": [{"file": "value.txt", "find": "answer 42", "replace": "answer 41", "proof": 1, "red": ""}],
+               "retired": [{"entry": old, "broke": "a line that is gone", "commit": "0123456789", "date": "2026-11-30"}]}, open(os.path.join(g, "eeeeeeee.json"), "w"))
+    json.dump({"item": "ffffffff", "state": "prove", "proofs": [{"kind": "static", "run": "cat value.txt", "pass": "answer"}],
+               "mutants": [], "retired": [{"entry": old, "broke": "a line that is gone", "date": "2026-11-30"}]}, open(os.path.join(g, "ffffffff.json"), "w"))
+    items, problems = load(tmp, only={"eeeeeeee", "ffffffff"})
+    lines = listing(items, problems)
+    text = "\n".join(lines)
+    clean = not any("eeeeeeee" in p for p in problems) and re.search(r"^eeeeeeee\t.*\t1 retired\t", text, re.M) is not None
+    nocommit = any("ffffffff" in p and "retired copy 0" in p and "commit" in p for p in problems)
+    noleft = re.search(r"^NO COPY LEFT eeeeeeee proof 0: the proof proves nothing$", text, re.M) is not None and \
+        re.search(r"^NO COPY LEFT ffffffff proof 0: the proof proves nothing$", text, re.M) is not None
+    totals = re.search(r"; 2 retired copies; 2 proofs with no copy left;", text) is not None
+    ok = clean and nocommit and noleft and totals
+    return ok, "a retired entry lists clean %s; one without its commit is a problem %s; no copy left said %s; the totals count both %s" % (clean, nocommit, noleft, totals)
+
+
 def selftest():
     tmp = tempfile.mkdtemp(prefix="proofs-selftest-")
     try:
@@ -174,6 +222,9 @@ def selftest():
                    "mutants": [{"file": "value.txt", "find": "zz", "replace": "b", "proof": 0}]}, open(os.path.join(g, "dddddddd.json"), "w"))
         _, problems = load(tmp)
         ok = ok and any("noSuchTest" in p for p in problems) and any("occurs" in p for p in problems)
+        rok, rwhy = selftest_retired(tmp)
+        print("selftest retired:", "PASS" if rok else "FAIL", rwhy)
+        ok = ok and rok
         print("selftest:", "PASS" if ok else "FAIL", got, problems)
         return 0 if ok else 1
     finally:
@@ -188,11 +239,8 @@ def main(a):
     out = a[a.index("--out") + 1] if "--out" in a else os.path.join(ROOT, "_captures", "proofs", label)
     items, problems = load(ROOT, only)
     if "--list" in a:
-        from collections import Counter
-        c = Counter(d.get("state") for d in items); k = Counter(p.get("kind") for d in items for p in d.get("proofs") or [])
-        for d in items: print("%s\t%s\t%d proofs\t%d broken copies\t%s" % (d["item"], d.get("state"), len(d.get("proofs") or []), len(d.get("mutants") or []), (d.get("title") or "")[:60]))
-        print("%d files; states %s; proofs by kind %s; %d problems" % (len(items), dict(c), dict(k), len(problems)))
-        for p in problems: print("PROBLEM", p)
+        lines = listing(items, problems)
+        print("\n".join(lines))
         return 1 if problems else 0
     if "--run" in a and a[a.index("--run") + 1] == "static": run_kind_static(items, ROOT, out); return 0
     if "--plan" in a: plan(items, a[a.index("--plan") + 1]); return 0

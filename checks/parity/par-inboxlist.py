@@ -825,7 +825,7 @@ def drive(j):
         r = st(s)
         return r["collapse_glided"], r["collapse_gap_ms"]
     grab(fr, "rapid", rapid)
-    # owner 2026-11-11 ("also when holding E to mark many as done"; pick L2): a held E animates EVERY mail, whatever the gap the app measured.
+    # owner 2026-11-11 (pick L2): a held E animates EVERY mail, whatever the gap the app measured.
     # (Before: a second key inside FOCUS_SLIDE_MS dropped the row with no motion, which is why a held E read as rows vanishing.)
     s.expect("a-held-second-key-still-glides", lambda: (fr.get("rapid") or (None, None))[0], True)
     s.key("Z")
@@ -2423,8 +2423,7 @@ def selftest_reset_maps():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# par-inboxlist-sweep: every control of the mail list clicked once, with its visible outcome (owner: "you haven't properly tested every
-# button"). The table is docs/lanes/sweep-inboxlist.md. The controls the older cases already click with an outcome (J1.20 to J1.38, J1.56) are named
+# par-inboxlist-sweep: every control of the mail list clicked once, with its visible outcome (owner). The table is docs/lanes/sweep-inboxlist.md. The controls the older cases already click with an outcome (J1.20 to J1.38, J1.56) are named
 # there; this step adds the ones none of them clicked with an outcome: every tab segment (J1.38 clicked the first three), every item of the +N
 # chip's menu (J1.33 clicked the last), the Group "none" door, the Unread switch turned ON by a click, the Why button's second click.
 # Each case puts the list back: the tab row to Primary, the extra pins unpinned, the grouping to none, the filter and the why line closed.

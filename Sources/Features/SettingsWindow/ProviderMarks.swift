@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The AI providers' own marks, in their real colours (owner 2026-11-09 11:09: "every vendor logo keeps its real color"; SPEC A81).
+/// The AI providers' own marks, in their real colours (owner 2026-11-09 11:09; SPEC A81).
 /// Each path is the vendor's official SVG path data, verbatim (Marks/<vendor>.svg, sources in Marks/SOURCES.md); colour
 /// literals here are the vendors' own and carry `// brand-mark: <vendor>` (checks/token-check.py BRAND_MARK_FILES).
 enum ProviderMark: String, CaseIterable {

@@ -6,7 +6,7 @@
 //!      is on and the owner already wrote in it, else those to the same person).
 //!   3. `clean`: the stripping and the cut both use.
 //! Nothing here reads a store, calls a network or starts a thread: the engine lane implements `SentMail` over the local database and `VoiceWriter`
-//! over the model, and runs the analysis in the background (no view waits on it; the owner's "<50ms for any operation").
+//! over the model, and runs the analysis in the background (no view waits on it; the owner's words).
 mod analyse;
 mod clean;
 mod draft_voice;

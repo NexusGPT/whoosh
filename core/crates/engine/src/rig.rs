@@ -17,9 +17,12 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+#[cfg(feature = "test-hooks")]   // root round 15e (A204): the test names exist only with the test hooks
 pub const PROVIDERS_VARIABLE: &str = "WHOOSH_CORE_CHECK_PROVIDERS";
+#[cfg(feature = "test-hooks")]
 pub const MUTANT_VARIABLE: &str = "WHOOSH_CORE_MUTANT";
 /// `dial-out`'s port on 127.0.0.1: one the first-run check listens on itself and keeps OUT of the walk's allowed ports.
+#[cfg(feature = "test-hooks")]
 pub const DIAL_PORT_VARIABLE: &str = "WHOOSH_CORE_MUTANT_DIAL_PORT";
 /// The rig keyring's file, inside the core's data folder (the run folder's `core/`, deleted with the run).
 pub const KEYS_FILE: &str = "rig-keys.json";
@@ -73,6 +76,12 @@ pub struct RigSwitches {
 }
 
 /// The switches of a launch: `var` reads one environment variable. `rig` false = nothing at all.
+#[cfg(not(feature = "test-hooks"))]
+pub fn from_env(rig: bool, data_dir: &Path, _var: &dyn Fn(&str) -> Option<String>) -> RigSwitches {
+    if !rig { return RigSwitches::default(); }
+    RigSwitches { rig: true, keys_file: Some(data_dir.join(KEYS_FILE)), ..RigSwitches::default() }   // no test switch is read without the test hooks
+}
+#[cfg(feature = "test-hooks")]
 pub fn from_env(rig: bool, data_dir: &Path, var: &dyn Fn(&str) -> Option<String>) -> RigSwitches {
     if !rig { return RigSwitches::default(); }
     let port = |name: &str| var(name).and_then(|v| v.trim().parse::<u16>().ok()).filter(|p| *p != 0);
@@ -90,6 +99,7 @@ pub fn apply(switches: &RigSwitches, store_path: &Path) {
     if switches.rig { netguard::close_to_this_mac(); }   // the rig closes the process through netguard only (engine-act-r6's guard, the lead's ruling 2026-11-10)
     if let Some(port) = switches.providers_port { crate::ai_settings::route_key_providers_to_loopback(store_path, port); }
     arm(store_path, switches.mutant);
+    #[cfg(feature = "test-hooks")]
     if switches.mutant == Some(RigMutant::DialOut) {
         match switches.dial_port {
             Some(port) => { if let Err(e) = dial_out_to(SocketAddr::from(([127, 0, 0, 1], port))) { eprintln!("rig dial-out: {e}"); } }

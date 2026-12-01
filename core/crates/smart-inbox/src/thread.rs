@@ -1,6 +1,6 @@
 //! The rest of the thread (lane labels-r5): the earlier messages of a message's thread, for a label whose AI card reads it.
 //!
-//! Owner, 2026-11-10: in the AI card "we should add 'rest of message thread'". The decision crate cuts what is loaded here to each
+//! Owner, 2026-11-10: in the AI card [words not kept]. The decision crate cuts what is loaded here to each
 //! model's size budget (oldest first, `decision::thread_context`); this file only loads, and it loads no more than the biggest
 //! budget can use (`up_to_chars`), so a thread of 400 messages costs one short read, not 400 bodies in memory.
 //! Read from columns already synced, never a second fetch. Off by default: nothing here runs unless a label ticks the input.

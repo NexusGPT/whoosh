@@ -727,7 +727,7 @@ AISORT_FAILED_CODE = "ai_failed"                                  # core/crates/
 AISORT_FAILED_WORDS = "The AI could not judge the mail of this label. It tries again in the background; core.log says why."   # AI_FAILED_WORDS there
 AISORT_YES_CHECKS = ("the-card-shows-1-accepted",)
 AISORT_FAIL_CHECKS = ("the-failing-model-keeps-no-no-both-mails-wait", "the-card-says-why-in-one-sentence")
-# round 11 (owner 23:44, "Why here doesn't"): a third run on the rig's scripted Apple judge (WHOOSH_RIG_APPLE_JUDGE=stand-in, rig only;
+# round 11 (owner 23:44): a third run on the rig's scripted Apple judge (WHOOSH_RIG_APPLE_JUDGE=stand-in, rig only;
 # AppleLabelPrompt.standIn): a mail whose SUBJECT holds the refuse mark is refused twice (with and without its body) and set aside; the others are judged
 AISORT_REFUSED_SUBJECT = "Renewal unsafesample notice"          # AppleLabelPrompt.refuseMark is "unsafesample"
 AISORT_REFUSE_CHECKS = ("the-refused-mail-is-set-aside", "the-others-are-judged-and-nothing-waits", "a-set-aside-mail-shows-no-failure")
@@ -6587,7 +6587,7 @@ def selftest_bodygone():
 
 
 
-# ---- slice labeltab (fix-realcore round 10, item c7c52ea4, owner 12 Nov 23:44 "when quitting, it doesn't seem to keep the mails"): a built-in label's
+# ---- slice labeltab (fix-realcore round 10, item c7c52ea4, owner 12 Nov 23:44): a built-in label's
 # filed mail is on its tab, in the strip's count and in the label's own list, and stays there across relaunches, on the real engine, against the
 # loopback fake only, with the rig's scripted Apple judge (WHOOSH_RIG_APPLE_JUDGE=stand-in: it picks the label whose description shares a word of five
 # letters or more with the mail: the three "question" mails go to Needs Reply, the two lunch mails to none). Reads, each time the same three:

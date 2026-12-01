@@ -184,7 +184,10 @@ mod views_reader {
     #[test]
     fn reply_progress_never_waits_for_the_reader_the_views_use() {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!("whoosh-replies-reader-{}-{nanos}", std::process::id()));
+        // TN1: a number per folder of this program beside the clock (two tests on two threads drew one name under load)
+        static NEXT_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("whoosh-replies-reader-{}-{n}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = Arc::new(Store::open(&dir.join("whoosh.db")).unwrap());
         let views = store.reader.lock().unwrap();
@@ -201,7 +204,10 @@ mod views_reader {
     #[test]
     fn registering_folders_never_waits_for_the_reader_the_views_use() {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!("whoosh-replies-register-{}-{nanos}", std::process::id()));
+        // TN1: a number per folder of this program beside the clock (two tests on two threads drew one name under load)
+        static NEXT_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("whoosh-replies-register-{}-{n}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = Arc::new(Store::open(&dir.join("whoosh.db")).unwrap());
         let account = store.add_account("a@example.test", "A", contracts::MailProvider::Imap, "svc\u{1f}acct", false, contracts::AccountConfig {

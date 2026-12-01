@@ -4,8 +4,7 @@ import QuartzCore
 import AppKit
 #endif
 
-/// The landing light (owner 00:35: "Lifted until it lands but with amazing animation that combines the aurora effect
-/// to landing"; board thread-cards-r2/cards-s3, notes "The landing animation"). When a sent card lands, a smaller
+/// The landing light (owner 00:35; board thread-cards-r2/cards-s3, notes "The landing animation"). When a sent card lands, a smaller
 /// Aurora ring expands from its countdown ring across the card only, over LAND_AURORA_MS, LAND_BAND of the card's
 /// diagonal, fading over its last 40 %: the send wave's own shader (lens, channel split, rings, edge highlights) on
 /// the card's own pixels, so it is clipped to the card's corners by the card's alpha. The state has ALREADY changed

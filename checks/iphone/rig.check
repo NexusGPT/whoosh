@@ -1,0 +1,2 @@
+phone-shots|p|python3 checks/phone-shots.py "$OUT/shots" --deadline 2700
+rig-shots-selftest|p|python3 checks/phone-shots.py --selftest

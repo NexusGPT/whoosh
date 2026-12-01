@@ -116,20 +116,23 @@ struct LabelInspectorFoot: View {
         return out
     }
 
+    /// The id of a foot button's title for the socket's `labels` (its needed width beside its box): outside the inspector's geometry ids, which are counted.
+    nonisolated static func wordsAx(_ name: String) -> String { "mac-labels.inspector.foot.words.\(name)" }
+
     private var buttons: some View {
         HStack(spacing: WhooshSpacing.s8) {
-            KeyedButton(title: Words.text("Why here?"), key: "?") { _ = model.toggleWhy() }.accessibilityIdentifier("mac-labels.inspector.why")
+            KeyedButton(title: Words.text("Why here?"), key: "?", wordsAx: Self.wordsAx("why")) { _ = model.toggleWhy() }.accessibilityIdentifier("mac-labels.inspector.why")
                 .whooshAx(LabelGeo.free("why"))
             if kind == .clean {
-                KeyedButton(title: Words.text("Close"), key: "esc") { _ = model.close() }.accessibilityIdentifier("mac-labels.inspector.done").whooshAx(LabelGeo.free("close.done"))
+                KeyedButton(title: Words.text("Close"), key: "esc", wordsAx: Self.wordsAx("close")) { _ = model.close() }.accessibilityIdentifier("mac-labels.inspector.done").whooshAx(LabelGeo.free("close.done"))
             } else {
-                KeyedButton(title: Words.text("Cancel"), key: "esc") { _ = model.close() }.accessibilityIdentifier("mac-labels.inspector.cancel").whooshAx(LabelGeo.free("close.cancel"))
+                KeyedButton(title: Words.text("Cancel"), key: "esc", wordsAx: Self.wordsAx("cancel")) { _ = model.close() }.accessibilityIdentifier("mac-labels.inspector.cancel").whooshAx(LabelGeo.free("close.cancel"))
             }
             if kind == .create {
-                KeyedButton(title: Words.text("Create"), key: "↩", primary: true, enabled: model.canWrite) { _ = model.create() }
+                KeyedButton(title: Words.text("Create"), key: "↩", primary: true, enabled: model.canWrite, wordsAx: Self.wordsAx("create")) { _ = model.create() }
                     .accessibilityIdentifier("mac-labels.inspector.create")
             } else {
-                KeyedButton(title: Words.text("Save"), key: "↩", primary: true, enabled: model.canWrite) { _ = model.apply() }
+                KeyedButton(title: Words.text("Save"), key: "↩", primary: true, enabled: model.canWrite, wordsAx: Self.wordsAx("apply")) { _ = model.apply() }
                     .accessibilityIdentifier("mac-labels.inspector.apply")
             }
         }

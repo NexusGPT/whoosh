@@ -1,0 +1,17 @@
+# The root part's source checks (no app needed; they read the tree): name|kind|command (docs/IPHONE-CONTRACT.md section 7)
+root-sendend|p|python3 checks/iphone/lib/sendend.py
+root-attachnfc|p|python3 checks/iphone/lib/attachnfc.py
+root-releaseguard|p|python3 checks/iphone/lib/releaseguard.py
+root-vipscount|p|python3 checks/iphone/lib/vipscount.py
+root-unpaired|p|python3 checks/iphone/lib/unpaired.py
+root-retrysend|p|python3 checks/iphone/lib/retrysend.py
+root-stackpace|p|python3 checks/iphone/lib/stackpace.py
+root-sendwake|p|python3 checks/iphone/lib/sendwake.py
+root-failaccount|p|python3 checks/iphone/lib/failaccount.py
+root-framelook|p|python3 checks/iphone/lib/framelook.py
+root-notesdark|p|python3 checks/iphone/lib/notesdark.py
+root-tabempty|p|python3 checks/iphone/lib/tabempty.py
+root-threadpreview|p|python3 checks/iphone/lib/threadpreview.py
+root-flowplace|p|python3 checks/iphone/lib/flowplace.py
+root-samplethreads|p|python3 checks/iphone/lib/samplethreads.py
+root-fixturetemp|p|python3 checks/iphone/lib/fixturetemp.py

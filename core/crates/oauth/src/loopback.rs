@@ -32,7 +32,8 @@ fn decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn query(target: &str) -> Vec<(String, String)> {
+/// The decoded `?k=v&…` pairs of a request target or a URL (the loopback's request line, the app's callback URL).
+pub(crate) fn query(target: &str) -> Vec<(String, String)> {
     target.split_once('?').map(|(_, q)| q).unwrap_or("").split('&').filter(|p| !p.is_empty())
         .map(|p| { let (k, v) = p.split_once('=').unwrap_or((p, "")); (decode(k), decode(v)) }).collect()
 }

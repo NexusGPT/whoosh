@@ -1,5 +1,4 @@
-//! A140 (owner 2026-11-11: "If you have the three step. Step 1 does a pre-filter and select some emails (e.g., all unread), then step 2
-//! if selected gets AI ruling on each selected emails, then step 3 if selected gets fixed ruling on all AI selected emails"; card "Yes,
+//! A140 (owner 2026-11-11; card "Yes,
 //! build it like this"). A label is a pipeline: step 1 (entry chains) picks, step 2 (the AI, from the description) rules only on what
 //! step 1 picked, step 3 (exit chains) filters what the AI accepted (what step 1 picked when the AI is off) and sends the rejected to
 //! the fallback. Between labels the AI-off labels whose step 1 matched win first, in label order.

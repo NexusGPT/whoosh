@@ -24,6 +24,7 @@ import threading
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "journeys"))
 from lib.ctl import Ctl, CouldNotDrive, Unreadable                               # noqa: E402
+from lib.fixture import AI_ARRIVAL, write_arrival                                # noqa: E402
 
 
 def constant(name):
@@ -112,6 +113,20 @@ MUTANTS = [
 ]
 
 
+def arrival_ms(ctl, wait_s=3.0):
+    """`measure iphone-lock.notifications`: from the delivery to the posted notice (PushClientRig.arrivalMeasure). The router posts on a later
+    turn of the main queue, so "no notice was posted" is read again for at most `wait_s`; every other refusal is raised at once."""
+    import time
+    end = time.monotonic() + wait_s
+    while True:
+        try:
+            return float(ctl.measure("iphone-lock.notifications")["ms"])
+        except Unreadable as e:
+            if "no notice was posted" not in str(e) or time.monotonic() >= end:
+                raise
+            time.sleep(0.05)
+
+
 def p95(values):
     v = sorted(values)
     return v[min(len(v) - 1, int(round(0.95 * (len(v) - 1))))]
@@ -131,8 +146,12 @@ def main():
         ms = []
         try:
             for k in range(N):
-                ctl.send("fixture", "deliver", "arrival-%02d" % k)
-                ms.append(float(ctl.measure("iphone-lock.notifications")["ms"]))
+                # `fixture deliver <arrival> <fixture-file> [source]` reads the arrival from a file (Sources/ControlSocket/FixtureVerbs.swift:65).
+                # 17 Nov 2026: this loop sent the name alone, which the app refuses (usage), so no push was ever delivered and the run could only
+                # end NOT JUDGED; the stand-in below accepted it, so the self-test stayed green. Each push is its own mail (journeys/J7.py does the same).
+                name = "arrival-%02d" % k
+                ctl.send("fixture", "deliver", name, write_arrival(name, dict(AI_ARRIVAL, id="push-arrival-%02d" % k)), "eventsource")
+                ms.append(arrival_ms(ctl))
         except (Unreadable, KeyError, TypeError, ValueError) as e:
             return finish("push-arrival", MUTANTS, "NOT JUDGED", "read failed after %d of %d: %s" % (len(ms), N, e), ctl)
         got = p95(ms)
@@ -207,7 +226,17 @@ def selftest():
             if verb == "core":
                 return {"ok": True, "value": "stand-in"}
             if verb == "fixture" and args[:1] == ["deliver"]:
+                # as the app answers (FixtureVerbs.swift:65): the arrival's name AND a fixture file that holds `arrivals.<name>` with an id and an account
+                if len(args) not in (3, 4):
+                    return {"ok": False, "error": "usage: fixture deliver <arrival> <fixture-file> [source]"}
+                try:
+                    arrival = json.load(open(args[2], encoding="utf-8"))["arrivals"][args[1]]
+                    if not (arrival.get("id") and arrival.get("account")):
+                        raise KeyError("id or account")
+                except (OSError, ValueError, KeyError, TypeError) as e:
+                    return {"ok": False, "error": "fixture deliver: %s holds no arrival %s with an id and an account (%s)" % (args[2], args[1], e)}
                 seen["deliver"] += 1
+                seen.setdefault("ids", set()).add(arrival["id"])
                 return {"ok": True}
             if verb == "measure" and args == ["iphone-lock.notifications"]:
                 if not measure_ok:
@@ -241,9 +270,19 @@ def selftest():
             same = same and delivered == N
         bad += 0 if same else 1
         print("| %s | %s | %d, %s | %d, %s | %d | %s |" % (name, mutant, want_code, want_verdict, got[0], got[1], delivered, "yes" if same else "NO"))
+    # the stand-in refuses what the app refuses: a deliver with the name alone, and one whose file holds no such arrival
+    reply, seen = standin([1.0] * N)
+    refusals = [reply("fixture", ["deliver", "arrival-00"]).get("ok"), reply("fixture", ["deliver", "arrival-00", os.devnull]).get("ok")]
+    code, _out, _err = _run_main(reply, calm, serve=True)
+    distinct = len(seen.get("ids", ()))
+    rows = [("the stand-in refuses a deliver with no fixture file, and one whose file holds no such arrival", refusals == [False, False]),
+            ("main() delivers %d pushes, each its own mail (%d distinct ids)" % (N, distinct), code == 0 and seen["deliver"] == N and distinct == N)]
+    for words, ok in rows:
+        bad += 0 if ok else 1
+        print("%s  %s" % ("ok " if ok else "BAD", words))
     print("the two-slow case has a mean of %.0f ms, below the limit %.0f ms, so only a tail judge turns it red" % (mean_two_slow, limit_ms))
     print("limit read from docs/CONSTANTS.md: PUSH_ARRIVAL_P95_S %g s, PERF_LOAD_MAX %g; pushes per run %d" % (limit_ms / 1000.0, cap, N))
-    print("selftest: %d cases, %d differ" % (len(cases), bad))
+    print("selftest: %d cases, %d differ" % (len(cases) + len(rows), bad))
     return 1 if bad else 0
 
 

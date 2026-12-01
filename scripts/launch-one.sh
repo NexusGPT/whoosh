@@ -15,7 +15,7 @@
 #   · the command runs with $D exported: the run directory, which is also the socket directory;
 #   · the instance is stopped by the pid this run captured, never by a name pattern.
 #   · no credential is seeded into the rig. A cell that needs a login seeds a test one itself.
-#   · ALWAYS HIDDEN (owner 2026-11-08 16:30: "on all tests, EVER, i want you to stop the preview opening EVER"): the
+#   · ALWAYS HIDDEN (owner 2026-11-08 16:30): the
 #     app gets $HIDDEN_ENV=1 and is opened in the background (`open -g`), so no window of the copy reaches the screen and
 #     it never takes the keyboard (the app's side: Sources/App/HiddenRig.swift). There is no visible mode.
 #
@@ -49,13 +49,12 @@
 #   HIDDEN_ENV          env var that tells the app to stay hidden   default <APP_NAME in capitals>_RIG_HIDDEN
 set -u
 
-# ‼ NO WINDOW ON THE OWNER'S SCREEN, EVER (owner 2026-11-08 16:30: "on all tests, EVER, i want you to
-# stop the preview opening EVER. NEVER do it again"). A launch runs ONLY in hidden rig mode: the app
+# ‼ NO WINDOW ON THE OWNER'S SCREEN, EVER (owner 2026-11-08 16:30). A launch runs ONLY in hidden rig mode: the app
 # never orders a window front, takes the accessory activation policy and renders shots off-screen.
 # Until the app honours WHOOSH_RIG_HIDDEN (appshell round 3), every launch is refused here.
 # Exit 6 = REFUSED: hidden mode not requested or not supported by this bundle.
 #
-# ONE-RUN VISIBLE DOOR (owner 2026-11-09 09:02, card: "One window now, about a minute"), for the two traffic-light pixel
+# ONE-RUN VISIBLE DOOR (owner 2026-11-09 09:02, card), for the two traffic-light pixel
 # checks only (par-sidebar --step J1.14). WHOOSH_VISIBLE_ONCE must hold the owner's go VERBATIM; the bundle must be the
 # INSTALLED copy ($HOME/Applications/Whoosh.app, launched in place, which the rig guard leaves alone), not running already;
 # the door closes on use (a stamp named by the go under the rig root; a second use is refused). Its preferences are
@@ -92,6 +91,16 @@ if [ "${1:-}" != "--selftest" ] && [ $DOOR -eq 0 ]; then
 fi
 
 say() { printf '%s\n' "$*"; }
+
+# A launched copy is registered in this account's LaunchServices database by its own launch, and deleting its run folder leaves the record.
+# 17 Nov 2026: 9,063 such records of deleted test copies made every launch about 0.5 s slower. A run folder's copy is unregistered BEFORE
+# the folder is deleted (the same rule as scripts/sweep.sh).
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+unregister_copy() {  # unregister_copy <run folder>
+  [ -x "$LSREGISTER" ] || return 0
+  for _a in "$1"/rig/*.app; do [ -d "$_a" ] && "$LSREGISTER" -u "$_a" >> "${RIG_ROOT:-/tmp}/lsregister.log" 2>&1; done
+  return 0
+}
 
 cfg() {
   if [ -f "${PIPELINE_ENV:-docs/pipeline.env}" ]; then . "${PIPELINE_ENV:-docs/pipeline.env}"; fi
@@ -337,11 +346,11 @@ launch_main() {
   for _old in "$RIG_ROOT"/run-*; do
     [ -d "$_old" ] || continue
     _op=${_old##*/run-}
-    case "$_op" in ''|*[!0-9]*) rm -rf "$_old"; continue ;; esac
-    kill -0 "$_op" >> "$RIG_ROOT/kill.log" 2>&1 || rm -rf "$_old"
+    case "$_op" in ''|*[!0-9]*) unregister_copy "$_old"; rm -rf "$_old"; continue ;; esac
+    kill -0 "$_op" >> "$RIG_ROOT/kill.log" 2>&1 || { unregister_copy "$_old"; rm -rf "$_old"; }
   done
   D="$RIG_ROOT/run-$$"
-  rm -rf "$D"; mkdir -p "$D/rig" "$D/xdg" || return 2
+  unregister_copy "$D"; rm -rf "$D"; mkdir -p "$D/rig" "$D/xdg" || return 2
   if [ $DOOR -eq 1 ]; then door_launch "$@"; return $?; fi
   RIG_APP="$D/rig/$APP_NAME.app"
   ditto "$BUNDLE" "$RIG_APP" > "$D/copy.log" 2>&1 || { say "REFUSED: could not copy $BUNDLE"; cat "$D/copy.log"; return 2; }
@@ -426,7 +435,7 @@ except Exception: print(); print()' 2>> "$D/prefs-clean.log")
   done
   for p in $(app_procs | awk '$2=="rig"{print $1}'); do stop_pid "$p"; done
   instances
-  [ -n "${KEEP_RUN_DIR:-}" ] || rm -rf "$D"
+  [ -n "${KEEP_RUN_DIR:-}" ] || { unregister_copy "$D"; rm -rf "$D"; }
   if [ $died -eq 1 ] && [ $rc -eq 0 ]; then
     say "DIED: the instance was gone before the command finished; a pass over a dead app is not a pass"; rc=4
   fi
@@ -462,7 +471,7 @@ door_launch() {
   defaults import "$ID" "$D/owner-defaults.plist" >> "$D/defaults.log" 2>&1 \
     && say "the installed copy's preferences restored" || { say "WARNING: could not restore the installed copy's preferences from $D/owner-defaults.plist"; KEEP_RUN_DIR=1; }
   instances
-  [ -n "${KEEP_RUN_DIR:-}" ] || rm -rf "$D"
+  [ -n "${KEEP_RUN_DIR:-}" ] || { unregister_copy "$D"; rm -rf "$D"; }
   return $rc
 }
 

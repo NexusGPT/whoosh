@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Brouillon automatique › Quels messages: the label inspector's three cards, reused (owner: "we already have this design in labels so we should
-/// reuse a lot of it, it is literally the same"). Entry filter (which labels, then the facts grid and the sender), the AI decision (what it
+/// Brouillon automatique › Quels messages: the label inspector's three cards, reused (owner). Entry filter (which labels, then the facts grid and the sender), the AI decision (what it
 /// reads, its description), exit filter (the grid), and the week's figures under them.
 struct FilterPage: View {
     @State private var store = RepliesStore.shared
@@ -88,7 +87,7 @@ struct ReplyCardRow<Content: View>: View {
     }
 }
 
-/// « Étiquettes »: Toutes, or the labels ticked (owner round 7: "be able to select existing labels potentially or all labels").
+/// « Étiquettes »: Toutes, or the labels ticked (owner round 7).
 struct LabelScopeRow: View {
     let filter: ReplyFilter
     @State private var store = RepliesStore.shared

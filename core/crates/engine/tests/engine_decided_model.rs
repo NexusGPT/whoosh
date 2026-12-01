@@ -1,5 +1,4 @@
-//! Lane decided-model (SPEC A133, board item abda53d1; the owner, 15 Nov: "how about all the different decision models ? We were supposed to
-//! have possibility to choose them"): a mail filed by an on-device model other than Laya names that model. The shell's port answers with
+//! Lane decided-model (SPEC A133, board item abda53d1; the owner, 15 Nov): a mail filed by an on-device model other than Laya names that model. The shell's port answers with
 //! the checkpoint "model:<catalogue id>" (Swift `LabelReaderPort.modelCheckpointPrefix`); the engine files the mail decided by
 //! `DecidedBy::Model { model }`, the store keeps the id (`decided_by 'laya'`, `decided_model '<id>'`), and the state paths serve
 //! "model:<id>". A port with Laya's own checkpoint still files as Laya.

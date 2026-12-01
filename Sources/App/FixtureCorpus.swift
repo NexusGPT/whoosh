@@ -15,11 +15,15 @@ public enum FixtureCorpus {
         let fm = FileManager.default
         if name.contains("/") { return fm.fileExists(atPath: name) ? URL(fileURLWithPath: name) : nil }
         var dirs: [URL] = []
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         if let d = ProcessInfo.processInfo.environment["WHOOSH_FIXTURES_DIR"], !d.isEmpty { dirs.append(URL(fileURLWithPath: d)) }
+        #endif
         if let f = FixtureFile.locate() { dirs.append(f.deletingLastPathComponent()) }
         return dirs.map { $0.appendingPathComponent(name + ".json") }.first { fm.fileExists(atPath: $0.path) }
     }
 }
 
 /// The contracts lane's FixtureCore.loadCorpus(from:) serves `fixture corpus` (needs lane/contracts merged).
+#if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
 extension FixtureCore: CorpusLoading {}
+#endif

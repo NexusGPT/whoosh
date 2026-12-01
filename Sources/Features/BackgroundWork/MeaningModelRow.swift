@@ -28,13 +28,15 @@ public enum MeaningModelDoor {
     public static let region = "mac-settings-ai.meaning"
     public static let stateId = "mac-settings-ai.meaning.state"
     public static let downloadId = "mac-settings-ai.meaning.download"
+    public static let cancelId = "mac-settings-ai.meaning.cancel"
     public static let indexId = "mac-settings-ai.meaning.index"
 
     /// The row of the socket region: the state word, the sentence, the bytes, the button label (empty when none).
     @MainActor static func row() -> ControlRow {
         let s = MeaningModelStore.shared.state   // a read answers what the store holds; it never re-reads the disk, so it never moves the screen
         var row: ControlRow = ["ax": stateId, "state": s.key, "words": s.words, "button": s.button ?? "", "button_ax": downloadId]
-        if case .downloading(let r, let t) = s { row["received"] = r; row["total"] = t }
+        if case .downloading(let r, let t) = s { row["received"] = r; row["total"] = t; row["cancel_ax"] = cancelId; row["key"] = "esc" }
+        row["cancel"] = s.isDownloading   // Cancel is drawn while a download runs, with its esc cap (ModelSetupRow)
         if case .ready(let b) = s { row["bytes"] = b }
         // The index figures, as the one index model holds them (a read never asks the builder). The line is absent unless the model is on this Mac.
         let idx = IndexProgressModel.shared.status

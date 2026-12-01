@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// A hidden test copy (a rig) never asks a model file outside this Mac (owner: "nothing leaves this Mac except the relay").
+// A hidden test copy (a rig) never asks a model file outside this Mac (owner).
 // Found 2026-11-11: with no WHOOSH_RIG_LAYA_BASE a rig copy fell back to the real host for the decision model.
 // `ModelsFolder.rigSafe` is the one rule; LayaModelStore and FileFetcher (the other models) both pass their address through it.
 

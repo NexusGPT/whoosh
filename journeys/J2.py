@@ -313,11 +313,22 @@ def need(s, thunk):
     return run
 
 
-def under_load(value, budget, strict=True):
+def under_load(value, budget, strict=True, main_cpu=None):
     """The shared load rule (journeys/lib/loadgate.py, lead 2026-11-13): at or below PERF_LOAD_MAX the timing is judged as always; above
-    it a timing inside its budget still passes (the load is printed) and one over its budget is NOT JUDGED with its number."""
+    it a timing inside its budget still passes (the load is printed) and one over its budget is NOT JUDGED with its number, unless the
+    act's main-thread time `main_cpu` (unit G1: ms, or a callable read only then) is over the budget too: then it is judged."""
     from lib import loadgate
-    return loadgate.under_load(value, budget, strict, Unreadable)
+    return loadgate.under_load(value, budget, strict, Unreadable, main_cpu=main_cpu)
+
+
+def act_main_cpu(s):
+    """Unit G1: the last act's main-thread processor time (`measure mac-main.interaction.phases`, its main.cpu phases summed); None when
+    the app serves none."""
+    from lib import loadgate
+    try:
+        return loadgate.main_cpu_ms((s.ctl.measure("mac-main.interaction.phases") or {}).get("phases"))
+    except Exception:            # a build that serves no phases: the rule before G1
+        return None
 
 
 def same(s, name, got, want):
@@ -467,7 +478,7 @@ def drive(j):
 
     s = j.step("J2.4", "Open the thread, drag the attachment out")
     arrive(s, ("key", "Enter"), "mac-reader")   # the picked three-pane design opens a thread on mac-reader
-    le(s, "one-interaction-budget-ms", lambda: under_load(s.ctl.measure("mac-main.interaction.commit")["ms"], const("INTERACTION_COMMIT_MS"), strict=False), const("INTERACTION_COMMIT_MS"))
+    le(s, "one-interaction-budget-ms", lambda: under_load(s.ctl.measure("mac-main.interaction.commit")["ms"], const("INTERACTION_COMMIT_MS"), strict=False, main_cpu=lambda: act_main_cpu(s)), const("INTERACTION_COMMIT_MS"))
     # record 1 is also the inbox's focused message at launch, so every read here also asks that the SEARCH opened it: the reader is
     # not resting (an opened thread) and the search's passage names the message (`mac-search.passage`, set by openResult)
     opened = lambda: ([r["id"] for r in s.ctl.rows("mac-search.passage")], [r["resting"] for r in s.ctl.rows("mac-main.reader.subject")])

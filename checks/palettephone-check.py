@@ -12,7 +12,7 @@ J1.9 steps, the phone's command list in docs/lanes/palettephone.md, the fixture'
 that every case can be run red on a deliberate mutation without touching production code.
 
 Expected values come from the fixture (docs/design/fixtures/mac-main-sample.json) and from the spec, never from a built screen.
-ax ids (Sources/Features/PalettePhone/PalettePhoneFeature.swift): iphone-palette.{open,close,clear,submit,results.N,state,last,line,field}.
+ax ids (Sources/Features/PalettePhone/PalettePhoneFeature.swift): iphone-palette.{open,close,clear,submit,results.N,move.N,state,last,line,field}.
 Items the socket contract does not name yet are ASSUMPTIONS: the verb `type` appends to the shared buffer (AppModel.typed), and
 `click iphone-palette.clear` empties it; both are written by the screen's own code.
 """
@@ -33,15 +33,19 @@ sys.path.insert(0, os.path.join(ROOT, "journeys"))
 from lib.ctl import Ctl, CouldNotDrive, Unreadable  # noqa: E402
 from lib.fixture import FX  # noqa: E402
 from lib.phonestart import leave_welcome  # noqa: E402
+sys.path.append(os.path.join(ROOT, "checks", "iphone", "lib"))
+import composer_doors  # noqa: E402  unit M2.10: the new message's doors as a person has them
 
 SEP = " › "
 LIST = "iphone-inbox.list"
 
 # What the phone lists as commands, by id (docs/lanes/palettephone.md "Command list"), and what it must never list.
 PHONE_COMMANDS = {"command:archive", "command:snooze", "command:label", "command:pin", "command:unread", "command:undo",
-                  "command:compose", "command:search"}
-MAC_ONLY_WORDS = ["window", "notch", "keys", "key list", "sidebar", "split", "pop", "font", "emoji", "attach", "move to another account",
+                  "command:compose", "command:search", "command:move"}
+# "Move to another account" is on the phone since the search part folded the palette into the field (layout D): it opens the account list, the focused mail moves on a pick
+MAC_ONLY_WORDS = ["window", "notch", "keys", "key list", "sidebar", "split", "pop", "font", "emoji", "attach",
                   "new tab", "trainer", "reply all", "forward"]
+ACCOUNTS = ["acc-01", "acc-02", "acc-03"]      # the stand-in's accounts (the fixture's first three); the live app lists its own, the case reads them
 
 
 def label_paths(nodes=None, prefix=()):
@@ -90,6 +94,19 @@ def ids(c):
     return [r["id"] for r in c.rows(LIST)]
 
 
+def inbox_ids(c):
+    """The inbox's mail ids while the inbox is on top. Earlier cases leave the search and Settings open over it, and then the list is not drawn
+    (the round-int9 run read an empty list: `IndexError`). Put the inbox back with `fixture reset`; when it still lists nothing the case is NOT JUDGED,
+    in words that name the screen read and the list read."""
+    got = ids(c)
+    if not got:
+        c.send("fixture", "reset")
+        got = ids(c)
+    if not got:
+        raise Unreadable("the inbox list %s is empty with the screen on %r, so the mail the command moves cannot be named" % (LIST, c.uistate().get("surface")))
+    return got
+
+
 def reset(c):
     if state(c)["open"]:
         c.click("iphone-palette.close")
@@ -105,6 +122,10 @@ def index_of(c, row_id):
     return None
 
 
+class WrongAnswer(Exception):
+    """The app's door answered against its own effect."""
+
+
 def run_line(c, term, row_id):
     """Open, type `term`, tap the line `row_id`. Returns False when the line is not listed."""
     reset(c)
@@ -115,12 +136,26 @@ def run_line(c, term, row_id):
     try:
         c.click("iphone-palette.results.%d" % i)
     except Unreadable as e:
+        # a click that answers "did nothing" while the run happened is a wrong answer of the app's door: a FAIL in words, never an accepted click.
+        # Nothing happened at all: the case stays NOT JUDGED with the refusal words below.
+        end = time.time() + 1.5
+        while time.time() < end:
+            try:
+                if not state(c)["open"] and last(c).get("id") == row_id and last(c).get("outcome") == "done":
+                    raise WrongAnswer("the click answered did nothing, and the line ran: sheet shut, last run %s (%s)" % (row_id, e))
+            except (Unreadable, KeyError, IndexError):
+                pass
+            time.sleep(0.1)
         # the app answered "did nothing": the row exists and is a command, so the app REFUSED it; its own words say why (PalettePhoneActs.run .refused)
         try:
             words = (state(c).get("line") or last(c).get("words") or "")
         except Exception:      # noqa: BLE001
             words = ""
-        raise Unreadable("%s; the app's refusal words for %r (row %d): %r" % (e, row_id, i, words))
+        try:
+            nav = "screen %r, overlay %r, palette state %r, last run %r" % (c.uistate().get("surface"), c.uistate().get("overlay"), state(c), last(c))
+        except Exception as e2:      # noqa: BLE001
+            nav = "state not readable: %s" % e2
+        raise Unreadable("%s; the app's refusal words for %r (row %d): %r; where the app stood after the click: %s" % (e, row_id, i, words, nav))
     return True
 
 
@@ -247,12 +282,22 @@ def _submit(c):
     return (last(c).get("id"), state(c)["open"])
 
 
+def composer_cancel(c, secs=3.0):
+    """The new message's Cancel a person has (composer_doors): on a column the frame is read, up to `secs`, until it holds the new
+    message's keys; a driver that serves no frame row is the phone's form (the page's Cancel)."""
+    return composer_doors.door_when_ready(c, "cancel", secs, time.time, time.sleep)   # unit CD1: the one shared function
+
+
 @case("doors", "settings-missing", [(True, False, "command:compose"), (True, False, "command:search"), (True, False, "settings")])
 def _doors(c):
     out = []
     for term, rid in (("compose", "command:compose"), ("search", "command:search"), ("settings", "settings")):
         ok = run_line(c, term, rid)
         out.append((ok, state(c)["open"], last(c).get("id")))
+        # the Compose door leaves the composer over everything: it takes the palette's overlay word back, so the next line would be pressed in a sheet that is not
+        # open (round 20: `results.7` of 'search' did nothing). A person closes the composer first; so does the case
+        if c.uistate().get("surface") == "iphone-composer":
+            c.click(composer_cancel(c))      # ruling M2.10: the column's Cancel on a Duo (unit D4), the page's on the phone
     return out
 
 
@@ -285,6 +330,26 @@ def _clear(c):
 
 
 
+# J1.9 "Palette: Move to another account", on the phone since the search folded the palette into its field: the line opens the account list, a pick moves the
+# focused mail and closes the sheet. The mutant is a line that opens nothing.
+@case("move-account", "move-noop", (True, True, True, False, "done", True))
+def _move(c):
+    first = inbox_ids(c)[0]
+    reset(c)
+    c.type("move")
+    i = index_of(c, "command:move")
+    if i is None:
+        return (False, False, False, False, None, False)
+    c.click("iphone-palette.results.%d" % i)
+    opened = state(c).get("moving")
+    accounts = c.rows("iphone-palette.move")
+    if not accounts:
+        return (True, bool(opened), False, state(c)["open"], last(c).get("outcome"), False)
+    target = accounts[-1]
+    c.click("iphone-palette.move.%d" % (len(accounts) - 1))
+    return (True, bool(opened), len(accounts) >= 2, state(c)["open"], last(c).get("outcome"), c.core("message/%s/account" % first) == target["id"])
+
+
 # ---------------------------------------------------------------- the Mac journey's steps, one row each (J1.9 in journeys/J1.py)
 # Every `s.expect("<name>"` and every `s.arrive(..., "<surface>")` inside the J1.9 step of the Mac journey is a key here, with what the phone
 # does with it: "same" (the phone case expects the same kind of value: the Mac literal and the phone literal are both quoted), "substituted"
@@ -296,13 +361,13 @@ MAC_STEP = "J1.9"
 # key: (kind, phone case, Mac literal on the Mac line, phone literal in the phone case, reason)
 STEP_TABLE = {
     "arrive:mac-palette": ("same", "open", "mac-palette", "iphone-palette", "the Mac key opens the palette surface; the phone's open control opens its own, iphone-palette"),
-    "palette-result": ("substituted", "type-and-match", "Move to another account", "Archive",
-                       "Move to another account is a Mac-only command (MAC_ONLY_WORDS); the phone types its own command and expects the first result to be it"),
+    "palette-result": ("same", "move-account", "Move to another account", "move",
+                       "the phone lists the same command; the case types its first word (move) and taps the line, as the Mac types its title"),
     "key-hint-column-exists": ("excluded", "no-mac-only-command", "\"key\"", "\"key\" in r",
                                "the phone has no keyboard, so no result row carries a key field; the case asserts that no row does"),
     "palette-closes-to-inbox": ("same", "close", "mac-main", "iphone-inbox", "after the palette the screen is the inbox: the Mac surface is mac-main, the phone's is iphone-inbox"),
-    "moved-in-core": ("substituted", "run-archive", "message/msg-05/account", "message/%s/archived",
-                      "the account move is Mac only; the phone repeats the step 'the command acted in the core' on its Archive command, read at message/<id>/archived"),
+    "moved-in-core": ("substituted", "move-account", "message/msg-05/account", "message/%s/account",
+                      "the Mac reads the moved mail's account in the core (msg-05 to its target); the phone reads the focused mail's account after a pick in the account list"),
     "row-shows-under-target-account": ("excluded", None, "mac-main.accounts.", None,
                                        "the Mac sidebar lists accounts and the row is read under the target; the phone's palette has no account sidebar (the account strip is the inbox's, InboxPhone)"),
     "undo-entry-written": ("same", "undo-entry-written", "undo_entry/count", "undo_entry/count", "both read the undo entry count: the Mac expects 7 in its journey, the phone expects one more than before its command"),
@@ -389,7 +454,7 @@ class Err(Exception):
 class StandIn:
     COMMANDS = [("archive", "Archive", "suggested"), ("snooze", "Snooze", "suggested"), ("label", "Label", "suggested"),
                 ("compose", "Compose", "suggested"), ("pin", "Pin", "commands"), ("unread", "Mark read or unread", "commands"),
-                ("undo", "Undo", "commands"), ("search", "Search", "commands")]
+                ("undo", "Undo", "commands"), ("search", "Search", "commands"), ("move", "Move to another account", "commands")]
     MAILBOXES = ["All Inboxes", "VIPs", "Pinned", "Snoozed", "Drafts", "Sent", "Junk", "Trash", "Archive", "Starred", "Muted", "All mail"]
 
     def __init__(self, mutants=()):
@@ -398,9 +463,11 @@ class StandIn:
         self.rows = ["msg-%02d" % n for n in range(1, 8)]
         self.core_state = {}
         self.is_open, self.typed, self.surface, self.last = False, "", "iphone-inbox", None
+        self.searching = "list-covered" in self.m
         self.back_to = "iphone-inbox"   # as PalettePhoneModel.open: the palette closes back to the surface it was opened from
         self.label_filter = None
         self.undo = 0
+        self.moving = False
 
     def pool(self):
         out = []
@@ -452,23 +519,52 @@ class StandIn:
             return {"value": self.undo}
         return {"value": self.core_state.get(path, False)}
 
+    def v_fixture(self, what):
+        """`fixture reset`: the inbox on top, nothing open (the app's own reset)."""
+        if what != "reset":
+            raise Err("model: no fixture %s" % what)
+        if "reset-noop" in self.m:
+            return {}
+        self.is_open, self.typed, self.surface, self.moving, self.searching = False, "", "iphone-inbox", False, False
+        return {}
+
     def v_rows(self, ax):
+        if ax == "iphone-frame.state" and "duo" in self.m:      # unit D4: on a Duo the new message's Cancel and Send are the column's keys
+            return {"rows": [{"mode": "column", "keys": ["iphone-composer.key.way-out", "iphone-composer.key.act"] if self.surface == "iphone-composer" else []}]}
         if ax == LIST:
+            if self.searching:      # the list is not drawn while the search stands over it (selftest flag `list-covered`) until the fixture resets
+                return {"rows": []}
             return {"rows": [{"ax": "%s.row.%d" % (LIST, i), "id": r} for i, r in enumerate(self.rows)]}
         if ax == "iphone-palette.state":
             n = len(self.flat()) if self.is_open else 0
             words = "No command matches “%s”" % self.typed if n == 0 and "no-empty-words" not in self.m else ""
-            return {"rows": [{"open": self.is_open, "query": self.typed, "count": n, "empty": n == 0, "words": words, "line": ""}]}
+            return {"rows": [{"open": self.is_open, "query": self.typed, "count": n, "empty": n == 0, "words": words, "line": "", "moving": self.moving}]}
         if ax == "iphone-palette.results":
             rows = [dict(ax="iphone-palette.results.%d" % i, id=o["id"], title=o["title"], detail=o["detail"], group=o["group"],
                          symbol="x", account_mark=False) for i, o in enumerate(self.flat())] if self.is_open else []
             return {"rows": rows}
         if ax == "iphone-palette.last":
             return {"rows": [self.last] if self.last else []}
+        if ax == "iphone-palette.move":
+            rows = [dict(ax="iphone-palette.move.%d" % i, id=a, title=a, detail=a + "@example.test") for i, a in enumerate(ACCOUNTS)] if self.moving else []
+            return {"rows": rows}
         raise Err("no rows at %s" % ax)
 
     def v_click(self, ax):
+        if ax == "iphone-composer.key.way-out":
+            if "duo" not in self.m or self.surface != "iphone-composer":
+                raise Err("nothing to click at %s" % ax)
+            self.surface = self.back_to if self.back_to != "iphone-composer" else "iphone-inbox"
+            return {}
+        if ax == "iphone-composer.cancel" and "duo" in self.m:
+            raise Err("nothing to click at %s" % ax)      # on a Duo the page's Cancel is not registered (ComposerPhoneFeature.swift:90)
+        if ax == "iphone-composer.cancel":
+            if self.surface == "iphone-composer" and "composer-stays" not in self.m:
+                self.surface = self.back_to if self.back_to != "iphone-composer" else "iphone-inbox"
+            return {}
         if ax == "iphone-palette.open":
+            if self.surface == "iphone-composer":
+                return {}            # the composer holds the overlay word: the palette does not open over it
             if "open-noop" not in self.m and not self.is_open:
                 self.back_to = self.surface
                 self.is_open, self.typed, self.surface = True, "", "iphone-palette"
@@ -488,22 +584,38 @@ class StandIn:
                 self._run(0)
             return {}
         if ax.startswith("iphone-palette.results."):
+            if self.moving:
+                raise Err("no click target %s" % ax)
             self._run(int(ax.rsplit(".", 1)[1]))
+            if "late-answer" in self.m:
+                raise Err("%s did nothing" % ax)      # the run is done; the verb's answer came before the pushed screen was drawn
+            return {}
+        if ax.startswith("iphone-palette.move.") and self.moving:
+            first = self.rows[0] if self.rows else None
+            if first and "move-noop" not in self.m:
+                self.core_state["message/%s/account" % first] = ACCOUNTS[int(ax.rsplit(".", 1)[1])]
+            self.last = {"id": "command:move", "title": "Move to another account", "outcome": "done", "words": ""}
+            self._close()
             return {}
         raise Err("no click target %s" % ax)
 
     def _close(self):
-        self.is_open, self.typed, self.surface = False, "", self.back_to
+        self.is_open, self.typed, self.surface, self.moving = False, "", self.back_to, False
 
     # The screens the doors open stay under the next palette, as in the app: the Search door opens the search over the inbox
     # (PhoneRouter.overlayChanged -> openSearch), Settings is pushed; Compose is a sheet that names no surface.
-    DOOR_SURFACES = {"command:search": "iphone-search", "settings": "iphone-settings"}
+    DOOR_SURFACES = {"command:search": "iphone-search", "settings": "iphone-settings", "command:compose": "iphone-composer"}
 
     def _run(self, i):
         flat = self.flat()
         if not 0 <= i < len(flat):
             raise Err("no line %d" % i)
         o = flat[i]
+        if o["id"] == "command:move":
+            if "move-noop" not in self.m:
+                self.moving, self.typed = True, ""
+            self.last = {"id": o["id"], "title": o["title"], "outcome": "done", "words": ""}
+            return
         first = self.rows[0] if self.rows else None
         if o["id"] in ("command:archive", "command:snooze") and first and "no-undo-entry" not in self.m:
             self.undo += 1
@@ -570,6 +682,8 @@ def run_cases(c, why=""):
         try:
             got = fn(c)
             res.append((name, "pass" if got == expected else "fail", "expected %r, got %r" % (expected, got)))
+        except WrongAnswer as e:
+            res.append((name, "fail", str(e)))
         except Unreadable as e:
             res.append((name, "unjudged", str(e)))
         except (IndexError, KeyError, TypeError) as e:
@@ -592,6 +706,19 @@ def run_against(mutants):
         stop(srv, d)
 
 
+def sheet_source(text=None):
+    """SOURCE case: no plain `.sheet(` / `.fullScreenCover(` in this part's folders: every sheet goes through the frame's guard (`.phoneSheet`), so a late
+    dismissal of one presentation cannot wipe the next ask (root/frame 1290ed87c). Returns the offending lines."""
+    import glob
+    bad = []
+    files = [(f, open(f, encoding="utf-8").read()) for f in sorted(glob.glob(os.path.join(ROOT, "Sources", "Features", "PalettePhone", "*.swift")))] if text is None else [("mutant", text)]
+    for f, t in files:
+        for i, l in enumerate(t.splitlines(), 1):
+            if re.search(r"\.(sheet|fullScreenCover)\((isPresented|item):", l.split("//")[0]):
+                bad.append("%s:%d" % (os.path.basename(f), i))
+    return bad
+
+
 def selftest():
     bad = []
     clean = run_against(())
@@ -609,6 +736,35 @@ def selftest():
         print("| %s | %s | %s |" % (name, m, "yes" if red else "NO"))
         if not red:
             bad.append("mutant %s did not turn %s red (got %s)" % (m, name, res.get(name)))
+    # the covered inbox list (the round-int9 `IndexError`): the case recovers through `fixture reset`, and when the reset does nothing it is NOT JUDGED in words
+    # that name the screen and the list, never a Python error and never a pass
+    covered = dict((n, (s, d)) for n, s, d in run_against(("list-covered",)))
+    stuck = dict((n, (s, d)) for n, s, d in run_against(("list-covered", "reset-noop")))
+    print("| move-account on a covered inbox list | list-covered | %s |" % covered["move-account"][0])
+    print("| move-account when the reset does nothing | list-covered, reset-noop | %s: %s |" % stuck["move-account"])
+    if covered["move-account"][0] != "pass":
+        bad.append("covered list: move-account got %s, expected pass after the reset" % (covered["move-account"],))
+    if stuck["move-account"][0] != "unjudged" or LIST not in stuck["move-account"][1] or "iphone-" not in stuck["move-account"][1]:
+        bad.append("covered list and reset refused: move-account got %s, expected NOT JUDGED naming the list and the screen" % (stuck["move-account"],))
+    stay = dict((n, st) for n, st, _d in run_against(("composer-stays",)))
+    print("| doors when the composer stays open | composer-stays | %s |" % stay["doors"])
+    if stay["doors"] == "pass":
+        bad.append("composer stays open: doors passed; the case must not")
+    # ruling M2.12: on a Duo (unit D4) the doors case leaves the new message by the column's Cancel and passes
+    duo = dict((n, st) for n, st, _d in run_against(("duo",)))
+    print("| doors on a Duo, the new message's Cancel in the column | duo | %s |" % duo["doors"])
+    if duo["doors"] != "pass":
+        bad.append("Duo: doors got %s, expected pass (the check must press the column's Cancel)" % duo["doors"])
+    late = dict((n, st) for n, st, _d in run_against(("late-answer",)))
+    print("| doors when the verb answers late | late-answer | %s |" % late["doors"])
+    if late["doors"] != "fail":
+        bad.append("late verb answer: doors got %s, expected fail (the door answered against its own effect)" % late["doors"])
+    broken = sheet_source("x.sheet(isPresented: b) { }")
+    print("| no plain sheet in the part | .sheet(isPresented: | %s |" % ("red" if broken else "NO"))
+    if sheet_source():
+        bad.append("source case: a plain sheet is left: %s" % sheet_source())
+    if not broken:
+        bad.append("source case did not go red on its broken copy")
     for b in bad:
         sys.stderr.write("SELFTEST FAIL %s\n" % b)
     print("selftest: %d cases green on the clean stand-in, %d of %d mutants seen red, %d problems"

@@ -7,6 +7,9 @@ pub const REPLY_CLOUD_PROMPT_CHARS: usize = 48_000;
 /// Characters of prompt one call to a model on this Mac (Ollama, LM Studio) may carry: ON_DEVICE_CONTEXT_TOKENS (4096) × ON_DEVICE_CHARS_PER_TOKEN_FLOOR
 /// (2.5), the pessimistic reading the decision crate uses for the on-device window.
 pub const REPLY_LOCAL_PROMPT_CHARS: usize = 10_240;
+/// UNIT LM1 S2: characters of prompt one call to the model the shell hands (the iPhone's, on_device_writer.rs) may carry: (ON_DEVICE_CONTEXT_TOKENS 4096
+/// minus REPLY_DRAFT_OUTPUT_TOKENS 1000) x ON_DEVICE_CHARS_PER_TOKEN_FLOOR 2.5 = 7,740, less the writer's system text (165) and the join, rounded down.
+pub const REPLY_HANDED_PROMPT_CHARS: usize = 7_500;
 /// The answer's ceiling for a draft or a rewrite (AGENT_MAX_OUTPUT_TOKENS, 1500, is the Ask answer's; a reply is shorter than a cited answer).
 pub const REPLY_DRAFT_OUTPUT_TOKENS: u32 = 1_000;
 /// The answer's ceiling for a yes/no decision, the questions, an excerpt's judgement.

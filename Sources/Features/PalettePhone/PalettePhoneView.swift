@@ -13,7 +13,7 @@ struct PalettePhoneSheet: View {
         VStack(spacing: 0) {
             header
             if let line = model.line { refusal(line) }
-            if sections.isEmpty { empty } else { list(sections) }
+            if model.moving { moveList } else if sections.isEmpty { empty } else { list(sections) }
         }
         .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.line)
         .accessibilityIdentifier("iphone-palette.sheet")
@@ -102,6 +102,26 @@ struct PalettePhoneSheet: View {
         .accessibilityIdentifier("iphone-palette.results")
     }
 
+    /// "Move to another account": the accounts in place of the commands, one 56 pt line each; a pick moves the focused mail and closes the sheet.
+    private var moveList: some View {
+        let accounts = PhoneAccounts.all(AppModel.shared)
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                Text(PaletteMacWords.accountsHeader).phoneText(PhoneType.subhead, emphasized: true).foregroundStyle(WhooshPalette.secondaryLabel)
+                    .padding(.horizontal, PhoneMetrics.gutter).padding(.top, WhooshSpacing.s16).padding(.bottom, WhooshSpacing.s4)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(accounts.enumerated()), id: \.element.id) { i, a in
+                    let item = PalettePhoneItem(id: "account-pick:\(a.id)", title: a.name, detail: a.address, symbol: "person.crop.circle", group: .goTo, act: .account(a.id), accountId: a.id)
+                    PalettePhoneRow(item: item, index: i, part: "move") { model.pickAccount(i) }
+                    Rectangle().fill(WhooshPalette.separator).frame(height: WhooshMetrics.separator).padding(.leading, PalettePhoneMetrics.separatorInset)
+                }
+            }
+            .padding(.bottom, PhoneMetrics.gutter)
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("iphone-palette.move")
+    }
+
     private var empty: some View {
         PhoneEmpty(symbol: "magnifyingglass", title: PalettePhoneWords.noMatch(model.query), line: PalettePhoneWords.emptyLine)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -113,7 +133,7 @@ struct PalettePhoneSheet: View {
 struct PalettePhoneHost: ViewModifier {
     func body(content: Content) -> some View {
         let open = PalettePhoneModel.shared.isOpen
-        content.sheet(isPresented: Binding(get: { open }, set: { if !$0 { PalettePhoneModel.shared.close() } })) {
+        content.phoneSheet(isPresented: Binding(get: { open }, set: { if !$0 { PalettePhoneModel.shared.close() } })) {
             PalettePhoneSheet()
                 .presentationDetents([.fraction(PalettePhoneMetrics.sheetFraction)])
                 .presentationDragIndicator(.visible)

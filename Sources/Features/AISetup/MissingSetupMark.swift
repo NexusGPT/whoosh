@@ -72,7 +72,7 @@ struct MissingSetupMark: View {
                 Text(x.words).font(.system(size: 12)).foregroundStyle(WhooshPalette.secondaryLabel)
                 AISetupBar(fraction: x.progress ?? 0).padding(.top, 8)
             }
-            if need == .decision { AISetupButton(title: AISetupWords.cancel, key: cancelKey, amber: false) { AISetupDoors.cancel(need) }.whooshAx("ai-setup.mark.\(need.rawValue).cancel") }
+            if need != .writing { AISetupButton(title: AISetupWords.cancel, key: cancelKey, amber: false) { AISetupDoors.cancel(need) }.whooshAx("ai-setup.mark.\(need.rawValue).cancel") }
         }
     }
 

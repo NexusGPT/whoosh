@@ -29,8 +29,8 @@ struct AccountsPaneView: View {
         })
         .overlay { if session.importing { AccountsImportSheet(session: session) } }
         .animation(.easeOut(duration: WhooshMotion.readerCrossFade), value: session.importing)
-        .onAppear { session.shown = true; session.reload() }
-        .onDisappear { session.shown = false }
+        .onAppear { session.shown = true; session.reload(); AccountsEvents.start() }   // A208: the states follow the core while shown (AccountsEvents.swift)
+        .onDisappear { session.shown = false; AccountsEvents.stop() }
         .accessibilityIdentifier(P)
     }
 

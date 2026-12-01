@@ -1,0 +1,2 @@
+# The phone reply (IP-reply-1 to IP-reply-6): the full screen, the AI draft, dictation, the sent card with its timer and capsule, Undo, the kept draft, Not sent (docs/lanes/reply.md).
+reply|p|python3 checks/replyphone-check.py

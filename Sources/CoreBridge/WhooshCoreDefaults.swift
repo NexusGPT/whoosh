@@ -20,6 +20,12 @@ public extension WhooshCore {
     func decisionConsent(provider: DecisionProviderKind) -> Bool { false }   // delta 23: no consent until the owner gives it
 }
 
+/// Unit P2: a conformer written before the server check (UnavailableCore, a test double) asks no server: every account answers NotSyncing at once.
+/// Ruling P2.8: a plain call, as the engine's (no `async`).
+public extension WhooshCore {
+    func checkServerNow(accountIds: [String]) -> [ServerCheckAnswer] { accountIds.map { ServerCheckAnswer(accountId: $0, outcome: .notSyncing) } }
+}
+
 /// Delta 7 reads: a conformer written before them answers with nothing.
 public extension WhooshCore {
     func answer(conversationId: String) -> AskAnswer? { nil }

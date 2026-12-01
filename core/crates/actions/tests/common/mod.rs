@@ -12,7 +12,10 @@ pub struct TempDb(pub PathBuf);
 impl TempDb {
     pub fn new(tag: &str) -> TempDb {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("whoosh-actions-{tag}-{}-{nanos}", std::process::id()));
+        // TN1: a number per folder of this program beside the clock (two tests on two threads drew one name under load)
+        static NEXT_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("whoosh-actions-{tag}-{}-{n}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         TempDb(dir.join("whoosh.db"))
     }

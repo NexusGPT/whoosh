@@ -71,11 +71,15 @@ public struct GemmaWeights: Sendable {
         var out: [GemmaWeights] = []
         // a rig copy downloads into (and reads from) its own run folder, never the owner's models folder
         if let run = MeaningModelRig.runModelsFolder(environment: environment) { out.append(GemmaWeights(directory: run)) }
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         if let env = environment["WHOOSH_EMBED_WEIGHTS"], !env.isEmpty { out.append(GemmaWeights(directory: URL(fileURLWithPath: env))) }
+        #endif
         // A test copy, and any process on the test engine, reads the weights only from its own run folder or WHOOSH_EMBED_WEIGHTS: never the
         // owner's installed model or cache. (2026-11-11: a unit test that typed in the search field woke the query vector, the test process
         // found the owner's installed model, and the model library stopped the whole run.)
+        #if os(macOS) || DEBUG   // root round 15e: a Release iPhone build is never a test copy and reads no test name
         if CorePlace.isRig(env: environment) || environment["WHOOSH_FIXTURE_CORE"] == "1" { return out }
+        #endif
         out.append(inSupportFolder(base: supportBase))
         let snapshots = home.appendingPathComponent(".cache/huggingface/hub/models--google--embeddinggemma-2/snapshots", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: snapshots.path)) ?? []

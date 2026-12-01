@@ -10,6 +10,9 @@ import AppKit
 ///   · command `StartOAuthSignIn { account_draft_id }`
 ///   · read `oauth_sign_in_state(account_draft_id)`: NeedsClientId · Ready · Waiting{authorize_url} · Done · Refused{words}, POLLED here
 ///   · `AddAccountConfigured` (auth_method oauth2, empty password) saves the account once the state is Done.
+/// On the iPhone (A208) the same block starts `StartOAuthSignInInApp` instead: the authorize URL returns to the app's own address
+/// `whoosh://oauth/callback`, the page opens in the iPhone's own sign-in sheet (PhoneSignInSheet), and the URL it comes back with goes to
+/// `FinishOAuthSignIn { account_draft_id, callback_url }`, which runs the same exchange and storage. The Mac keeps the loopback.
 /// The draft id is the address, trimmed and lower-cased (`oauthAccountDraftId`). A personal @gmail.com or @googlemail.com address takes an
 /// app password only, so it never shows this field.
 enum OAuthKind: String, CaseIterable, Sendable {
@@ -38,7 +41,7 @@ extension AddAccountModel {
     /// The provider whose own sign-in the sheet offers: Microsoft 365, or Google Workspace (not a personal Gmail address).
     var oauthKind: OAuthKind? {
         if AddAccountModel.isPersonalGoogle(domain) { return nil }
-        switch headKind { case .microsoft?: return .microsoft; case .google?: return .google; default: return nil }
+        switch AddAccountProviderPick.shared.picked.map({ $0 == .microsoft ? ProviderKind.microsoft : .unknown }) ?? headKind { case .microsoft?: return .microsoft; case .google?: return .google; default: return nil }
     }
     nonisolated static func isPersonalGoogle(_ d: String) -> Bool { d == "gmail.com" || d == "googlemail.com" }
 
@@ -73,8 +76,25 @@ extension AddAccountModel {
     /// Reads the sign-in's state for this address from the core.
     func refreshOAuth() {
         guard let id = oauthDraftId else { oauthState = .needsClientId; return }
-        oauthState = AppModel.shared.core.oauthSignInState(accountDraftId: id)
+        oauthState = Self.shown(AppModel.shared.core.oauthSignInState(accountDraftId: id))
     }
+
+    /// The engine's state as the screen shows it. A state read carries the engine's English words with no code (only a consent refusal is
+    /// tagged); on the iPhone (A208) such a refusal is tagged `oauth.refused`, so the block's line shows the catalogue's sentence in the
+    /// phone's language (the owner). The Mac reads the state as before.
+    nonisolated static func shown(_ s: OAuthSignInState) -> OAuthSignInState {
+        #if os(iOS)
+        // the sheet closed by the person (FinishOAuthSignIn with an empty answer, core/crates/oauth/src/flow.rs `finish_in_app`): the Mac's
+        // sentence for a cancelled sign-in, never the provider's refusal
+        if case .refused(let w) = s, w.hasPrefix(Self.sheetClosedWords) { return .refused(words: Words.text(SignInWords.cancelled)) }
+        if case .refused(let w) = s, EngineRefusal.parse(w) == nil { return .refused(words: EngineRefusal.tag("oauth.refused", w)) }
+        #endif
+        return s
+    }
+
+    /// The engine's words for a sheet the person closed (core/crates/oauth/src/flow.rs `finish_in_app`, and the test engine's own,
+    /// Sources/CoreBridge/FixtureOAuth.swift `finishInApp`): matched by their start.
+    nonisolated static let sheetClosedWords = "the sign-in sheet was closed before the sign-in finished"
 
     /// Change: the field comes back so a new ID can be pasted (SetOAuthClient replaces the stored one).
     @discardableResult
@@ -102,7 +122,11 @@ extension AddAccountModel {
     nonisolated static func startOAuth(_ core: WhooshCore, _ draftId: String, _ provider: OAuthProvider, _ clientId: String?) -> OAuthCall {
         do {
             if let clientId { _ = try core.run(command: .setOAuthClient(accountDraftId: draftId, provider: provider, clientId: clientId)) }
+            #if os(iOS)
+            _ = try core.run(command: .startOAuthSignInInApp(accountDraftId: draftId))
+            #else
             _ = try core.run(command: .startOAuthSignIn(accountDraftId: draftId))
+            #endif
         } catch CoreError.Action(let f) { return OAuthCall(error: f.reasonWords, state: core.oauthSignInState(accountDraftId: draftId), code: EngineRefusal.owns(f.code) ? f.code : nil) }
         catch CoreError.Invalid(_, let w) { return OAuthCall(error: w, state: core.oauthSignInState(accountDraftId: draftId)) }
         catch { return OAuthCall(error: "\(error)", state: core.oauthSignInState(accountDraftId: draftId)) }
@@ -111,7 +135,7 @@ extension AddAccountModel {
 
     func oauthStarted(_ call: OAuthCall, generation g: Int) {
         guard g == generation else { return }
-        oauthState = call.state
+        oauthState = Self.shown(call.state)
         if let e = call.error {
             if let code = call.code { showEngine(code: code, words: e); return }
             errorText = e; errorLink = ""; errorHost = ""; errorHeader = ""; return
@@ -121,9 +145,17 @@ extension AddAccountModel {
         if case .waiting(let url) = call.state { openAuthorize(url); watchOAuth(generation: g) }
     }
 
-    /// The browser page of the provider's own sign-in (never a web view). Under the fixture core it is recorded, not opened.
+    /// The browser page of the provider's own sign-in (never a web view). Under the fixture core it is recorded, not opened. On the
+    /// iPhone it opens in the iPhone's own sign-in sheet, once per authorize URL (a single-tenant fallback reads Waiting on a new one).
     func openAuthorize(_ url: String) {
+        #if os(iOS)
+        guard !openedLinks.contains(url) else { return }
+        let g = generation
         openedLinks.append(url)
+        PhoneSignInSheet.shared.present(url) { [weak self] answer in self?.sheetAnswered(answer, generation: g) }
+        #else
+        openedLinks.append(url)
+        #endif
         #if os(macOS)
         // the Rust core opens the browser itself (StartOAuthSignIn: "opens the provider's sign-in in the browser"); opening here too showed the page twice
         if AppModel.shared.host.fixture == nil, AppModel.shared.host.kind != .rust, let u = URL(string: url), u.scheme == "https" { NSWorkspace.shared.open(u) }
@@ -138,13 +170,21 @@ extension AddAccountModel {
         pollTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 500_000_000)
+                // a cancelled watch ends here: `try?` swallows the sleep's cancellation, and a read after it wrote the engine's state over
+                // the words its canceller had just set (round 19: a closed sheet read "The provider refused the sign-in.")
+                if Task.isCancelled { return }
                 let s = await Task.detached { core.oauthSignInState(accountDraftId: id) }.value
+                if Task.isCancelled { return }
                 guard let self, g == self.generation else { return }
-                self.oauthState = s
+                self.oauthState = Self.shown(s)
                 switch s {
                 case .done: self.oauthDone(generation: g); return
+                #if os(iOS)
+                case .waiting(let url): self.openAuthorize(url); continue   // a new URL only (a fallback); the same one is never opened twice
+                #else
                 case .waiting: continue
-                case .refused: self.showEngineIfRefused(s); return
+                #endif
+                case .refused: self.showEngineIfRefused(self.oauthState); return   // the shown state: on the iPhone a tagged refusal (Self.shown)
                 default: return
                 }
             }
@@ -162,10 +202,45 @@ extension AddAccountModel {
         let kind = oauthKind ?? .microsoft
         run(hold: false, { Self.saveOAuthAccount(core, addr, saved, kind, fixture) }) { [weak self] r in
             guard let self, g == self.generation else { return }
-            if let id = r.id { self.recordAdded(id: id, address: addr, imapHost: saved.imapHost) }
-            else { self.oauthState = .refused(words: EngineRefusal.tag(r.code, r.words)); self.showEngineIfRefused(self.oauthState) }
+            if let id = r.id { self.recordAdded(id: id, address: addr, imapHost: saved.imapHost); OAuthLanding.added?() }
+            else { self.oauthState = Self.shown(.refused(words: EngineRefusal.tag(r.code, r.words))); self.showEngineIfRefused(self.oauthState) }
         }
     }
+
+    /// The iPhone's sheet came back: its URL goes to the engine (`FinishOAuthSignIn`), which checks it against the started sign-in and
+    /// exchanges the code; the watch (`watchOAuth`) then reads Done and adds the account. A person closing the sheet, or a sheet that
+    /// failed, ends the sign-in in the engine too (an empty answer) and shows the words here; Sign in stays usable.
+    func sheetAnswered(_ answer: PhoneSignInSheet.Answer, generation g: Int) {
+        guard g == generation, let id = oauthDraftId else { return }
+        let core = AppModel.shared.core
+        var url = "", ended: String?
+        switch answer {
+        case .callback(let u): url = u
+        case .cancelled: ended = Words.text(SignInWords.cancelled)
+        case .failed(let w): ended = w
+        }
+        let sent = url, closed = ended   // constants for the closures (Swift 6: a captured var is refused there)
+        run(hold: false, { Self.finishOAuth(core, id, sent) }) { [weak self] call in
+            guard let self, g == self.generation else { return }
+            if let closed { self.pollTask?.cancel(); self.oauthState = .refused(words: closed); return }
+            self.oauthState = Self.shown(call.state)
+            if let e = call.error {
+                if let code = call.code { self.showEngine(code: code, words: e); return }
+                self.errorText = e; self.errorLink = ""; self.errorHost = ""; self.errorHeader = ""
+            }
+        }
+    }
+
+    nonisolated static func finishOAuth(_ core: WhooshCore, _ draftId: String, _ callbackURL: String) -> OAuthCall {
+        do { _ = try core.run(command: .finishOAuthSignIn(accountDraftId: draftId, callbackUrl: callbackURL)) }
+        catch CoreError.Action(let f) { return OAuthCall(error: f.reasonWords, state: core.oauthSignInState(accountDraftId: draftId), code: EngineRefusal.owns(f.code) ? f.code : nil) }
+        catch CoreError.Invalid(_, let w) { return OAuthCall(error: w, state: core.oauthSignInState(accountDraftId: draftId)) }
+        catch { return OAuthCall(error: "\(error)", state: core.oauthSignInState(accountDraftId: draftId)) }
+        return OAuthCall(error: nil, state: core.oauthSignInState(accountDraftId: draftId))
+    }
+
+    /// The phone's card waits for the provider's page, not for a password: a Microsoft or Google address with no password typed.
+    var waitsForSignIn: Bool { oauthKind != nil && stored(.password).isEmpty }
 
     /// SEAM(fixture): the fixture core's AddAccountConfigured still checks a password (and answers a tenant by IMAP host alone), so under it the
     /// account is added with the older `addAccount`; the real core takes AddAccountConfigured with an empty password.
@@ -194,4 +269,11 @@ extension AddAccountModel {
         setFocus(nil); set(.appId, id)
         _ = signInTapped()
     }
+}
+
+/// The phone's landing after a sign-in added the account (A208): the add runner of the quick start (WelcomeAddRunner) sets it, so the
+/// card moves on exactly as after a password add. Nil on the Mac.
+@MainActor
+enum OAuthLanding {
+    static var added: (() -> Void)?
 }

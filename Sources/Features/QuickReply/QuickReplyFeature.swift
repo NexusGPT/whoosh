@@ -111,7 +111,7 @@ public enum QuickReplyFeature: FeatureModule {
         #endif
         let sendKey: (AppModel) -> Bool = { m in model.isOpen ? model.send(m) : (ThreadCardsRegistry.sendShownDraft(m) || model.retryNewestFailed(m)) }
         return [
-            // Plain Return never sends (owner 2026-11-13 07:27, "hitting enter actually sends", "not cmd+enter"; it replaces the 17:19 rule
+            // Plain Return never sends (owner 2026-11-13 07:27; it replaces the 17:19 rule
             // "Enter, ⌘↵, ⌃↵ or the button"). In the reply's text it adds a line, as the field's own Return does; the picker's Return picks
             // and an AI field's Return runs its instruction (neither sends mail). Only ⌘↵, ⌃↵ and the Send button send.
             "Enter": { m in model.fromOpen ? model.pickHighlighted() : (model.aiEnter(m) || newLineKey(m)) },
@@ -119,7 +119,7 @@ public enum QuickReplyFeature: FeatureModule {
             // open field sends, else the shown draft card sends, else the newest failed card retries.
             "⌘Enter": sendKey,
             "⌃Enter": sendKey,
-            // ⌘⌫ on a draft card or a failed card (owner, 13 Nov, picture 206: "cmd+del not just del it would clash": plain ⌫ deletes the open
+            // ⌘⌫ on a draft card or a failed card (owner, 13 Nov, picture 206: plain ⌫ deletes the open
             // mail everywhere else). A focused text keeps ⌘⌫ for itself (TextKeys: delete to the start of the line), so it never lands here.
             "⌘Backspace": { m in !(model.isOpen && model.fieldFocused) && ThreadCardsRegistry.deleteShownCard(m) },
             // Esc is the reply's only while it holds the keys: the picker closes first, then the slab.
@@ -130,7 +130,7 @@ public enum QuickReplyFeature: FeatureModule {
             "Escape": { m in
                 guard holdsKeys(m) else { return false }
                 if model.closeFrom() || model.aiEscape(m) { return true }
-                // Lead, 13 Nov (owner 07:27 "impossible to go back to list with esc", A162; real-engine walk on main121): after a send landed the
+                // Lead, 13 Nov (owner 07:27, A162; real-engine walk on main121): after a send landed the
                 // reply sits open, empty and without the cursor, and the first Esc only folded it: one more press before the list or the
                 // results. A reply with no word that does not hold the keyboard folds AND lets the same Esc go back.
                 if model.foldIfIdle(m) { return false }
@@ -280,7 +280,7 @@ extension QuickReplyFeature: CommandProviding {
             "ai-reply": { model.aiKey($0) },   // ⌘J reached through a preset (Gmail, Apple Mail context keys)
             // Z after a deleted draft is that line's own Undo (it also clears the "Draft deleted" line's memory, which a bare undo left set)
             "undo": { m in model.outboxId != nil ? model.undo(m) : (model.showsDeletedLine(threadId: ThreadCards.shownThread(m)) ? model.undoDraftDelete(m) : m.perform(.undo)) },
-            // Lead, 13 Nov (owner 07:26 "impossible to delete", A162): the strip under an open reply reads "⇧⌘, Discard" and only the composer
+            // Lead, 13 Nov (owner 07:26, A162): the strip under an open reply reads "⇧⌘, Discard" and only the composer
             // window answered that key, so in the reply it did nothing.
             "discard-draft": { m in holdsKeys(m) && model.discard(m) },
         ]

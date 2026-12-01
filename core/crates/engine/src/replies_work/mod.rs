@@ -119,6 +119,9 @@ impl Shared {
         model::model_for(&self.store, job, &|s, j| adapters::provider::configured(s, &self.keychain, j))
     }
 
+    /// UNIT LM1 S2: the model of a job the owner asks for by hand (the draft on demand, its change): the Writer's, else the one the shell handed.
+    pub(crate) fn model_on_demand(&self) -> Result<Arc<dyn TextModel>, CoreError> { crate::on_device_writer::or_handed(self.model(AiJob::Draft)) }
+
     fn send(&self, interactive: bool, job: Job) {
         let tx = if interactive { &self.interactive } else { &self.background };
         if tx.lock().unwrap_or_else(|e| e.into_inner()).send(job).is_err() { self.log("a reply thread is gone; the work was not started"); }
@@ -225,14 +228,14 @@ impl ReplyWork for Work {
         let s = &self.0;
         match job {
             ReplyJob::DraftOnDemand { thread_id, instruction } => {
-                let model = s.model(AiJob::Draft)?;
+                let model = s.model_on_demand()?;
                 if store.thread(&thread_id).map_err(CoreError::from)?.is_none() { return Err(CoreError::NotFound { kind: "thread".into(), id: thread_id }); }
                 let draft_id = store::new_id("reply");
                 s.send(true, Job::Draft { draft_id: draft_id.clone(), thread_id, instruction, model });
                 Ok(created(draft_id))
             }
             ReplyJob::RequestChange { draft, text } => {
-                let model = s.model(AiJob::Draft)?;
+                let model = s.model_on_demand()?;
                 s.send(true, Job::Change { draft, text, model });
                 Ok(OK)
             }

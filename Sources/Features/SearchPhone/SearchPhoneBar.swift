@@ -1,72 +1,36 @@
 import SwiftUI
 
-/// What floats at the foot of the screen, docked over the keyboard: the cards (a filter picker, the name of a smart folder, the
-/// meaning model's line), the filter chips, then the field. Glass only on these; the list under them is paper.
+/// What floats above the frame's foot field, docked over the keyboard: the cards (the account picker of a command, a filter picker, the meaning model's
+/// line), the Filter strip. The offers and the pills a tapped offer made are the frame's: its line above the field and its field. The field itself is the frame's typing foot (`SearchPhoneKeys.set`, `PhoneFootFind`),
+/// which rides above the keyboard; so are Cancel and, with the keyboard down, Mailboxes and Compose. Glass only on these; the list under them is paper.
 struct SearchPhoneBar: View {
     let model: SearchPhoneModel
     @Bindable var app: AppModel
-    @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let _ = PhoneBodies.ran(.sbar)   // unit R2.2: this body's runs in the turn
         VStack(spacing: PhoneMetrics.barGap) {
-            if !model.domainOffers.isEmpty, model.menu == nil, !model.naming { SearchPhoneDomainCard(model: model).transition(card) }
+            if model.moving { SearchPhoneMoveCard(model: model).transition(card) }
             if let m = model.menu { SearchPhoneMenuCard(model: model, menu: m).transition(card) }
-            if model.naming { SearchPhoneNameCard(model: model).transition(card) }
-            if model.meaningLineVisible { SearchPhoneMeaningCard(model: model).transition(card) }
-            SearchPhoneChips(model: model)
-            HStack(spacing: PhoneMetrics.barGap) {
-                field
-                GlassCircle(symbol: "xmark", side: PhoneMetrics.barButton, label: Words.text("Close search")) { _ = model.close() }
-                    .accessibilityIdentifier("iphone-search.close")
-            }
-            .padding(.horizontal, PhoneMetrics.gutter)
+            if model.filtersOpen { SearchPhoneChips(model: model).transition(card) }
         }
+        .background { Color.clear.whooshAx("iphone-search.foot.box") }
         .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.menu)
-        .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.domainOffers.map(\.id))
-        .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.naming)
-        .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.meaningLineVisible)
-        .onChange(of: app.typed) { model.typedChanged() }
-        .onAppear { focused = true }
+        .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.suggestions.map(\.id))
+        .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.filtersOpen)
+        .animation(reduceMotion ? nil : WhooshMotion.newRow, value: model.moving)
+        // K2.2: the typed text reaches the search through the model's own watch (SearchTypedWatch), never through this view's update
     }
 
     /// A card rises UNDO_RISE_PX on the insert curve and fades: the inbox capsule's own move.
     private var card: AnyTransition {
         reduceMotion ? .opacity : .offset(y: WhooshMotion.undoRise).combined(with: .opacity)
     }
-
-    /// The field: Return keeps the typed words as a recent search and puts the keyboard away so the results show whole.
-    private var field: some View {
-        HStack(spacing: WhooshSpacing.s8) {
-            Image(systemName: "magnifyingglass").font(.system(size: PhoneType.headline.size, weight: .semibold)).foregroundStyle(WhooshPalette.label)
-            TextField(Words.text("Search"), text: $app.typed)
-                .focused($focused).phoneText(PhoneType.body)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-                .onSubmit { _ = model.submit(); focused = false }
-                .accessibilityIdentifier("iphone-search.field")
-            if !app.typed.isEmpty {
-                Button { _ = model.clearText(); focused = true } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: PhoneType.headline.size))
-                        .foregroundStyle(WhooshPalette.tertiaryLabel).frame(width: PhoneMetrics.mic, height: PhoneMetrics.mic).contentShape(Circle())
-                }
-                .buttonStyle(PressStyle()).accessibilityLabel(Words.text("Clear")).accessibilityIdentifier("iphone-search.field.clear")
-                .transition(.opacity)
-            }
-        }
-        .padding(.leading, PhoneMetrics.gutter).padding(.trailing, WhooshSpacing.s8)
-        .frame(maxWidth: .infinity).frame(height: PhoneMetrics.barButton)
-        .whooshGlass(in: Capsule())
-        .contentShape(Capsule())
-        .onTapGesture { focused = true }
-    }
 }
 
-/// Account · Sender · Date · Attachments: four glass chips that scroll sideways. A chip with a value shows it and a × that takes it off;
-/// the picker opens from the chip. Each target is 44 pt tall, the chip itself 32 pt (the inbox's segment).
+/// Account · Sender · Date · Attachments: four glass chips that scroll sideways, opened by the Filter control. A chip with a value shows it and a ×
+/// that takes it off; the picker opens from the chip. Each target is 44 pt tall, the chip itself 32 pt (the inbox's segment).
 struct SearchPhoneChips: View {
     let model: SearchPhoneModel
 
@@ -80,6 +44,7 @@ struct SearchPhoneChips: View {
         .scrollIndicators(.hidden)
         .frame(height: PhoneMetrics.roundButton)
         .accessibilityIdentifier("iphone-search.filters")
+        .background { Color.clear.whooshAx("iphone-search.filters.box") }
     }
 
     private func chip(_ c: SearchPhoneChip) -> some View {
@@ -102,7 +67,7 @@ struct SearchPhoneChips: View {
             if on {
                 Button { _ = model.clearFilter(c.kind) } label: {
                     Image(systemName: "xmark").font(.system(size: PhoneType.footnote.size, weight: .semibold)).foregroundStyle(WhooshPalette.secondaryLabel)
-                        .frame(width: PhoneMetrics.roundButton - WhooshSpacing.s8, height: PhoneMetrics.roundButton).contentShape(Rectangle())
+                        .frame(width: PhoneMetrics.roundButton - WhooshSpacing.s8, height: PhoneMetrics.roundButton).phoneHitLeast(.horizontal, drawn: PhoneMetrics.roundButton - WhooshSpacing.s8)
                 }
                 .buttonStyle(PressStyle()).accessibilityLabel(Words.text("Clear")).accessibilityIdentifier("iphone-search.filter.\(c.kind).clear")
             }

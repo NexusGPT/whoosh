@@ -3,6 +3,7 @@ import Foundation
 import AppKit
 #endif
 
+#if os(macOS) || DEBUG   // root round 15e: a socket verb family (see Verbs.swift); ScrollVerb below stays (App/WindowControl.swift uses it)
 /// The window verbs: winframes, measure (launch time, or a frame by accessibility id), labels (what each marked view's text
 /// needs against its box), resize, theme.
 @MainActor
@@ -14,6 +15,7 @@ enum WindowVerbs {
             guard let ax = a.first else { throw ControlFailure("measure needs an ax-id") }
             if ax.hasPrefix("mac-main.interaction.") { return try InteractionProbe.answer(ax) }
             if let served = try PerfMeasures.answer(ax) { return served }   // app.memory, mac-search.first-screen
+            if ax == "iphone-lock.notifications" { return try PushClientRig.arrivalMeasure() }   // the phone's test copy: delivery to the posted notice
             if ax == "mac-main.launch", let ms = m.launchMs { return ["ms": ms] }
             if ax == "mac-main.launch.phases" { return ["phases": LaunchClock.phases()] }   // perf-archive round 2: the named marks of the launch, ms since process start
             if ax == "mac-main.first-frame" {
@@ -103,6 +105,7 @@ enum WindowVerbs {
         },
     ]
 }
+#endif
 
 /// The `scroll` verb: the socket had no way to reach the end of a long page, so a hidden picture could only show its top.
 /// `top` and `end` go to the ends, `page-down` and `page-up` move nine tenths of the visible height. The scroll view is the

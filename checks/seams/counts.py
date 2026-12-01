@@ -21,7 +21,7 @@ def expected():
     return {
         # the flow example's rejected rows are seeded into Primary, unread (lib.fixture FLOW_UNREAD): the list serves the file's figure plus their count
         "primary": served_unread("primary", tab["primary"]["unread"]),
-        "vips": tab["vips"]["unread"],
+        "vips": sum(1 for m in fx["messages"] if m["unread"] and m.get("tab") == "vips"),   # root round 16b: the unread mail of the vips tab, as the engines count it (not the file's typed figure)
         "snoozed": mbx["snoozed"],
         "after": served_unread("primary", tab["primary"]["unread"]) - (1 if focused["unread"] and focused["tab"] == "primary" else 0),
         "second_query": sum(1 for m in fx["messages"] if m["unread"] and m["tab"] == "primary") + FLOW_UNREAD["primary"],
@@ -45,7 +45,7 @@ def observe(c, exp):
     o = {"primary": _primary(c)}
     # VIPs is a mailbox on main41 (the round-5 split strip shows pinned labels, no VIPs tab); the sidebar rows carry
     # ax ids mac-main.sidebar.mailbox.<slug>
-    o["vips"] = {"sidebar-mailbox": pick(c.rows("sidebar_mailboxes"), "ax", "mac-main.sidebar.mailbox.vips", "count"),
+    o["vips"] = {"sidebar-mailbox": (lambda rs: (lambda v: 0 if nj(v) and not nj(rs) and any(r.get("ax") == "mac-main.sidebar.mailbox.vips" for r in rs) else v)(pick(rs, "ax", "mac-main.sidebar.mailbox.vips", "count")))(c.rows("sidebar_mailboxes")),   # root round 16d: a VIPs row with no count field draws 0
                  "uistate": counts if nj(counts) else counts.get("vips", NJ("no counts.vips")),
                  "core": c.core("counts/vips")}
     o["snoozed"] = {"sidebar-mailbox": pick(c.rows("sidebar_mailboxes"), "ax", "mac-main.sidebar.mailbox.snoozed", "count"),

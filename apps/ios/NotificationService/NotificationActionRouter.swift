@@ -4,11 +4,12 @@ import UserNotifications
 /// The core's side of a notification action (the app target adapts the generated core API to this).
 public protocol ActionCore: Sendable {
     func archive(accountRoutingID: String, messageID: String) async throws
+    func snooze(accountRoutingID: String, messageID: String) async throws
     func reply(accountRoutingID: String, messageID: String, text: String) async throws
 }
 
 public enum ActionOutcome: Equatable, Sendable {
-    case archived, replied, openMessage(messageID: String), ignored, failed(String)
+    case archived, snoozed, replied, openMessage(messageID: String), ignored, failed(String)
 }
 
 /// Runs inside `userNotificationCenter(_:didReceive:withCompletionHandler:)` in the app, woken in the background.
@@ -21,9 +22,12 @@ public struct NotificationActionRouter: Sendable {
         guard let payload = try? PushPayload.parse(userInfo: userInfo) else { return .ignored }
         do {
             switch actionIdentifier {
-            case NotificationIDs.archive:
+            case NotificationIDs.done:
                 try await core.archive(accountRoutingID: payload.accountRoutingID, messageID: payload.messageID)
                 return .archived
+            case NotificationIDs.snooze:
+                try await core.snooze(accountRoutingID: payload.accountRoutingID, messageID: payload.messageID)
+                return .snoozed
             case NotificationIDs.reply:
                 guard let text = textInput?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return .ignored }
                 try await core.reply(accountRoutingID: payload.accountRoutingID, messageID: payload.messageID, text: text)

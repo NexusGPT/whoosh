@@ -1,6 +1,6 @@
 # Footprint: memory, CPU and launch (owner 2026-11-08 14:46)
 
-Owner: "beware of app speed and heavyness on ram and CPU". Owner of this file: the perffootprint lane. Gate: `perf/footprint.py`. Budgets live in docs/CONSTANTS.md and are read from it (RSS_IDLE_MAX_MB, RSS_MODEL_MAX_MB, CPU_IDLE_MAX_PCT, EMBED_IDLE_UNLOAD_S, LAUNCH_WARM_MS, PERF_LOAD_MAX); nothing here sets a number.
+Owner: [words not kept]. Owner of this file: the perffootprint lane. Gate: `perf/footprint.py`. Budgets live in docs/CONSTANTS.md and are read from it (RSS_IDLE_MAX_MB, RSS_MODEL_MAX_MB, CPU_IDLE_MAX_PCT, EMBED_IDLE_UNLOAD_S, LAUNCH_WARM_MS, PERF_LOAD_MAX); nothing here sets a number.
 
 ## The gate
 
@@ -26,7 +26,7 @@ Rules the gate keeps: it refuses to launch above PERF_LOAD_MAX (a timing taken a
 
 2026-11-08 (lead's ruling): the RSS_* budgets are judged on the PHYSICAL FOOTPRINT (Activity Monitor's Memory column), the gate's default; the ledger names stay RSS_*. Why: on a loaded Mac the OS squeezes an idle process out of RAM and its resident size falls while its footprint stays; in the dry run a fake process holding 540 MB read "12 to 17 MB resident four seconds later" (first samples: 377.6 MB, then 16.8 MB with nothing freed). `--measure rss` judges ps resident size instead; every sample records both.
 
-## Hidden rig mode (owner 2026-11-08 16:30: "on all tests, EVER, i want you to stop the preview opening EVER. NEVER do it again")
+## Hidden rig mode (owner 2026-11-08 16:30)
 
 - The gate does not launch a bundle that has neither `Contents/Resources/rig-hidden.ok` (written by the build once the app honours `WHOOSH_RIG_HIDDEN`, appshell round 3) nor the `WHOOSH_RIG_HIDDEN` string in an executable: the output says "HELD, not launched". `scripts/launch-one.sh` applies the same test and exits 6; the gate sets `WHOOSH_RIG_HIDDEN=1` for it and reads exit 6 as "HELD: hidden mode not available", not as a red. There is no override.
 - It passes `--rig-hidden` and `WHOOSH_RIG_HIDDEN=1` through `launch-one.sh`.

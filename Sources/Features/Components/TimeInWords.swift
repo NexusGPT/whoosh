@@ -47,17 +47,23 @@ public enum TimeInWords {
         ]
     }
 
+    /// The clock the way the inbox draws it: 24 hours, "08:00" (RowFacts "HH:mm"); never the system's "8:00 AM" on an English phone.
+    static func clock(_ date: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "HH:mm"      // built per call: a shared formatter is not concurrency-safe here
+        return f.string(from: date)
+    }
+
     /// A chosen time is accepted only in the future; a past time is refused with a sentence that names the clock.
     public static func validate(_ date: Date, now: Date) -> Verdict {
         guard date > now else {
-            return .refused(reason: "That time has already passed. Pick a time after \(now.formatted(date: .omitted, time: .shortened)).")
+            return .refused(reason: "That time has already passed. Pick a time after \(clock(now)).")
         }
         return .accepted(date)
     }
 
     /// "Today 17:30", "Tomorrow 08:00", "Mon 9 Nov 08:00".
     public static func describe(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        let time = date.formatted(date: .omitted, time: .shortened)
+        let time = clock(date)
         if calendar.isDate(date, inSameDayAs: now) { return "Today \(time)" }
         if let t = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: t) { return "Tomorrow \(time)" }
         return "\(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) \(time)"

@@ -127,7 +127,8 @@ def judge_sources(t):
         "the download is the existing ModelInstaller (resumable, SHA-256, free-space check), not a second fetcher")
     # the state is set before the watcher task and before the installer starts; the one line allowed between them is the in-flight marker (round 14, 12 Nov: a quit
     # from here on continues at the next launch). The text judged here has no comments (strip_comments), so the pattern names code only.
-    add("store-start-state-at-click", re.search(r"set\(\.downloading\(received: ModelDisk\.bytesOnDisk[^\n]*\n(?:\s*markWanted\(true\)[^\n]*\n)?\s*let watch = Task", t["mstore"]),
+    # 17 Nov (83463097c): the click line calls setProgress (Cancel never shows the figures of a download being stopped); the pattern names that call.
+    add("store-start-state-at-click", re.search(r"setProgress\(\.downloading\(received: ModelDisk\.bytesOnDisk[^\n]*\n(?:\s*markWanted\(true\)[^\n]*\n)?\s*let watch = Task", t["mstore"]),
         "the state is downloading the moment the download starts, before the first byte")
     add("store-progress-timer", "tickNs: UInt64 = 250_000_000" in t["mstore"] and "ModelDisk.bytesOnDisk" in body_of(t["mstore"], "let watch = Task"),
         "progress is read from the bytes on disk every 250 ms")
@@ -396,7 +397,7 @@ SOURCE_MUTANTS = [          # (name, file key, regex to replace, replacement, th
     ("critical-forgotten", "power", r"\|\| state == \.critical", "", "serious-or-critical"),
     ("owner-note-inline", "hub", r"queue\.async \{ \[engine\] in engine\.ownerActed\(\) \}", "engine.ownerActed()", "owner-note-async"),
     ("gate-ignores-charger", "gate", r"now\.charging != last\.charging \|\| ", "", "gate-sends-on-change"),
-    ("store-no-start-state", "mstore", r"        set\(\.downloading\(received: ModelDisk\.bytesOnDisk\(spec, in: directory\), total: spec\.totalBytes\)\)[^\n]*\n", "", "store-start-state-at-click"),
+    ("store-no-start-state", "mstore", r"        setProgress\(\.downloading\(received: ModelDisk\.bytesOnDisk\(spec, in: directory\), total: spec\.totalBytes\)\)[^\n]*\n", "", "store-start-state-at-click"),
     ("store-no-timer", "mstore", r"tickNs: UInt64 = 250_000_000", "tickNs: UInt64 = 0", "store-progress-timer"),
     ("store-no-handover", "mstore", r"onReady\(\); return s", "return s", "store-hands-over-when-ready"),
     ("store-own-fetcher", "mstore", r"ModelInstaller\(spec: rig\.spec", "FileFetcherX(spec: rig.spec", "store-reuses-installer"),

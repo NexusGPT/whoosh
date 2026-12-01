@@ -143,19 +143,16 @@ struct NotificationServiceTests {
 
     // MARK: Archive and Reply are registered and act in the core
 
-    @Test func archiveAndReplyRegisteredAsCategoryActions() {
-        let categories = NotificationCategories.make()
-        let c = categories.first { $0.identifier == NotificationIDs.category }
-        #expect(c != nil)
-        #expect(c?.actions.map(\.identifier) == [NotificationIDs.archive, NotificationIDs.reply])
-        #expect(c?.actions.first?.options.contains(.foreground) == false)       // runs without opening the app
-        #expect(c?.actions.last is UNTextInputNotificationAction)
+    @Test func theActsOfANoticeHaveOneIdentifierEach() {
+        // the categories are registered by the app (NoticeCategories); this module holds their identifiers
+        #expect([NotificationIDs.reply, NotificationIDs.done, NotificationIDs.snooze, NotificationIDs.copy] == ["reply", "done", "snooze", "copy"])
+        #expect(NotificationIDs.category != NotificationIDs.codeCategory)
     }
 
     @Test func archiveFromTheCategoryArchivesInTheCore() async {
         let core = ActionLog()
         let out = await NotificationActionRouter(core: core)
-            .handle(actionIdentifier: NotificationIDs.archive, userInfo: Fixtures.signalUserInfo(), textInput: nil)
+            .handle(actionIdentifier: NotificationIDs.done, userInfo: Fixtures.signalUserInfo(), textInput: nil)
         #expect(out == .archived)
         #expect(await core.archived == ["\(Fixtures.account)/\(Fixtures.messageID)"])
     }
@@ -172,7 +169,7 @@ struct NotificationServiceTests {
         let core = ActionLog(); await core.setFail(true)
         let router = NotificationActionRouter(core: core)
         await confirmation { done in
-            router.handle(actionIdentifier: NotificationIDs.archive, userInfo: Fixtures.signalUserInfo(), textInput: nil) { outcome in
+            router.handle(actionIdentifier: NotificationIDs.done, userInfo: Fixtures.signalUserInfo(), textInput: nil) { outcome in
                 if case .failed = outcome { done() }
             }
             try? await Task.sleep(for: .milliseconds(200))

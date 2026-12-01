@@ -254,7 +254,7 @@ fn big_store(items: u32, per_item: u32, words: u32) -> (tempfile::TempDir, Store
     (data, sink, source)
 }
 
-/// (5) One search over 10,000 stored excerpts answers under the ledger's operation limit (the owner: "The objective is <50ms for any operation";
+/// (5) One search over 10,000 stored excerpts answers under the ledger's operation limit (the owner;
 /// INTERACTION_COMMIT_MS): the median of five warm searches, judged only when the machine load is under 12 (above it the figures are printed and the test says
 /// "not judged"). The rows the search READS are counted whatever the load: the index hands over at most `limit` rows where the scan reads all 10,000.
 /// Mutants: `index-dropped` (the search takes the plain scan: red on the row count at any load, and on the timing at a quiet one).

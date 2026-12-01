@@ -34,9 +34,11 @@ extension SearchEngine {
                          engineFiltered: Bool = false, heads: [String: InboxRow] = [:]) -> Outcome {
         let byId = Dictionary(rows.map { ($0.messageId, $0) }, uniquingKeysWith: { a, _ in a })
         var out = Outcome()
-        let typed = q.words.map { $0.lowercased() } + q.chips.filter { $0.kind == .attname }.map(\.value)
-        let stems = SearchLetters.words(q.words.map { stem($0.lowercased()) })
-        let letters = SearchLetters.words(q.words)   // the typed letters, folded once per answer; the evidence of every row is made here, never while a row is drawn
+        // unit SA1 (rulings 1 and 3): the small words out while a content word is typed, as the engine decides and marks
+        let typedWords = SearchLetters.content(q.words)
+        let typed = typedWords.map { $0.lowercased() } + q.chips.filter { $0.kind == .attname }.map(\.value)
+        let stems = SearchLetters.words(typedWords.map { stem($0.lowercased()) })
+        let letters = SearchLetters.words(typedWords)   // the typed letters, folded once per answer; the evidence of every row is made here, never while a row is drawn
         for h in hits {
             // `engineFiltered`: the pills went to the engine in the query, which kept exactly the mails that pass them; the phone filters here instead
             guard let r = byId[h.messageId], engineFiltered || passes(q.chips, r, beforeMs: beforeMs, names: names) else { continue }
@@ -70,10 +72,11 @@ extension SearchEngine {
             // why it matched: a row found by meaning alone has no typed letters in it, so it keeps its normal row and no bold
             var evidence = MatchEvidence(), senderMarks: [Range<String.Index>] = []
             if part == .match {
-                // the engine's own subject ranges and the typed letters found here (inside longer words too) are both the subject's bold
-                let engineMarks = head == nil ? subjectMarks : []   // a range of the hit mail's subject says nothing about the conversation row's subject
+                // unit SA1 (ruling 1): where the engine hands ranges, the bold is those ranges only; the typed letters found here only where
+                // it hands none (the conversation row's subject, an attachment, a field with no range)
                 func why(_ ws: [String]) -> MatchEvidence {
-                    let inSubject = SearchLetters.merge(engineMarks + SearchLetters.ranges(ws, in: shownRow.subject))
+                    if let e = engineEvidence(h, row: shownRow, own: head == nil) { return e }
+                    let inSubject = SearchLetters.ranges(ws, in: shownRow.subject)
                     if !inSubject.isEmpty { return MatchEvidence(place: .subject, marks: inSubject) }
                     return SearchLetters.evidence(words: ws, subject: shownRow.subject, senderName: shownRow.senderName, senderAddress: shownRow.senderAddress,
                                                   snippet: h.snippet, inAttachment: label.hasPrefix("attachment"))
@@ -133,6 +136,26 @@ extension SearchEngine {
     static func attachmentSays(_ h: SearchHit, _ label: String) -> String? {
         if let note = h.attachmentNote, !note.isEmpty { return note }
         return label == "attachment-content" ? Words.text("in the attachment") : nil
+    }
+
+    /// unit SA1 (ruling 1): the evidence the engine's own ranges make, nil where it hands none for the place it names. The text's line is
+    /// the engine's passage cut around its first range. `own`: the row drawn is the hit's own mail (a range of the hit mail's subject or
+    /// sender says nothing about the conversation row's).
+    static func engineEvidence(_ h: SearchHit, row: InboxRow, own: Bool) -> MatchEvidence? {
+        if case .textWords(let rs) = h.matchedIn {
+            guard let p = SearchLetters.cut(h.snippet, marks: rs.compactMap { span(h.snippet, $0) }) else { return nil }
+            return MatchEvidence(place: .text, line: p.line, marks: p.marks)
+        }
+        guard own else { return nil }
+        if case .subjectWords(let rs) = h.matchedIn {
+            let marks = rs.compactMap { span(row.subject, $0) }
+            return marks.isEmpty ? nil : MatchEvidence(place: .subject, marks: SearchLetters.merge(marks))
+        }
+        if case .senderWords(let rs, _) = h.matchedIn {
+            let marks = rs.compactMap { span(row.senderName, $0) }
+            return marks.isEmpty ? nil : MatchEvidence(place: .sender, marks: SearchLetters.merge(marks))
+        }
+        return nil
     }
 
     /// A core range is UTF-8 byte offsets into the subject.

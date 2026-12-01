@@ -3418,6 +3418,8 @@ public func FfiConverterTypePushSink_lower(_ value: PushSink) -> UnsafeMutableRa
  * The core, as every view sees it. The Rust core implements it over the store; the Swift
  * FixtureCore implements it over docs/design/fixtures/mac-main-sample.json. The views are
  * the same in both cases: only the launch flag differs.
+ * Unit P2, ruling P2.8: `check_server_now` is a plain blocking method, as every other one: the Swift UniFFI 0.29 makes for an async
+ * method of this interface does not compile in Swift 6 mode (build d035bbfad, contracts.swift:35839 and :35868).
  */
 public protocol WhooshCore: AnyObject, Sendable {
     
@@ -3694,11 +3696,21 @@ public protocol WhooshCore: AnyObject, Sendable {
     
     func unsubscribe(subscription: UInt64) 
     
+    /**
+     * Unit P2 (the phone's pull): asks each listed account's running connection to look for new mail in the inbox now (an empty list:
+     * every account), and answers when each check ended or failed, at most REFRESH_WAIT_S seconds later. An account with no listening
+     * connection answers at once with its state. One answer per account asked. BLOCKS its caller's thread until then (at most
+     * REFRESH_WAIT_S): never call it on the main thread (the phone calls it on a detached task) nor on the core's own runtime.
+     */
+    func checkServerNow(accountIds: [String])  -> [ServerCheckAnswer]
+    
 }
 /**
  * The core, as every view sees it. The Rust core implements it over the store; the Swift
  * FixtureCore implements it over docs/design/fixtures/mac-main-sample.json. The views are
  * the same in both cases: only the launch flag differs.
+ * Unit P2, ruling P2.8: `check_server_now` is a plain blocking method, as every other one: the Swift UniFFI 0.29 makes for an async
+ * method of this interface does not compile in Swift 6 mode (build d035bbfad, contracts.swift:35839 and :35868).
  */
 open class WhooshCoreImpl: WhooshCore, @unchecked Sendable {
     fileprivate let pointer: UnsafeMutableRawPointer!
@@ -4322,6 +4334,20 @@ open func unsubscribe(subscription: UInt64)  {try! rustCall() {
         FfiConverterUInt64.lower(subscription),$0
     )
 }
+}
+    
+    /**
+     * Unit P2 (the phone's pull): asks each listed account's running connection to look for new mail in the inbox now (an empty list:
+     * every account), and answers when each check ended or failed, at most REFRESH_WAIT_S seconds later. An account with no listening
+     * connection answers at once with its state. One answer per account asked. BLOCKS its caller's thread until then (at most
+     * REFRESH_WAIT_S): never call it on the main thread (the phone calls it on a detached task) nor on the core's own runtime.
+     */
+open func checkServerNow(accountIds: [String]) -> [ServerCheckAnswer]  {
+    return try!  FfiConverterSequenceTypeServerCheckAnswer.lift(try! rustCall() {
+    uniffi_contracts_fn_method_whooshcore_check_server_now(self.uniffiClonePointer(),
+        FfiConverterSequenceString.lower(accountIds),$0
+    )
+})
 }
     
 
@@ -5568,6 +5594,30 @@ fileprivate struct UniffiCallbackInterfaceWhooshCore {
 
             
             let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        checkServerNow: { (
+            uniffiHandle: UInt64,
+            accountIds: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> [ServerCheckAnswer] in
+                guard let uniffiObj = try? FfiConverterTypeWhooshCore.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.checkServerNow(
+                     accountIds: try FfiConverterSequenceString.lift(accountIds)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterSequenceTypeServerCheckAnswer.lower($0) }
             uniffiTraitInterfaceCall(
                 callStatus: uniffiCallStatus,
                 makeCall: makeCall,
@@ -14222,7 +14272,7 @@ public struct NotchAlerts {
     public var stay: NotchStay
     public var sound: Bool
     /**
-     * The notch's full mail loads its pictures at once (owner, 14 Nov 2026: "Ok. Full email load pictures by default"); tracking pixels stay blocked either way.
+     * The notch's full mail loads its pictures at once (owner, 14 Nov 2026); tracking pixels stay blocked either way.
      */
     public var fullMailLoadsPictures: Bool
 
@@ -14230,7 +14280,7 @@ public struct NotchAlerts {
     // declare one manually.
     public init(vip: NotchAlertStyle, needsReply: NotchAlertStyle, primary: NotchAlertStyle, updates: NotchAlertStyle, promotions: NotchAlertStyle, signInCodes: NotchAlertStyle, stay: NotchStay, sound: Bool, 
         /**
-         * The notch's full mail loads its pictures at once (owner, 14 Nov 2026: "Ok. Full email load pictures by default"); tracking pixels stay blocked either way.
+         * The notch's full mail loads its pictures at once (owner, 14 Nov 2026); tracking pixels stay blocked either way.
          */fullMailLoadsPictures: Bool) {
         self.vip = vip
         self.needsReply = needsReply
@@ -18779,6 +18829,79 @@ public func FfiConverterTypeSenderDomain_lower(_ value: SenderDomain) -> RustBuf
 }
 
 
+/**
+ * One account's answer to `check_server_now`.
+ */
+public struct ServerCheckAnswer {
+    public var accountId: String
+    public var outcome: ServerCheck
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(accountId: String, outcome: ServerCheck) {
+        self.accountId = accountId
+        self.outcome = outcome
+    }
+}
+
+#if compiler(>=6)
+extension ServerCheckAnswer: Sendable {}
+#endif
+
+
+extension ServerCheckAnswer: Equatable, Hashable {
+    public static func ==(lhs: ServerCheckAnswer, rhs: ServerCheckAnswer) -> Bool {
+        if lhs.accountId != rhs.accountId {
+            return false
+        }
+        if lhs.outcome != rhs.outcome {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(accountId)
+        hasher.combine(outcome)
+    }
+}
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeServerCheckAnswer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ServerCheckAnswer {
+        return
+            try ServerCheckAnswer(
+                accountId: FfiConverterString.read(from: &buf), 
+                outcome: FfiConverterTypeServerCheck.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ServerCheckAnswer, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.accountId, into: &buf)
+        FfiConverterTypeServerCheck.write(value.outcome, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerCheckAnswer_lift(_ buf: RustBuffer) throws -> ServerCheckAnswer {
+    return try FfiConverterTypeServerCheckAnswer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerCheckAnswer_lower(_ value: ServerCheckAnswer) -> RustBuffer {
+    return FfiConverterTypeServerCheckAnswer.lower(value)
+}
+
+
 public struct SettingsSync {
     public var devices: [String]
     public var lastSyncMs: Int64?
@@ -22638,6 +22761,10 @@ public enum Command {
     )
     case startOAuthSignIn(accountDraftId: String
     )
+    case startOAuthSignInInApp(accountDraftId: String
+    )
+    case finishOAuthSignIn(accountDraftId: String, callbackUrl: String
+    )
     case setReplyUseEnabled(kind: ReplyUseKind, enabled: Bool
     )
     case setReplyUseTone(kind: ReplyUseKind, toneId: String
@@ -23028,112 +23155,118 @@ public struct FfiConverterTypeCommand: FfiConverterRustBuffer {
         case 102: return .startOAuthSignIn(accountDraftId: try FfiConverterString.read(from: &buf)
         )
         
-        case 103: return .setReplyUseEnabled(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
+        case 103: return .startOAuthSignInInApp(accountDraftId: try FfiConverterString.read(from: &buf)
         )
         
-        case 104: return .setReplyUseTone(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), toneId: try FfiConverterString.read(from: &buf)
+        case 104: return .finishOAuthSignIn(accountDraftId: try FfiConverterString.read(from: &buf), callbackUrl: try FfiConverterString.read(from: &buf)
         )
         
-        case 105: return .setReplyUseMatchThread(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), on: try FfiConverterBool.read(from: &buf)
+        case 105: return .setReplyUseEnabled(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
         )
         
-        case 106: return .setReplyUsePrompt(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), promptId: try FfiConverterString.read(from: &buf)
+        case 106: return .setReplyUseTone(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), toneId: try FfiConverterString.read(from: &buf)
         )
         
-        case 107: return .setReplyFilterScope(scope: try FfiConverterTypeReplyLabelScope.read(from: &buf)
+        case 107: return .setReplyUseMatchThread(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), on: try FfiConverterBool.read(from: &buf)
         )
         
-        case 108: return .setReplyFilterCard(card: try FfiConverterTypeFlowCard.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
+        case 108: return .setReplyUsePrompt(kind: try FfiConverterTypeReplyUseKind.read(from: &buf), promptId: try FfiConverterString.read(from: &buf)
         )
         
-        case 109: return .setReplyFilterEntryRule(rule: try FfiConverterTypeRuleSet.read(from: &buf)
+        case 109: return .setReplyFilterScope(scope: try FfiConverterTypeReplyLabelScope.read(from: &buf)
         )
         
-        case 110: return .setReplyFilterExitRule(rule: try FfiConverterTypeRuleSet.read(from: &buf)
+        case 110: return .setReplyFilterCard(card: try FfiConverterTypeFlowCard.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
         )
         
-        case 111: return .setReplyFilterAiReads(reads: try FfiConverterTypeAiReads.read(from: &buf)
+        case 111: return .setReplyFilterEntryRule(rule: try FfiConverterTypeRuleSet.read(from: &buf)
         )
         
-        case 112: return .setReplyFilterAiDescription(description: try FfiConverterString.read(from: &buf)
+        case 112: return .setReplyFilterExitRule(rule: try FfiConverterTypeRuleSet.read(from: &buf)
         )
         
-        case 113: return .setOnDemandOption(option: try FfiConverterTypeOnDemandOption.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
+        case 113: return .setReplyFilterAiReads(reads: try FfiConverterTypeAiReads.read(from: &buf)
         )
         
-        case 114: return .setRetrievalSetting(change: try FfiConverterTypeRetrievalChange.read(from: &buf)
+        case 114: return .setReplyFilterAiDescription(description: try FfiConverterString.read(from: &buf)
         )
         
-        case 115: return .setReplySourceEnabled(source: try FfiConverterTypeReplySourceRef.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
+        case 115: return .setOnDemandOption(option: try FfiConverterTypeOnDemandOption.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
         )
         
-        case 116: return .addReplyLocalFolder(path: try FfiConverterString.read(from: &buf)
+        case 116: return .setRetrievalSetting(change: try FfiConverterTypeRetrievalChange.read(from: &buf)
         )
         
-        case 117: return .removeReplyLocalFolder(path: try FfiConverterString.read(from: &buf)
+        case 117: return .setReplySourceEnabled(source: try FfiConverterTypeReplySourceRef.read(from: &buf), enabled: try FfiConverterBool.read(from: &buf)
         )
         
-        case 118: return .runVoiceAnalysis(sampleSize: try FfiConverterUInt32.read(from: &buf)
+        case 118: return .addReplyLocalFolder(path: try FfiConverterString.read(from: &buf)
         )
         
-        case 119: return .setVoiceText(text: try FfiConverterString.read(from: &buf)
+        case 119: return .removeReplyLocalFolder(path: try FfiConverterString.read(from: &buf)
         )
         
-        case 120: return .setVoiceSamePersonExamples(count: try FfiConverterUInt32.read(from: &buf)
+        case 120: return .runVoiceAnalysis(sampleSize: try FfiConverterUInt32.read(from: &buf)
         )
         
-        case 121: return .saveReplyTone(tone: try FfiConverterTypeReplyTone.read(from: &buf)
+        case 121: return .setVoiceText(text: try FfiConverterString.read(from: &buf)
         )
         
-        case 122: return .deleteReplyTone(toneId: try FfiConverterString.read(from: &buf)
+        case 122: return .setVoiceSamePersonExamples(count: try FfiConverterUInt32.read(from: &buf)
         )
         
-        case 123: return .saveReplyPromptVersion(promptId: try FfiConverterString.read(from: &buf), text: try FfiConverterString.read(from: &buf)
+        case 123: return .saveReplyTone(tone: try FfiConverterTypeReplyTone.read(from: &buf)
         )
         
-        case 124: return .restoreReplyPromptVersion(promptId: try FfiConverterString.read(from: &buf), version: try FfiConverterUInt32.read(from: &buf)
+        case 124: return .deleteReplyTone(toneId: try FfiConverterString.read(from: &buf)
         )
         
-        case 125: return .saveFixedNote(note: try FfiConverterTypeFixedNote.read(from: &buf)
+        case 125: return .saveReplyPromptVersion(promptId: try FfiConverterString.read(from: &buf), text: try FfiConverterString.read(from: &buf)
         )
         
-        case 126: return .deleteFixedNote(noteId: try FfiConverterString.read(from: &buf)
+        case 126: return .restoreReplyPromptVersion(promptId: try FfiConverterString.read(from: &buf), version: try FfiConverterUInt32.read(from: &buf)
         )
         
-        case 127: return .draftReplyOnDemand(threadId: try FfiConverterString.read(from: &buf), instruction: try FfiConverterOptionString.read(from: &buf)
+        case 127: return .saveFixedNote(note: try FfiConverterTypeFixedNote.read(from: &buf)
         )
         
-        case 128: return .requestReplyChange(draftId: try FfiConverterString.read(from: &buf), text: try FfiConverterString.read(from: &buf)
+        case 128: return .deleteFixedNote(noteId: try FfiConverterString.read(from: &buf)
         )
         
-        case 129: return .acceptReplyDraft(draftId: try FfiConverterString.read(from: &buf)
+        case 129: return .draftReplyOnDemand(threadId: try FfiConverterString.read(from: &buf), instruction: try FfiConverterOptionString.read(from: &buf)
         )
         
-        case 130: return .discardReplyDraft(draftId: try FfiConverterString.read(from: &buf)
+        case 130: return .requestReplyChange(draftId: try FfiConverterString.read(from: &buf), text: try FfiConverterString.read(from: &buf)
         )
         
-        case 131: return .tryReply(messageId: try FfiConverterString.read(from: &buf), kind: try FfiConverterTypeReplyUseKind.read(from: &buf)
+        case 131: return .acceptReplyDraft(draftId: try FfiConverterString.read(from: &buf)
         )
         
-        case 132: return .giveDecisionConsent(provider: try FfiConverterTypeDecisionProviderKind.read(from: &buf), given: try FfiConverterBool.read(from: &buf)
+        case 132: return .discardReplyDraft(draftId: try FfiConverterString.read(from: &buf)
         )
         
-        case 133: return .downloadAttachment(attachmentId: try FfiConverterString.read(from: &buf)
+        case 133: return .tryReply(messageId: try FfiConverterString.read(from: &buf), kind: try FfiConverterTypeReplyUseKind.read(from: &buf)
         )
         
-        case 134: return .addDraftAttachment(draftId: try FfiConverterString.read(from: &buf), source: try FfiConverterTypeAttachmentSource.read(from: &buf)
+        case 134: return .giveDecisionConsent(provider: try FfiConverterTypeDecisionProviderKind.read(from: &buf), given: try FfiConverterBool.read(from: &buf)
         )
         
-        case 135: return .removeDraftAttachment(draftId: try FfiConverterString.read(from: &buf), attachmentId: try FfiConverterString.read(from: &buf)
+        case 135: return .downloadAttachment(attachmentId: try FfiConverterString.read(from: &buf)
         )
         
-        case 136: return .syncReplyCalendars(calendars: try FfiConverterSequenceTypeReplyCalendarInfo.read(from: &buf), windowStartMs: try FfiConverterInt64.read(from: &buf), windowEndMs: try FfiConverterInt64.read(from: &buf), events: try FfiConverterSequenceTypeCalendarEvent.read(from: &buf)
+        case 136: return .addDraftAttachment(draftId: try FfiConverterString.read(from: &buf), source: try FfiConverterTypeAttachmentSource.read(from: &buf)
         )
         
-        case 137: return .testProviderKey(providerId: try FfiConverterString.read(from: &buf)
+        case 137: return .removeDraftAttachment(draftId: try FfiConverterString.read(from: &buf), attachmentId: try FfiConverterString.read(from: &buf)
         )
         
-        case 138: return .refitDecisionModel
+        case 138: return .syncReplyCalendars(calendars: try FfiConverterSequenceTypeReplyCalendarInfo.read(from: &buf), windowStartMs: try FfiConverterInt64.read(from: &buf), windowEndMs: try FfiConverterInt64.read(from: &buf), events: try FfiConverterSequenceTypeCalendarEvent.read(from: &buf)
+        )
+        
+        case 139: return .testProviderKey(providerId: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 140: return .refitDecisionModel
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -23725,188 +23858,199 @@ public struct FfiConverterTypeCommand: FfiConverterRustBuffer {
             FfiConverterString.write(accountDraftId, into: &buf)
             
         
-        case let .setReplyUseEnabled(kind,enabled):
+        case let .startOAuthSignInInApp(accountDraftId):
             writeInt(&buf, Int32(103))
+            FfiConverterString.write(accountDraftId, into: &buf)
+            
+        
+        case let .finishOAuthSignIn(accountDraftId,callbackUrl):
+            writeInt(&buf, Int32(104))
+            FfiConverterString.write(accountDraftId, into: &buf)
+            FfiConverterString.write(callbackUrl, into: &buf)
+            
+        
+        case let .setReplyUseEnabled(kind,enabled):
+            writeInt(&buf, Int32(105))
             FfiConverterTypeReplyUseKind.write(kind, into: &buf)
             FfiConverterBool.write(enabled, into: &buf)
             
         
         case let .setReplyUseTone(kind,toneId):
-            writeInt(&buf, Int32(104))
+            writeInt(&buf, Int32(106))
             FfiConverterTypeReplyUseKind.write(kind, into: &buf)
             FfiConverterString.write(toneId, into: &buf)
             
         
         case let .setReplyUseMatchThread(kind,on):
-            writeInt(&buf, Int32(105))
+            writeInt(&buf, Int32(107))
             FfiConverterTypeReplyUseKind.write(kind, into: &buf)
             FfiConverterBool.write(on, into: &buf)
             
         
         case let .setReplyUsePrompt(kind,promptId):
-            writeInt(&buf, Int32(106))
+            writeInt(&buf, Int32(108))
             FfiConverterTypeReplyUseKind.write(kind, into: &buf)
             FfiConverterString.write(promptId, into: &buf)
             
         
         case let .setReplyFilterScope(scope):
-            writeInt(&buf, Int32(107))
+            writeInt(&buf, Int32(109))
             FfiConverterTypeReplyLabelScope.write(scope, into: &buf)
             
         
         case let .setReplyFilterCard(card,enabled):
-            writeInt(&buf, Int32(108))
+            writeInt(&buf, Int32(110))
             FfiConverterTypeFlowCard.write(card, into: &buf)
             FfiConverterBool.write(enabled, into: &buf)
             
         
         case let .setReplyFilterEntryRule(rule):
-            writeInt(&buf, Int32(109))
+            writeInt(&buf, Int32(111))
             FfiConverterTypeRuleSet.write(rule, into: &buf)
             
         
         case let .setReplyFilterExitRule(rule):
-            writeInt(&buf, Int32(110))
+            writeInt(&buf, Int32(112))
             FfiConverterTypeRuleSet.write(rule, into: &buf)
             
         
         case let .setReplyFilterAiReads(reads):
-            writeInt(&buf, Int32(111))
+            writeInt(&buf, Int32(113))
             FfiConverterTypeAiReads.write(reads, into: &buf)
             
         
         case let .setReplyFilterAiDescription(description):
-            writeInt(&buf, Int32(112))
+            writeInt(&buf, Int32(114))
             FfiConverterString.write(description, into: &buf)
             
         
         case let .setOnDemandOption(option,enabled):
-            writeInt(&buf, Int32(113))
+            writeInt(&buf, Int32(115))
             FfiConverterTypeOnDemandOption.write(option, into: &buf)
             FfiConverterBool.write(enabled, into: &buf)
             
         
         case let .setRetrievalSetting(change):
-            writeInt(&buf, Int32(114))
+            writeInt(&buf, Int32(116))
             FfiConverterTypeRetrievalChange.write(change, into: &buf)
             
         
         case let .setReplySourceEnabled(source,enabled):
-            writeInt(&buf, Int32(115))
+            writeInt(&buf, Int32(117))
             FfiConverterTypeReplySourceRef.write(source, into: &buf)
             FfiConverterBool.write(enabled, into: &buf)
             
         
         case let .addReplyLocalFolder(path):
-            writeInt(&buf, Int32(116))
+            writeInt(&buf, Int32(118))
             FfiConverterString.write(path, into: &buf)
             
         
         case let .removeReplyLocalFolder(path):
-            writeInt(&buf, Int32(117))
+            writeInt(&buf, Int32(119))
             FfiConverterString.write(path, into: &buf)
             
         
         case let .runVoiceAnalysis(sampleSize):
-            writeInt(&buf, Int32(118))
+            writeInt(&buf, Int32(120))
             FfiConverterUInt32.write(sampleSize, into: &buf)
             
         
         case let .setVoiceText(text):
-            writeInt(&buf, Int32(119))
+            writeInt(&buf, Int32(121))
             FfiConverterString.write(text, into: &buf)
             
         
         case let .setVoiceSamePersonExamples(count):
-            writeInt(&buf, Int32(120))
+            writeInt(&buf, Int32(122))
             FfiConverterUInt32.write(count, into: &buf)
             
         
         case let .saveReplyTone(tone):
-            writeInt(&buf, Int32(121))
+            writeInt(&buf, Int32(123))
             FfiConverterTypeReplyTone.write(tone, into: &buf)
             
         
         case let .deleteReplyTone(toneId):
-            writeInt(&buf, Int32(122))
+            writeInt(&buf, Int32(124))
             FfiConverterString.write(toneId, into: &buf)
             
         
         case let .saveReplyPromptVersion(promptId,text):
-            writeInt(&buf, Int32(123))
+            writeInt(&buf, Int32(125))
             FfiConverterString.write(promptId, into: &buf)
             FfiConverterString.write(text, into: &buf)
             
         
         case let .restoreReplyPromptVersion(promptId,version):
-            writeInt(&buf, Int32(124))
+            writeInt(&buf, Int32(126))
             FfiConverterString.write(promptId, into: &buf)
             FfiConverterUInt32.write(version, into: &buf)
             
         
         case let .saveFixedNote(note):
-            writeInt(&buf, Int32(125))
+            writeInt(&buf, Int32(127))
             FfiConverterTypeFixedNote.write(note, into: &buf)
             
         
         case let .deleteFixedNote(noteId):
-            writeInt(&buf, Int32(126))
+            writeInt(&buf, Int32(128))
             FfiConverterString.write(noteId, into: &buf)
             
         
         case let .draftReplyOnDemand(threadId,instruction):
-            writeInt(&buf, Int32(127))
+            writeInt(&buf, Int32(129))
             FfiConverterString.write(threadId, into: &buf)
             FfiConverterOptionString.write(instruction, into: &buf)
             
         
         case let .requestReplyChange(draftId,text):
-            writeInt(&buf, Int32(128))
+            writeInt(&buf, Int32(130))
             FfiConverterString.write(draftId, into: &buf)
             FfiConverterString.write(text, into: &buf)
             
         
         case let .acceptReplyDraft(draftId):
-            writeInt(&buf, Int32(129))
+            writeInt(&buf, Int32(131))
             FfiConverterString.write(draftId, into: &buf)
             
         
         case let .discardReplyDraft(draftId):
-            writeInt(&buf, Int32(130))
+            writeInt(&buf, Int32(132))
             FfiConverterString.write(draftId, into: &buf)
             
         
         case let .tryReply(messageId,kind):
-            writeInt(&buf, Int32(131))
+            writeInt(&buf, Int32(133))
             FfiConverterString.write(messageId, into: &buf)
             FfiConverterTypeReplyUseKind.write(kind, into: &buf)
             
         
         case let .giveDecisionConsent(provider,given):
-            writeInt(&buf, Int32(132))
+            writeInt(&buf, Int32(134))
             FfiConverterTypeDecisionProviderKind.write(provider, into: &buf)
             FfiConverterBool.write(given, into: &buf)
             
         
         case let .downloadAttachment(attachmentId):
-            writeInt(&buf, Int32(133))
+            writeInt(&buf, Int32(135))
             FfiConverterString.write(attachmentId, into: &buf)
             
         
         case let .addDraftAttachment(draftId,source):
-            writeInt(&buf, Int32(134))
+            writeInt(&buf, Int32(136))
             FfiConverterString.write(draftId, into: &buf)
             FfiConverterTypeAttachmentSource.write(source, into: &buf)
             
         
         case let .removeDraftAttachment(draftId,attachmentId):
-            writeInt(&buf, Int32(135))
+            writeInt(&buf, Int32(137))
             FfiConverterString.write(draftId, into: &buf)
             FfiConverterString.write(attachmentId, into: &buf)
             
         
         case let .syncReplyCalendars(calendars,windowStartMs,windowEndMs,events):
-            writeInt(&buf, Int32(136))
+            writeInt(&buf, Int32(138))
             FfiConverterSequenceTypeReplyCalendarInfo.write(calendars, into: &buf)
             FfiConverterInt64.write(windowStartMs, into: &buf)
             FfiConverterInt64.write(windowEndMs, into: &buf)
@@ -23914,12 +24058,12 @@ public struct FfiConverterTypeCommand: FfiConverterRustBuffer {
             
         
         case let .testProviderKey(providerId):
-            writeInt(&buf, Int32(137))
+            writeInt(&buf, Int32(139))
             FfiConverterString.write(providerId, into: &buf)
             
         
         case .refitDecisionModel:
-            writeInt(&buf, Int32(138))
+            writeInt(&buf, Int32(140))
         
         }
     }
@@ -26561,8 +26705,7 @@ extension LabelKind: Equatable, Hashable {}
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Where a label is visible: every mailbox (account), or one account only (owner 2026-11-08 09:45: "labels can be common
- * to all mailboxes or specific to ones"). The one truth of the owner's choice; `MailLabel.account_ids` is the derived read.
+ * Where a label is visible: every mailbox (account), or one account only (owner 2026-11-08 09:45). The one truth of the owner's choice; `MailLabel.account_ids` is the derived read.
  */
 
 public enum LabelScope {
@@ -26729,7 +26872,7 @@ extension MailProvider: Equatable, Hashable {}
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Which mailbox a list shows besides the inbox (owner 2026-11-08: "there is no other tabs except the sent/spam/etc."). The
+ * Which mailbox a list shows besides the inbox (owner 2026-11-08). The
  * inbox itself, with its tab strip of pinned labels, is `InboxQuery.mailbox == None`: UniFFI cannot default an enum field, and
  * a variant for "the inbox" beside None would give two spellings of one thing.
  */
@@ -26887,7 +27030,7 @@ extension Mailbox: Equatable, Hashable {}
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * How a rule set's conditions combine (owner 2026-11-08: "match any | all per label").
+ * How a rule set's conditions combine (owner 2026-11-08).
  */
 
 public enum MatchMode {
@@ -27981,7 +28124,8 @@ public enum OAuthSignInState {
      */
     case ready
     /**
-     * The browser is open on `authorize_url`; the app waits on its loopback address for the answer.
+     * The browser is open on `authorize_url`; the app waits on its loopback address for the answer (the phone: on its own
+     * sign-in sheet, whose answer comes by `FinishOAuthSignIn`).
      */
     case waiting(authorizeUrl: String
     )
@@ -29982,7 +30126,7 @@ public enum RuleCondition {
     case fact(fact: MessageFact, wanted: Bool
     )
     /**
-     * Round 18 (owner, 13 Nov 07:30: "the actual rule (e.g., Domain) and condition (is/is not) separately"): the NEGATED twin of one text or identity condition.
+     * Round 18 (owner, 13 Nov 07:30): the NEGATED twin of one text or identity condition.
      * `Not { field: Domain, value: "x" }` is "Domain is not x"; `Not { field: SubjectContains, .. }` is "Subject does not contain". It holds exactly when the
      * positive twin does not (`RuleCondition::positive_twin`), so a blank value, which the positive form never matches, is matched by every message: a row with a
      * blank value is refused before it is written, like the positive ones (`condition_is_blank`).
@@ -30425,6 +30569,126 @@ public func FfiConverterTypeSegmentVisibility_lower(_ value: SegmentVisibility) 
 
 
 extension SegmentVisibility: Equatable, Hashable {}
+
+
+
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Unit P2 (24 Nov 2026): how one account's "check the server now" ended (`WhooshCore::check_server_now`). Only `Checked`, `CheckFailed`
+ * and `TimedOut` asked the server; the others answered at once with the account's state, with no error.
+ */
+
+public enum ServerCheck {
+    
+    /**
+     * The server was asked for new mail in the inbox; what it held is stored (new mail reaches the list by the store's change feed).
+     */
+    case checked
+    /**
+     * The server was asked and the check failed (the account's status says why, as for any sync failure).
+     */
+    case checkFailed
+    /**
+     * No answer within REFRESH_WAIT_S; the check goes on in the background and its result arrives by the usual events.
+     */
+    case timedOut
+    /**
+     * The account's connection is lost and being opened again (no network, a server that closed it).
+     */
+    case offline
+    /**
+     * The account is still at its first fetch.
+     */
+    case firstFetch
+    /**
+     * The account does not sync now: signed out or refused, paused, stopped, or unknown to the core.
+     */
+    case notSyncing
+}
+
+
+#if compiler(>=6)
+extension ServerCheck: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeServerCheck: FfiConverterRustBuffer {
+    typealias SwiftType = ServerCheck
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ServerCheck {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .checked
+        
+        case 2: return .checkFailed
+        
+        case 3: return .timedOut
+        
+        case 4: return .offline
+        
+        case 5: return .firstFetch
+        
+        case 6: return .notSyncing
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ServerCheck, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .checked:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .checkFailed:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .timedOut:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .offline:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .firstFetch:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .notSyncing:
+            writeInt(&buf, Int32(6))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerCheck_lift(_ buf: RustBuffer) throws -> ServerCheck {
+    return try FfiConverterTypeServerCheck.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerCheck_lower(_ value: ServerCheck) -> RustBuffer {
+    return FfiConverterTypeServerCheck.lower(value)
+}
+
+
+extension ServerCheck: Equatable, Hashable {}
 
 
 
@@ -34897,6 +35161,31 @@ fileprivate struct FfiConverterSequenceTypeSenderDomain: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeServerCheckAnswer: FfiConverterRustBuffer {
+    typealias SwiftType = [ServerCheckAnswer]
+
+    public static func write(_ value: [ServerCheckAnswer], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeServerCheckAnswer.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ServerCheckAnswer] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ServerCheckAnswer]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeServerCheckAnswer.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeSmartFolder: FfiConverterRustBuffer {
     typealias SwiftType = [SmartFolder]
 
@@ -39066,6 +39355,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_contracts_checksum_method_whooshcore_unsubscribe() != 44680) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_contracts_checksum_method_whooshcore_check_server_now() != 7257) {
         return InitializationResult.apiChecksumMismatch
     }
 

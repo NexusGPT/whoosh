@@ -185,9 +185,12 @@ pub fn spare_correspondents(screened: &mut [Screened], written_to: &std::collect
     }
 }
 
+#[cfg(feature = "test-hooks")]   // root round 15e (A204)
 fn never_moves(d: &SyncDeps) -> bool {
     d.plain_loopback && std::env::var("WHOOSH_CORE_MUTANT").as_deref() == Ok(NEVER_MOVES_MUTANT)
 }
+#[cfg(not(feature = "test-hooks"))]
+fn never_moves(_d: &SyncDeps) -> bool { false }
 
 fn is_inbox(d: &SyncDeps, account: &str, folder: &str) -> bool {
     let named = d.roles.lock().ok().and_then(|g| g.get(account).and_then(|m| m.get(folder).copied()));

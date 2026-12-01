@@ -1,0 +1,4 @@
+# The opened Duo's left half: the page that opened the screen (unit LV1, the lead's continuity table of 29 Nov, rule 2), the touch in it that never
+# goes deeper (the cut), what a close keeps (rule 4). Run with the two panes' space: RIG_SPACE=951x669 (the rig part's input, never typed in Swift).
+# Trusted only by its own `python3 checks/leftopener-check.py --selftest` (a stand-in phone, each mutant named and red).
+leftopener|p|python3 checks/leftopener-check.py

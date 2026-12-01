@@ -105,7 +105,7 @@ fn question_for(list: &OutcomeList, entry_id: &str, question: &str, tabs: &[TabO
     }
 }
 
-/// Lane fix-aisort round 11 (owner 2026-11-12 23:44, "Why here doesn't"): the code a judge puts on a failure that belongs to ONE mail (its text
+/// Lane fix-aisort round 11 (owner 2026-11-12 23:44): the code a judge puts on a failure that belongs to ONE mail (its text
 /// refused for content, its language, its size, or an answer with no label of the list): asking again gives the same answer, so the mail is SET
 /// ASIDE once instead of waiting for ever. Carried on `ActionFailed.code` (the contract's own field), the reason in `reason_words` as an id.
 pub const MAIL_REFUSED_CODE: &str = "apple_mail_refused";

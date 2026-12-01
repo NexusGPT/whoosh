@@ -1,5 +1,4 @@
-//! A140 (owner 2026-11-11: "If you have the three step. Step 1 does a pre-filter and select some emails (e.g., all unread), then step
-//! 2 if selected gets AI ruling on each selected emails, then step 3 if selected gets fixed ruling on all AI selected emails"; card
+//! A140 (owner 2026-11-11; card
 //! "Yes, build it like this"): a label is a PIPELINE of three steps, each skipped when switched off. This replaces the A94 order, in
 //! which a matching entry chain filed the message straight in and the model never read it.
 //! 1. ENTRY rules (step 1) PICK mails: the label's entry chains are alternatives (AND or OR inside one, by its mode). No entry chain,

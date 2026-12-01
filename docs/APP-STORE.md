@@ -1,6 +1,6 @@
 # Publishing Whoosh on the App Store under Nexus (on top of the open-source project)
 
-Owner, 2026-11-09 17:52 (verbatim): "keep all of these elements as list of things we need to add as we want to publish the app on the app store under nexus (on top of the opensource project)".
+Owner, 2026-11-09 17:52 (verbatim): [words not kept].
 
 The open-source repository builds and runs with no Apple account and no Nexus secret. The App Store build is the SAME code plus the items below, each supplied by Nexus outside the repository (a signing identity, entitlements, ids in a config file the repo ignores). One row per item; "Found" says where the need surfaced.
 
@@ -20,7 +20,7 @@ The open-source repository builds and runs with no Apple account and no Nexus se
 | 12 | Open-source licence compliance in the About box (docs/LICENCES.md rendered) and the export-compliance answer (standard encryption, exempt) | review passes | Cue | docs/LICENCES.md |
 | 13 | Sparkle-style updates are NOT used in the store build (the store updates it); the open-source build may ship its own update feed later | two update paths, one per channel | Cue | pipeline.md |
 | 14 | TestFlight for the iPhone app and the Mac app before the public release | the owner and testers install signed builds | Nexus | |
-| 15 | Microsoft publisher verification of the Nexus app registration (Partner Center MPN id linked to the Entra registration; the registration's publisher domain set) | other organisations see "verified publisher" on the consent page; their users can consent without an admin (tenants created after 2020 block unverified multi-tenant apps for user consent) | Nexus | owner 17:55: "same for validation from Azure and Google" |
+| 15 | Microsoft publisher verification of the Nexus app registration (Partner Center MPN id linked to the Entra registration; the registration's publisher domain set) | other organisations see "verified publisher" on the consent page; their users can consent without an admin (tenants created after 2020 block unverified multi-tenant apps for user consent) | Nexus | owner 17:55: [words not kept] |
 | 16 | Google OAuth app verification for a Nexus-owned Google client (brand verification + the restricted-scope security assessment for the Gmail scope `https://mail.google.com/`; a verified consent screen with privacy policy and homepage) | "Sign in with Google" in the store build without the "unverified app" screen and the 100-user test cap; the open-source build keeps app passwords | Nexus + Google review (weeks, a paid CASA assessment for the restricted scope) | owner 17:55 |
 
 Rule: a need that appears in a build (a refused entitlement, a permission prompt, a review guideline) is appended here the day it is found, with the build that found it.

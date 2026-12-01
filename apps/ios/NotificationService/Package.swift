@@ -12,9 +12,9 @@ let package = Package(
     ],
     targets: [
         // One flat target: the folder root holds the extension's sources and Info.plist exactly as the Xcode target reads them.
-        .target(name: "NotificationServiceKit", path: ".", exclude: ["Info.plist", "Tests", ".build"],
+        .target(name: "NotificationServiceKit", path: ".", exclude: ["Info.plist", "NotificationService.entitlements", "Tests", ".build"],
                 sources: ["CompletionGate.swift", "ExtensionWiring.swift", "GraphRichDecryptor.swift", "Lookup.swift",
-                          "NotificationActionRouter.swift", "NotificationCategories.swift", "NotificationService.swift",
+                          "NoticeStyle.swift", "NotificationActionRouter.swift", "NotificationCategories.swift", "NotificationService.swift",
                           "PushPayload.swift", "ServiceRunner.swift"]),
         .testTarget(name: "NotificationServiceKitTests", dependencies: ["NotificationServiceKit"],
                     path: "Tests/NotificationServiceKitTests"),

@@ -256,7 +256,7 @@ def steps(j):
     s.expect("row-opens-in-place", lambda: [r["id"] for r in s.ctl.rows(NOTCH + ".open.body")], [CODE["id"]])
     s.expect("first-lines", lambda: s.ctl.rows(NOTCH + ".open.body")[0]["text"], CODE["first_lines"])
     s.expect_in("actions-shown", lambda: [r["title"] for r in s.ctl.rows(NOTCH + ".open.actions")], "Archive")
-    # owner's picks of 14 Nov 2026 (docs/surfaces/mac-notch.md, "its word by default"; plan "Reply folds the mail to one line"): a mail opens on its
+    # owner's picks of 14 Nov 2026 (docs/surfaces/mac-notch.md; plan "Reply folds the mail to one line"): a mail opens on its
     # words and Reply starts the reply, so the reply field is one press away
     act("reply", s.click, NOTCH + ".open.reply")
     s.expect("quick-reply-field", lambda: len(s.ctl.rows(NOTCH + ".open.quickreply")), 1)

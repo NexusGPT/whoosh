@@ -20,6 +20,28 @@ pub fn log_line(path: &Path, line: &str) {
     if let Err(e) = write(path, line) { eprintln!("core.log {}: not written: {e}", path.display()); }
 }
 
+/// detect-ios point 1: between the name of the detector part that did not start and its error's words, in run_detect's error.
+pub(crate) const DETECT_PART_SEPARATOR: char = '\u{1f}';
+
+/// detect-ios point 1c: this device's network set-up in counts (autoconfig adapters/net_report.rs), the lines the engine writes
+/// once per open on the iPhone.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+pub(crate) fn net_report_lines() -> Vec<String> {
+    // detect-ios point 3: on the iPhone the trust line reads `net: tls=system-verifier native_roots=<n> errors=<m>`
+    let trust = autoconfig::adapters::tls_trust::Trust::current();
+    vec![autoconfig::adapters::net_report::tls_line(trust), autoconfig::adapters::net_report::resolver_line()]
+}
+
+/// Writes `net_report_lines` to `path` on a thread of its own, so the engine's open never waits for them. A thread that cannot
+/// start says so on stderr and costs nothing else.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+pub(crate) fn net_report_in_background(path: PathBuf) {
+    let started = std::thread::Builder::new().name("whoosh-net-report".into()).spawn(move || {
+        for line in net_report_lines() { log_line(&path, &line); }
+    });
+    if let Err(e) = started { eprintln!("core.log: the network report did not start: {e}"); }
+}
+
 fn write(path: &Path, line: &str) -> std::io::Result<()> {
     if std::fs::metadata(path).map(|m| m.len() > CORE_LOG_MAX_BYTES).unwrap_or(false) {
         let bytes = std::fs::read(path)?;
@@ -54,5 +76,23 @@ mod tests {
         assert!((text.len() as u64) < CORE_LOG_MAX_BYTES * 3 / 4, "{}", text.len());
         assert!(!text.contains("first") && text.ends_with("after the cut\n"), "the newer half and the new line stay");
         assert!(text.lines().all(|l| l.ends_with("after the cut") || l.ends_with(&filler)), "cut at a line end");
+    }
+
+    #[test]
+    fn the_network_report_is_written_on_its_own_thread_in_two_lines_of_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("core.log");
+        net_report_in_background(p.clone());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let mut text = String::new();
+        while std::time::Instant::now() < deadline {
+            text = std::fs::read_to_string(&p).unwrap_or_default();
+            if text.lines().count() >= 2 { break; }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let lines: Vec<&str> = text.lines().map(|l| l.split_once(' ').map(|(_, r)| r).unwrap_or(l)).collect();
+        assert_eq!(lines.len(), 2, "{text:?}");
+        assert!(lines[0].starts_with("net: roots=") && lines[0].contains(" errors="), "{}", lines[0]);
+        assert!(lines[1].starts_with("net: resolver="), "{}", lines[1]);
     }
 }

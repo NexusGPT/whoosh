@@ -197,6 +197,9 @@ final class FixtureSearchBook {
         let rows = parsed.chips.isEmpty ? rows : rows.filter { r in parsed.chips.allSatisfy { Self.passes($0, r) } }
         let ts = Self.terms(([parsed.words.joined(separator: " ")] + (parsed.phrase.map { [$0] } ?? [])).joined(separator: " "))
         let pillsOnly = ts.isEmpty && !parsed.chips.isEmpty
+        #if os(iOS)
+        let orderWords = Self.terms(parsed.words.joined(separator: " "))   // unit T3.1: the typed words alone (a quoted phrase keeps its own rank, as the real engine's)
+        #endif
         let meaningRank = Dictionary(uniqueKeysWithValues: meaning.enumerated().map { ($1.id, $0 + 1) })
         var scored: [(tier: Int, rank: Double, date: Int64, hit: SearchHit)] = []
         for r in rows {
@@ -234,6 +237,12 @@ final class FixtureSearchBook {
             }
             // reciprocal-rank fusion of the vector list (RRF_K, the real core's rule): a message only the vector search found is a meaning-only hit
             if let rank = meaningRank[r.id] { score += 1.0 / Double(WhooshConstants.RRF_K + rank) }
+            #if os(iOS)
+            // unit T3.1: two typed words or more: the real engine's order carries the word share (FixtureSearchOrder.swift); the meaning list's share stays
+            if every, let s = FixtureSearchOrder.score(orderWords, subject: r.subject, sender: [r.sender, r.from], text: [r.body] + r.attachments + Self.meaningReads.filter { $0.messageId == r.id }.map(\.text), body: r.body) {
+                score = s + (meaningRank[r.id].map { 1.0 / Double(WhooshConstants.RRF_K + $0) } ?? 0)
+            }
+            #endif
             if pillsOnly { score = 1; wordHit = true }
             guard score > 0 || everyMail else { continue }
             let matched: MatchedIn

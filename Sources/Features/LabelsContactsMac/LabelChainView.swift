@@ -30,7 +30,7 @@ struct ChainView: View {
             Hair()
             ForEach(Array(chain.rows.enumerated()), id: \.element.id) { i, rule in
                 // A new row fades in; a removed row leaves AT ONCE. While a removed row faded out it still took clicks, so a second click on the same spot (the row
-                // that moved up under the pointer) fell on the leaving row and removed nothing (owner 13 Nov: "still cannot delete rules").
+                // that moved up under the pointer) fell on the leaving row and removed nothing (owner 13 Nov).
                 RuleRowView(model: model, ref: ref, card: card, rule: rule, index: i, focus: focus).transition(.asymmetric(insertion: .opacity, removal: .identity))
                 Hair()
             }

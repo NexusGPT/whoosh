@@ -1095,12 +1095,45 @@ def compare(real, fixture):
 LOOPBACK = ("127.0.0.1", "::1", "[::1]", "localhost")
 
 
-def offenders_of(lsof_text, allowed=None):
-    """(offending peers, allowed loopback peers) from `lsof -a -i -n -P -p <pid>` text: the part after `->` of every connection line. A peer is an offender
+def sockets_text(pids, timeout=15):
+    """The TCP and UDP sockets of process id(s) `pids`, read from OUTSIDE them with `netstat -anv` (no root, no name lookup, no lsof): one line per socket, in the
+    shape the readers below parse: `<proc> <pid> u IPv4|IPv6 TCP|UDP <local>-><remote> (<STATE>)` (`<local>` alone for a socket with no peer; IPv6 as `[addr]:port`).
+    `netstat -v` cuts a long IPv6 address to its first 16 characters (`2a00:1450:400e:8`; `-W` does not widen it on this macOS): such a host is never `::1`, so it still reads as off this Mac."""
+    want = {int(p) for p in ([pids] if isinstance(pids, int) else pids)}
+
+    def run(*args):
+        r = subprocess.run(["netstat", "-an"] + list(args), capture_output=True, text=True, timeout=timeout)
+        if r.returncode != 0:
+            raise OSError("netstat %s exited %d: %s" % (" ".join(args), r.returncode, " ".join(r.stderr.split())[:160]))
+        return r.stdout
+
+    def split(a):
+        h, _, p = a.rpartition(".")
+        return h, p
+
+    row = re.compile(r"^(tcp\d*|udp\d*)\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s+(?:([A-Z][A-Z_0-9]*)\s+)?\d+\s+\d+\s+\d+\s+\d+\s+(.*?):(\d+)\s+[0-9a-f]{5}\s")
+    mine = []
+    for proto in ("tcp", "udp"):
+        for line in run("-v", "-p", proto).splitlines():
+            m = row.match(line)
+            if m and int(m.group(6)) in want:
+                mine.append(m)
+    out = []
+    for m in mine:
+        kind, loc, rem, state, name, pid = m.groups()
+        (lh, lp), (rh, rp) = split(loc), split(rem)
+        fmt = lambda h, p: ("[%s]:%s" % (h, p)) if ":" in h else "%s:%s" % (h, p)
+        peer = "" if rh == "*" else "->" + fmt(rh, rp)
+        out.append("%s %s u %s %s %s%s%s\n" % (name.replace(" ", "_"), pid, "IPv4" if kind in ("tcp4", "udp4") else "IPv6", kind[:3].upper(), fmt(lh, lp), peer, " (%s)" % state if state else ""))
+    return "".join(out)
+
+
+def offenders_of(net_text, allowed=None):
+    """(offending peers, allowed loopback peers) from `sockets_text(<pid>)` text (`netstat -anv`; lsof is never called: a kernel panic of 2026-11-19 named it): the part after `->` of every connection line. A peer is an offender
     when its host is off this Mac, or (with `allowed`, the ports of the check's own fakes) when it is a loopback port that is none of them: the dial-out
     mutant dials a loopback port the check hands it (WHOOSH_CORE_MUTANT_DIAL_PORT)."""
     bad, local = [], []
-    for line in lsof_text.splitlines():
+    for line in net_text.splitlines():
         m = re.search(r"->(\[?[0-9a-fA-F:.]+\]?):(\d+)", line)
         if not m:
             continue
@@ -1110,13 +1143,13 @@ def offenders_of(lsof_text, allowed=None):
 
 
 class NetWatch(threading.Thread):
-    """Samples the app's sockets every 500 ms from OUTSIDE it (lsof). `control` is true only when the probe saw a loopback peer: silence is judged only then."""
+    """Samples the app's sockets every 500 ms from OUTSIDE it (netstat, via sockets_text). `control` is true only when the probe saw a loopback peer: silence is judged only then."""
     def __init__(self, probe=None, allowed=None):
         super().__init__(daemon=True)
         self.allowed = allowed
         self.pid, self.stop_flag, self.samples, self.offenders, self.control_n = None, threading.Event(), 0, [], 0
         self.local_seen = []      # the loopback peers read so far (T-30 prints them beside its verdict)
-        self.probe = probe or (lambda pid: subprocess.run(["lsof", "-a", "-i", "-n", "-P", "-p", str(pid)], capture_output=True, text=True).stdout)
+        self.probe = probe or (lambda pid: sockets_text(pid))
 
     def run(self):
         while not self.stop_flag.is_set():
@@ -1140,14 +1173,14 @@ class NetWatch(threading.Thread):
 
 
 def probe_control():
-    """(ok, detail): the lsof probe and `offenders_of` read a loopback peer of THIS process (a connection the check opens to itself). A fixture-core app may hold
+    """(ok, detail): the netstat probe and `offenders_of` read a loopback peer of THIS process (a connection the check opens to itself). A fixture-core app may hold
     no socket at all, so `control_n` of the app is 0 there: this is the positive control that the probe is not broken (silence is then judged)."""
     srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1)
     cli = socket.create_connection(srv.getsockname(), timeout=5); conn, _ = srv.accept()
     try:
-        out = subprocess.run(["lsof", "-a", "-i", "-n", "-P", "-p", str(os.getpid())], capture_output=True, text=True, timeout=30).stdout
+        out = sockets_text(os.getpid())
     except Exception as e:      # noqa: BLE001
-        return False, "lsof did not run: %s" % e
+        return False, "netstat did not run: %s" % e
     finally:
         cli.close(); conn.close(); srv.close()
     bad, local = offenders_of(out)
@@ -1886,7 +1919,7 @@ def selftest():
             lines, ok = rule_pin(td)
         res.append(("rule_pin on %s reads %s" % (name, want), lines[0].split()[0] == want and ok == (want == "ok"), lines[0][:200]))
     pc = probe_control()
-    res.append(("probe_control: the real lsof read a loopback peer of this very process (%s)" % pc[1], pc[0], pc[1]))
+    res.append(("probe_control: the real netstat probe read a loopback peer of this very process (%s)" % pc[1], pc[0], pc[1]))
     res.append(("a model that never pastes a key into a provider without the seam: caps off", True, ""))
     # each red-first mutant turns its own cases red
     table = [("no-first-start", ("first-start-opens-on-an-empty-installation",)), ("no-account-stored", ("sidebar-shows-the-account-live",)),

@@ -59,12 +59,19 @@ struct KeyedButton: View {
     let key: String
     var primary = false
     var enabled = true
+    /// The id the socket's `labels` reads the title's needed width and box under (nil: not read).
+    var wordsAx: String? = nil
     let action: () -> Void
     @State private var hover = false
+    /// The title keeps its own width, on one line: a button's name is never cut (17 Nov 2026, main212: the foot read "Why her…" beside free room).
+    @ViewBuilder private var titleWords: some View {
+        let words = Text(title).whooshText(WhooshTypography.body, emphasized: primary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+        if let wordsAx { words.whooshAx(wordsAx) } else { words }
+    }
     var body: some View {
         Button(action: action) {
             HStack(spacing: WhooshSpacing.s6) {
-                Text(title).whooshText(WhooshTypography.body, emphasized: primary)
+                titleWords
                 KeyCap(key, onSelection: primary && enabled)
             }
             .foregroundStyle(!enabled ? WhooshPalette.tertiaryLabel : (primary ? WhooshPalette.onAccent : WhooshPalette.label))

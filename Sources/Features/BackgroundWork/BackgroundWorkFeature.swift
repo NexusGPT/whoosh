@@ -16,12 +16,18 @@ public enum BackgroundWorkFeature: FeatureModule {
          MeaningModelDoor.region: { _ in [MeaningModelDoor.row()] }]
     }
 
-    /// The button of the search model's row, for a check: starts the download (or the retry); false when nothing can start.
+    /// The buttons of the search model's row, for a check: Download (or Retry) starts the download, false when nothing can start;
+    /// Cancel stops the running one, false when none runs.
     public static func clickTargets() -> [String: (AppModel) -> Bool] {
-        [MeaningModelDoor.downloadId: { _ in MeaningModelStore.shared.startInBackground() }]
+        [MeaningModelDoor.downloadId: { _ in MeaningModelStore.shared.startInBackground() },
+         MeaningModelDoor.cancelId: { _ in MeaningModelStore.shared.cancel() }]
     }
 
     /// Draws nothing. The shell asks every feature for its view at launch, the one launch hook a feature has (EmbeddingFeature
     /// does the same): the first reading of the battery and heat is taken here, off the main thread.
+    #if os(iOS)
+    public static func view(for slot: SurfaceSlot) -> AnyView? { nil }   // ST4 S5: the walk runs inside the first body; the phone starts the work after the first frame (AppLaunch) or in a background task's run
+    #else
     public static func view(for slot: SurfaceSlot) -> AnyView? { BackgroundWork.start(); return nil }
+    #endif
 }

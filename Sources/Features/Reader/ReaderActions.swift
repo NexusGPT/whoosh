@@ -43,7 +43,7 @@ enum ReaderActions {
     }
 
     /// The Delete key in an open reader: the open message goes (see `deleteFocused`).
-    /// A draft card's own Delete is ⌘⌫ (owner, 13 Nov: "cmd+del not just del it would clash"), so the plain key means the same with or without a card.
+    /// A draft card's own Delete is ⌘⌫ (owner, 13 Nov), so the plain key means the same with or without a card.
     static func deleteOpen(_ m: AppModel) -> Bool { m.surface == ReaderState.surface && deleteFocused(m) }
 
     /// The delete command (⇧#, the strip's trash): the focused message goes with an undo entry (the capsule offers Z)

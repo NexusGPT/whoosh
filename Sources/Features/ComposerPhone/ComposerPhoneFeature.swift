@@ -13,6 +13,8 @@ public enum ComposerPhoneFeature: FeatureModule {
     /// The doors the inbox and the thread call instead of setting the overlay by hand (docs/lanes/composerphone.md "Wiring").
     @MainActor public static func compose(_ m: AppModel) { _ = state.open(reply: nil, m) }
     @MainActor public static func reply(_ m: AppModel, messageId: String) { _ = state.open(reply: messageId, m) }
+    /// The open mail's Forward (the More menu): the phone composer on a forward draft of the message, the cursor in To. False, and nothing shown, when the core refuses.
+    @MainActor @discardableResult public static func forward(_ m: AppModel, messageId: String) -> Bool { state.openForward(messageId, m) }
 
     public static func view(for slot: SurfaceSlot) -> AnyView? {
         slot.id == ComposerPhoneIds.surface ? AnyView(ComposerPhoneScreen()) : nil
@@ -30,7 +32,7 @@ public enum ComposerPhoneFeature: FeatureModule {
     }
 
     public static func rowSources() -> [String: (AppModel) throws -> [ControlRow]] {
-        [
+        var rows: [String: (AppModel) throws -> [ControlRow]] = [
             ComposerPhoneIds.header: { m in ComposerPhoneProbe.header(m) },
             ComposerPhoneIds.from: { m in ComposerPhoneProbe.from(m) },
             ComposerPhoneIds.fromChoices: { m in ComposerPhoneProbe.fromChoices(m) },
@@ -38,24 +40,39 @@ public enum ComposerPhoneFeature: FeatureModule {
             ComposerPhoneIds.line: { _ in model.isOpen ? [["ax": ComposerPhoneIds.line, "text": model.line]] : [] },
             ComposerPhoneIds.dictate: { _ in ComposerPhoneProbe.dictate() },
             ComposerPhoneIds.speechModel: { _ in ComposerPhoneProbe.speechModel() },
+            ComposerPhoneIds.attachments: { _ in ComposerPhoneProbe.tiles() },
+            ComposerPhoneIds.signature: { _ in model.isOpen && !model.signature.isEmpty ? [["ax": ComposerPhoneIds.signature, "text": model.signature]] : [] },
             ComposerPhoneIds.undo: { _ in ComposerPhoneProbe.undo() },
             ComposerPhoneIds.completions: { _ in
                 guard model.isOpen else { return [] }
-                return Array(model.completions.prefix(3)).enumerated().map { ["ax": ComposerPhoneIds.completion($0.offset), "name": $0.element.name, "address": $0.element.address] }
+                return Array(model.completions.prefix(3)).enumerated().map { ["ax": ComposerPhoneIds.completion($0.offset), "name": $0.element.name, "address": $0.element.address,
+                                                                                               "account": ComposerPhoneCompletions.account(of: $0.element.address)?.id ?? ""] }
             },
             ComposerPhoneIds.quoted: { _ in
                 model.isOpen && !model.quoted.isEmpty ? [["ax": ComposerPhoneIds.quoted, "count": model.quoted.count, "open": state.quotedOpen]] : []
             },
+            ComposerPhoneIds.kept: { _ in state.draftKept ? [["ax": ComposerPhoneIds.kept, "text": Words.text("Draft kept")]] : [] },
         ]
+        rows.merge(ComposerPhoneDoors.rows()) { mine, _ in mine }
+        return rows
     }
 
     public static func clickTargets() -> [String: (AppModel) -> Bool] {
         var t: [String: (AppModel) -> Bool] = [
             ComposerPhoneIds.cancel: { m in guard model.isOpen, !model.isCounting else { return false }; state.close(m); return true },
             ComposerPhoneIds.send: { m in state.send(m) },
-            ComposerPhoneIds.undoCancel: { m in state.undoSend(m) },
+            ComposerPhoneIds.undoCancel: { _ in      // the capsule's own acts, live only while the button is drawn (a note for Undo, a refusal for OK)
+                let src = ComposerPhoneUndoSource.shared
+                guard src.undoNote != nil else { return false }
+                PhoneCapsule.undoAct(src)(); return true
+            },
+            ComposerPhoneIds.cardScrim: { _ in guard state.wanted != nil else { return false }; state.closeCard(); return true },
+            ComposerPhoneIds.undoOk: { _ in
+                let src = ComposerPhoneUndoSource.shared
+                guard src.undoFailure != nil else { return false }
+                PhoneCapsule.okAct(src)(); return true
+            },
             ComposerPhoneIds.dictate: { _ in guard model.isOpen else { return false }; speech.tap(); return true },
-            ComposerPhoneIds.attach: { _ in guard model.isOpen, !model.isCounting else { return false }; state.attaching.toggle(); return true },
             ComposerPhoneIds.from: { _ in guard model.isOpen, !model.isCounting else { return false }; state.fromOpen.toggle(); return true },
             ComposerPhoneIds.ccToggle: { _ in
                 guard model.isOpen else { return false }
@@ -68,7 +85,20 @@ public enum ComposerPhoneFeature: FeatureModule {
             ComposerPhoneIds.subject: { _ in focusField(.subject) },
             ComposerPhoneIds.body: { _ in focusField(.body) },
         ]
+        t.merge(ComposerPhoneDoors.clicks()) { mine, _ in mine }
+        // Rule K3: where the frame draws the keys (the Duo's column) the page draws none of its own: their doors go, the frame's keys answer (one control per act)
+        if ComposerPhoneKeys.inColumn { for id in ComposerPhoneKeys.pageDoors { t[id] = nil } }
+        // The socket act for the open mail's Forward row: `iphone-composer.forward.<message id>`, one per message of the list now on screen and the shown one.
+        for id in Set(AppModel.shared.rows.prefix(200).map(\.messageId) + [AppModel.shared.shownMessageId].compactMap { $0 }) {
+            t[ComposerPhoneIds.forward(id)] = { m in forward(m, messageId: id) }
+        }
         for i in 0..<max(model.accounts.count, 8) { t[ComposerPhoneIds.fromChoice(i)] = { m in state.pickFrom(i, m) } }
+        for i in 0..<8 {
+            t[ComposerPhoneIds.tileRemove(i)] = { _ in
+                guard model.isOpen, !model.isCounting, model.attachments.indices.contains(i) else { return false }
+                model.removeAttachment(model.attachments[i]); return true
+            }
+        }
         for i in 0..<3 {
             t[ComposerPhoneIds.completion(i)] = { _ in
                 let found = Array(model.completions.prefix(3))
@@ -102,12 +132,25 @@ public enum ComposerPhoneFeature: FeatureModule {
 enum ComposerPhoneProbe {
     static func header(_ m: AppModel) -> [ControlRow] {
         let s = ComposerPhoneState.shared, cm = ComposerModel.shared
-        guard cm.isOpen else { return [["ax": ComposerPhoneIds.header, "is_open": false]] }
-        return [["ax": ComposerPhoneIds.header, "is_open": true, "kind": cm.kind.rawValue, "title": ComposerWords.title(cm.kind),
-                 "to": cm.to, "cc": cm.cc, "bcc": cm.bcc, "cc_visible": cm.showCc, "bcc_visible": cm.showBcc, "subject": cm.subject,
-                 "focused": s.focus?.rawValue ?? "", "line": cm.line, "phase": s.phaseWord, "accounts": cm.accounts.count,
-                 "from_open": s.fromOpen, "attach_open": s.attaching, "can_send": cm.canSend, "reply_message_id": cm.replyMessageId ?? "",
-                 "attachments": cm.attachments.count]]
+        var row: ControlRow = ["ax": ComposerPhoneIds.header, "is_open": cm.isOpen]
+        guard cm.isOpen else { return [row] }
+        // Built field by field: one heterogeneous literal of this size is slow for the type checker.
+        row["kind"] = cm.kind.rawValue; row["title"] = ComposerWords.title(cm.kind)
+        row["to"] = cm.to; row["cc"] = cm.cc; row["bcc"] = cm.bcc; row["cc_visible"] = cm.showCc; row["bcc_visible"] = cm.showBcc
+        row["to_input"] = cm.toInput; row["subject"] = cm.subject; row["focused"] = s.focus?.rawValue ?? ""; row["cursor"] = s.realFocus
+        row["line"] = cm.line; row["phase"] = s.phaseWord; row["accounts"] = cm.accounts.count
+        row["from_open"] = s.fromOpen; row["attach_open"] = s.add.open || s.attaching; row["add_open"] = s.add.open; row["add_door"] = !s.add.open ? "" : (s.add.door?.rawValue ?? "tiles")
+        row["options_open"] = s.options.open; row["options_system_closes"] = s.options.systemCloses; row["sheet_shown"] = s.sheetShown; row["sheet_getter"] = s.sheet?.rawValue ?? ""; row["appear_calls"] = s.appearCalls; row["disappear_calls"] = s.disappearCalls; row["shown_counts"] = s.shownCounts.sorted { $0.key < $1.key }.map { $0.key + "=" + String($0.value) }.joined(separator: ","); row["sheet_events"] = s.sheetEvents.joined(separator: " "); row["appear_totals"] = s.appearTotals.sorted { $0.key < $1.key }.map { $0.key + "=" + String($0.value) }.joined(separator: ","); row["open_calls"] = s.openCalls; row["close_acts"] = s.closeActs; row["arrive_calls"] = s.arriveCalls; row["surface"] = m.surface; row["overlay"] = m.overlay ?? ""; row["is_counting"] = cm.isCounting; row["kept"] = s.draftKept
+        row["can_send"] = cm.canSend; row["reply_message_id"] = cm.replyMessageId ?? ""; row["attachments"] = cm.attachments.count
+        return [row]
+    }
+
+    /// One row per file tile: the name as the file carries it, its size in bytes and its state (adding, ready, ...); `size` is the words the tile draws ("" for a file of 0 bytes).
+    static func tiles() -> [ControlRow] {
+        let cm = ComposerModel.shared
+        guard cm.isOpen else { return [] }
+        cm.syncFiles()
+        return cm.attachments.enumerated().map { ["ax": ComposerPhoneIds.tile($0.offset), "name": $0.element.name, "bytes": Int($0.element.sizeBytes), "size": ComposerPhoneTiles.sizeWords($0.element), "state": $0.element.state.rawValue] }
     }
 
     static func from(_ m: AppModel) -> [ControlRow] {
@@ -155,9 +198,14 @@ enum ComposerPhoneProbe {
         let s = ComposerPhoneState.shared, cm = ComposerModel.shared
         switch cm.phase {
         case .counting(let id, _):
-            return [["ax": ComposerPhoneIds.undo, "text": ComposerWords.sending, "seconds": s.secondsLeft(), "undo_offered": true, "outbox_id": id]]
+            // `capsule`: who draws the window, the page's capsule ("page") or the Duo column's act key ("key", rule K9); `key_ring`: that key's ring now (K8)
+            let ring = ComposerPhoneKeys.set()?.keys(in: .act).first?.ring?(Date()) ?? 0
+            return [["ax": ComposerPhoneIds.undo, "text": ComposerWords.sending, "seconds": s.secondsLeft(), "undo_offered": true, "outbox_id": id,
+                     "capsule": ComposerPhoneKeys.inColumn ? "key" : "page", "key_ring": ring]]
         case .sent:
             return [["ax": ComposerPhoneIds.undo, "text": ComposerWords.sent, "seconds": 0, "undo_offered": false]]
+        case .scheduled(let words):
+            return [["ax": ComposerPhoneIds.undo, "text": words, "seconds": 0, "undo_offered": false, "scheduled": true]]
         default:
             return []
         }

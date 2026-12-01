@@ -1,0 +1,3 @@
+# The cyber send wave on the iPhone and the Duo (IP-sendwave-*): a hairline of the list displaced by at least 8 pt while the front crosses, ringing behind it, the frame budget, the glass gone at the end.
+# Run on the phone launch alone (no RIG_SPACE); it needs the test device's own picture ($RIG_UDID, `xcrun simctl io screenshot`, no window).
+sendwave|p|python3 checks/sendwavephone-check.py

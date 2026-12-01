@@ -32,7 +32,7 @@ MAILBOX_ORDER = ["All inboxes", "VIPs", "Pinned", "Snoozed", "Drafts", "Sent", "
 
 
 def label_depth_max():
-    """LABEL_DEPTH_MAX from docs/CONSTANTS.md (the owner's "3-5 levels")."""
+    """LABEL_DEPTH_MAX from docs/CONSTANTS.md (the owner's words)."""
     return const("LABEL_DEPTH_MAX")
 
 
@@ -304,7 +304,7 @@ VIEW_PIN_WORDS = {"primary": "Primary is a view of the inbox, not a label, so it
 
 
 def round11(j):
-    """Round 11 (docs/PRD.md "A91 shape", owner 2026-11-09 16:30: "just don't make it a Label because it is confusing"): Primary and All are
+    """Round 11 (docs/PRD.md "A91 shape", owner 2026-11-09 16:30): Primary and All are
     views, not labels. The Labels section holds labels only, G then I opens Primary, the All view has its own command, a view is never
     offered a pin, and a refusal reads in the contract's words (field view_not_a_label)."""
     s = j.step("J1.1", "Primary and All are views, not labels")
@@ -457,7 +457,7 @@ def round6_screen(j):
 
 
 def step_j114(j):
-    """`--step J1.14` (the owner's one visible window, 2026-11-09 09:02: "One window now, about a minute"): only the toggle on the
+    """`--step J1.14` (the owner's one visible window, 2026-11-09 09:02): only the toggle on the
     lights' line, read from the REAL screen, shown and hidden, then the sidebar shown again. Nothing else runs."""
     round6_screen(j)
     s = j.step("J1.14", "The toggle stays on the lights' line with the sidebar hidden, on the real screen")
@@ -591,7 +591,7 @@ def round6(j):
     def counts_not_as_expected():
         """Every mailbox the fixture gives a count shows it; All inboxes shows the All tab's unread (the inbox's own figure, which moves with the mail)."""
         every = s.ctl.uistate()["counts"].get("all")
-        return [(m["name"], mb()[m["name"]].get("count")) for m in FX["mailboxes"] if m.get("count") and mb()[m["name"]].get("count") != (every if m["name"] == "All inboxes" else m["count"])]
+        return [(m["name"], mb()[m["name"]].get("count")) for m in FX["mailboxes"] if m.get("count") and (((mb()[m["name"]].get("count") or 0) != (s.ctl.core("counts/vips") or 0)) if m["name"] == "VIPs" else mb()[m["name"]].get("count") != (every if m["name"] == "All inboxes" else m["count"]))]   # VIPs: the core's figure (root round 16b)
     s.expect("par-count-nonzero-shows", counts_not_as_expected, [])
     lab = lambda: {r["id"]: r for r in s.ctl.rows("mac-main.sidebar.labels")}
     pinned_expected = {TAB[t]["name"] for t in ("needs-reply", "updates", "promotions")} | {"Provanta"}   # round 11: Primary is a view, not a pinned label
@@ -824,8 +824,7 @@ def reveal_label(s, lid):
 
 
 def round12(j):
-    """Round 12 (list r7, docs/PRD.md A107, owner 2026-11-10: "when clicking on a label I should have the 2 other window adjusting (right
-    filter on window 2 and right messages)"): a click on a label in the sidebar drives the other two panes. A pinned label selects its tab,
+    """Round 12 (list r7, docs/PRD.md A107, owner 2026-11-10): a click on a label in the sidebar drives the other two panes. A pinned label selects its tab,
     an unpinned one filters the list by it, and the reader shows the first row of the new list."""
     s = j.step("J1.1", "A label click selects its tab or filters the list, and the reader follows")
     s.click("dock.whoosh")

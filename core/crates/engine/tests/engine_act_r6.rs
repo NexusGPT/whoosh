@@ -22,7 +22,7 @@ use store::{JunkLesson, NewMessage, Store};
 const USER: &str = "owner@example.test";
 const PW: &str = "app-password";
 const WAIT: Duration = Duration::from_secs(25);
-/// The owner's bar: "The objective is <50ms for any operation" (docs/CONSTRAINTS.md). A view read is an operation.
+/// The owner's bar (docs/CONSTRAINTS.md). A view read is an operation.
 const OPERATION_MS: u128 = 50;
 
 fn detector() -> Box<dyn engine::Detect> { Box::new(autoconfig::Detector::new(FakeHttp::default(), FakeDns::default(), FakeProbe::default())) }

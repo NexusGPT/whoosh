@@ -11,7 +11,7 @@
 LBL="$1"; REASON="$2"
 REPO=${WHOOSH_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 cd "$REPO" || exit 9
-# owner 2026-11-10 01:0x: "we need to stop with all the authorisation asks, just once should be enough": every installed build is signed with ONE stable certificate so macOS asks for the Keychain once, never per build (ad hoc = a new app each install)
+# owner 2026-11-10 01:0x: every installed build is signed with ONE stable certificate so macOS asks for the Keychain once, never per build (ad hoc = a new app each install)
 export SIGN_IDENTITY="${JOB_SIGN_IDENTITY:--}"   # "-" is an ad hoc signature; set JOB_SIGN_IDENTITY to your own stable certificate so macOS asks for the Keychain once
 S=${JOB_SCRATCH:-${TMPDIR:-/tmp}/whoosh-job}; mkdir -p "$S" || exit 9
 L="$S/$LBL-build.log"; SUM="$S/proof-$LBL-summary.txt"; : > "$L"; : > "$SUM"
@@ -24,14 +24,14 @@ grep -q "^BUILD EXIT 0" "$L" || { echo "NO BUNDLE $(date +%H:%M) (the build did 
 [ -d "$B" ] || { echo "NO BUNDLE $(date +%H:%M)" >> "$SUM"; tail -5 "$L"; drop_failed_build; exit 2; }
 B="$REPO/$B"
 echo "built $(date +%H:%M)" >> "$SUM"
-# job22 (owner 2026-11-10 13:58: 'I see no new app since 12:12'): the install runs RIGHT AFTER the build, before the checks and the round;
+# job22 (owner 2026-11-10 13:58): the install runs RIGHT AFTER the build, before the checks and the round;
 # main63 was compiled at 12:12 and reached the owner at 13:35 because 80 minutes of checks ran first. The build tree is kept for the checks and removed at the end.
 n=0
 WHOOSH_RIG_HIDDEN=1 LAUNCH_ENV="WHOOSH_FIXTURE_CORE=1 WHOOSH_RIG_HIDDEN=1" INSTALL_ANYWAY=1 INSTALL_REASON="$REASON" INSTALL_DIR="$HOME/Applications" KEEP_CAP=3 BUILD_PROC_MATCH="^/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild" sh scripts/install.sh "$LBL" > "$S/install-$LBL.log" 2>&1; irc=$?
 echo "install exit=$irc (waited ${n}x30s) :: $(grep -E 'smoke|REFUSED|installed|FAILED' "$S/install-$LBL.log" | tail -3 | tr '\n' ' ')" >> "$SUM"
 ST=$(defaults read $HOME/Applications/Whoosh.app/Contents/Info.plist NexusBuildLabel 2>&1)
 if [ "$ST" = "$LBL" ] && grep -q "smoke: green" "$S/install-$LBL.log"; then
-  mkdir -p $HOME/Library/Logs/Whoosh; open --stdout $HOME/Library/Logs/Whoosh/app.out --stderr $HOME/Library/Logs/Whoosh/app.err $HOME/Applications/Whoosh.app; sleep 3;  # job23: started through LaunchServices (open), never as a child of this shell: macOS attributes permission prompts (Calendar, microphone) to the process that launched a bare binary, so the owner's Allow button asked nothing (owner 14:30: 'Button does nothing')
+  mkdir -p $HOME/Library/Logs/Whoosh; open --stdout $HOME/Library/Logs/Whoosh/app.out --stderr $HOME/Library/Logs/Whoosh/app.err $HOME/Applications/Whoosh.app; sleep 3;  # job23: started through LaunchServices (open), never as a child of this shell: macOS attributes permission prompts (Calendar, microphone) to the process that launched a bare binary, so the owner's Allow button asked nothing (owner 14:30)
   echo "installed stamp $ST; relaunched (owner rule 19:20): $(pgrep -fl 'Applications/Whoosh.app/Contents/MacOS/Whoosh' | head -1 | cut -c1-60)" >> "$SUM"
 else
   echo "installed stamp is '$ST' (not $LBL) or the smoke was not green; the checks still run on the bundle" >> "$SUM"

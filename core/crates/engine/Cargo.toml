@@ -6,6 +6,13 @@ license.workspace = true
 description = "The real core: a Rust WhooshCore that detects a provider, checks an account with a real sign-in, adds it (slice 1), syncs it by IMAP into the store and answers the mail reads from it (slice 2). The ffi library exposes it to Swift as open_rust_core."
 build = "build.rs"
 
+# Root round 15e (A204): every test hook and every WHOOSH_ environment read of the engine sits under `test-hooks`, each with an off twin.
+# On by default: the Mac, the simulator test copies and `cargo test` keep every hook. The device slice of the iPhone app (aarch64-apple-ios,
+# scripts/gen-swift.sh) is built with --no-default-features, so a Release iPhone program holds no test switch and no test name.
+[features]
+default = ["test-hooks"]
+test-hooks = []
+
 [dependencies]
 netguard = { path = "../netguard" }   # engine-act-r6 round 5: a rig copy reaches this Mac only (outbound_allowed before any lookup or dial)
 contracts = { workspace = true }

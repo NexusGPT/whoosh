@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The quick reply at the foot of the conversation. Round 5 (board cards-s3, owner pick "Lifted until it lands"): in
+/// The quick reply at the foot of the conversation. Round 5 (board cards-s3, owner pick): in
 /// the reader it is a FLOATING GLASS SLAB over the thread, 16 pt in from the pane's sides and 14 pt above its foot:
 /// a header line (chevron, "Répondre à <x>" / "Brouillon à <x>", ⇧H; the pop-out ⇧⌘P at the right), the open To /
 /// Cc / Cci / Objet rows, the field with its signature, then the foot: From with its emblem and ⇧⌘F, the emoji row,
@@ -148,7 +148,7 @@ public struct QuickReplyBar: View {
             #if os(macOS)
             .background(ReplyAnchor(role: .text))   // where the reply's text is, for the keyboard guarantee (ReplyKeyboard)
             #endif
-            // Plain Return is the text's own: a new line, nothing else (owner 2026-11-13 07:27, "hitting enter actually sends", "not cmd+enter";
+            // Plain Return is the text's own: a new line, nothing else (owner 2026-11-13 07:27;
             // main115: this handler sent the reply into the undo window). ⌘↵ and ⌃↵ send through the Send button's shortcuts (QuickReplySendPill).
             .onChange(of: focused) { _, on in
                 model.fieldFocused = on; if on { model.header.focus = .none; model.ai.focus = .reply; model.wantsKeys = true }

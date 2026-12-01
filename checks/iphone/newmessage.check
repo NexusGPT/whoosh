@@ -1,0 +1,2 @@
+composerphone|p|python3 checks/composerphone-check.py
+dictationphone|p|python3 checks/dictationphone-check.py --live

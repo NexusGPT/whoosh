@@ -1,6 +1,5 @@
 //! Use case: a fact flipped on a stored message (the owner replied, a newer message arrived, a star or a read came from the server).
-//! Owner, 2026-11-09 17:25: "When the fact changes (the person replies), the label leaves the message by itself (a re-run on the
-//! fact, not on the model)". The decision crate's `RefileOnFact` re-asks the entry cards and then the exit filter of the label the
+//! Owner, 2026-11-09 17:25: [words not kept]. The decision crate's `RefileOnFact` re-asks the entry cards and then the exit filter of the label the
 //! AI chose, on the new facts, and never asks the model; the owner's own filing never moves. This file reads where the message sits
 //! now, hands it over, and writes the move at once: off its label, under the new one, to or from Junk, the rejection row kept.
 use std::sync::Arc;

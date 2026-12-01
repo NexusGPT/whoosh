@@ -925,7 +925,7 @@ STATES += [
      "what": "Settings > AI and agents scrolled to its end: the Ask my inbox and Writer cards, each with its provider and model",
      "views": [("cards", [("scroll", "end", "end"), ("settle", SETTLE_S), ("read", AGENT_CARDS, ["name", "provider", "model"])], None)]},
 ]
-# owner 2026-11-13 07:24 ("some emails not super well displayed"): a short written mail with a picture signature, and a designed newsletter beside it, pictures blocked.
+# owner 2026-11-13 07:24: a short written mail with a picture signature, and a designed newsletter beside it, pictures blocked.
 # The mails are the fixture core's drive samples (MessageBodyEngineSamples `signature` and `newsletter`): the open thread's body is replaced in the view only.
 # Enter on a list row opens the thread with the reply's text holding the keys; since 13 Nov a further Enter there adds a line (plain Enter never
 # sends), so a state reached four times (two sizes, two themes) piled empty lines into the reply and drew a tall empty reply box over the mail

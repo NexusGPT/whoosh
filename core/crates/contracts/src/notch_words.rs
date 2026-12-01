@@ -1,5 +1,4 @@
-//! What the notch shows of an open mail (owner's pick of 14 Nov 2026: "We should have its word by default an a button to display full mail maybe
-//! when on the email"): the mail's own new text as paragraphs, what is folded as one line, and whether the mail has a page of its own (the notch
+//! What the notch shows of an open mail (owner's pick of 14 Nov 2026): the mail's own new text as paragraphs, what is folded as one line, and whether the mail has a page of its own (the notch
 //! then offers "Full mail"). One pure rule over the body the reader already gets (`WhooshCore::body`): no second read, no second copy of the rule.
 //!
 //! The rule, in order:

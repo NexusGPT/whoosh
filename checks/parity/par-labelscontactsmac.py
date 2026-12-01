@@ -63,6 +63,7 @@ regions .flow, .foot, .why; chains are named entry, other1.., exit):
 """
 import json
 import os
+import shutil
 import sys
 import time
 
@@ -1015,6 +1016,25 @@ def f_foot(c):
                                                                                 f.get("caught_by_entry"), f.get("sorted_by_ai"), f.get("kept_by_exit"))
 
 
+FOOT_WORDS, FOOT_TOL_PT = [INS + ".foot.words.%s" % n for n in ("why", "close", "apply")], 0.5
+
+
+def f_foot_whole(c):
+    """17 Nov 2026: the foot's button titles are drawn whole. main212's picture of a saved label read "Why her…" beside 108 points of free room. Each title
+    (`labels window:<main>`, the ids LabelInspectorFoot.wordsAx) needs no more width than its box."""
+    reset(c)
+    say(c, "%s.open.modify.%s" % (INS, BOARD))
+    settle(c)
+    main = next((f.get("id") for f in c.send("winframes").get("frames", []) if isinstance(f, dict) and str(f.get("id", "")).startswith("mac-main")), None)
+    if main is None:
+        return False, "no main window in winframes"
+    got = {x.get("ax"): x for x in (c.send("labels", "window:%s" % main).get("labels") or []) if isinstance(x, dict) and x.get("ax") in FOOT_WORDS and x.get("text") is not None}
+    missing = [a.rsplit(".", 1)[-1] for a in FOOT_WORDS if a not in got]
+    cut = ['"%s" needs %.1f pt, box %.1f pt' % (x["text"], x.get("need_w", 0), x.get("box_w", 0)) for x in got.values() if x.get("need_w", 0) > x.get("box_w", 0) + FOOT_TOL_PT]
+    return not missing and not cut, "titles read %d of %d%s; %s" % (len(got), len(FOOT_WORDS), (" (not read: %s)" % ", ".join(missing)) if missing else "",
+                                                                 ("cut: " + "; ".join(cut)) if cut else "whole: " + "; ".join('"%s" %.1f of %.1f pt' % (x["text"], x.get("need_w", 0), x.get("box_w", 0)) for x in got.values()))
+
+
 def f_switches(c):
     new_label(c, "Parity switches")
     seen = []
@@ -1061,7 +1081,7 @@ def drawn_at(c, ax):
 
 
 def f_rows_removable(c):
-    """Owner, 2026-11-12: "impossible to delete extra rules". Every text rule row of the Entry card draws its remove control at rest (it was opacity 0 until the
+    """Owner, 2026-11-12: [words not kept]. Every text rule row of the Entry card draws its remove control at rest (it was opacity 0 until the
     pointer was over the row), and removing a row takes it out of the edited rule set at once and out of the saved one at Create. Three rows are added, the
     controls are measured, the second and the third are removed by their own doors; the first row's value stays and is the only one saved."""
     new_label(c, uname("Parity removable"))
@@ -1136,7 +1156,7 @@ def f_field_condition(c):
 
 
 def f_rows_real_click(c):
-    """Owner, 13 Nov 07:32: "still cannot delete rules". A REAL pointer press and release on the drawn remove control (the `drag` verb from the control's measured
+    """Owner, 13 Nov 07:32: [words not kept]. A REAL pointer press and release on the drawn remove control (the `drag` verb from the control's measured
     frame to itself, never the socket door) removes a filled row, an empty row and the last row; each leaves the row gone, the filled one moves the header's change count, and
     after Create the removed rows do not come back (the old `readDraft` put two empty starter rows back whenever a saved label held none)."""
     new_label(c, uname("Parity real click"))
@@ -1360,6 +1380,22 @@ def f_ai_refusal_run(c):
             lid, evidence(c, core_path="label/%s/flow/ai_refusal" % lid, core_words=core_words, card_ai=card)))
     empty = c.rows(INS + ".empty")      # only while the label has no rule and no row: skipped otherwise
     said = (core_words is None or why == core_words) and (not empty or empty[0].get("words") == why)
+    # 17 Nov 2026 (SPEC A128): a refusal with a door is drawn as the missing-setup mark (LabelFlowCards.swift noteLine: the amber dot `geo.free.ai.mark`,
+    # the sentence in the warn colour, the amber button). The dot is measured BEFORE the door is clicked (the click opens Settings).
+    try:
+        mark = (c.send("measure", INS + ".geo.free.ai.mark") or {}).get("frame") or {}
+    except Unreadable as e:
+        mark = {"error": str(e)[:120]}
+    marked = not door or (mark.get("w", 0) > 0 and mark.get("h", 0) > 0)
+    shot_dir = os.environ.get("PAR_LABELS_SHOT_DIR")      # the lead's look at the card: one picture of the window as it stands, kept in this folder
+    if shot_dir and door:
+        try:
+            got = c.send("shot", "label-ai-card-mark") or {}
+            if got.get("path") and os.path.isfile(got["path"]):
+                os.makedirs(shot_dir, exist_ok=True)
+                shutil.copy(got["path"], os.path.join(shot_dir, "label-ai-card-mark.png"))
+        except (Unreadable, OSError):
+            pass
     if door and door.endswith(".decisions"):
         opened = hit(c, door)
         surface = c.uistate().get("surface")
@@ -1367,8 +1403,8 @@ def f_ai_refusal_run(c):
     else:
         fixed = bool(door) and door.endswith(".laya.download")
         opened, surface = fixed, "(download door named, not clicked)"
-    detail = "core says %r, the card says %r, the empty list %s, door %r: %s, surface %r" % (core_words, why, "says it" if empty else "is not shown", door, fixed, surface)
-    if said and fixed:
+    detail = "core says %r, the card says %r, the empty list %s, door %r: %s, surface %r; the mark's dot %r" % (core_words, why, "says it" if empty else "is not shown", door, fixed, surface, mark)
+    if said and fixed and marked:
         return True, detail
     return False, detail + evidence(c, core_words=core_words, card_refusal=why, empty_rows=empty, door=door, door_click_answered=opened, surface_after=surface)
 
@@ -1450,11 +1486,12 @@ def f_save(c):
 
 FLOW = [("flow-cards-in-order", f_cards, "cards-out-of-order"), ("flow-cards-in-order", f_cards, "cards-old-words"), ("flow-cards-in-order", f_cards, "entry-two-chains"),
         ("flow-foot-provenance", f_foot, "foot-counts-ai-as-held"), ("flow-foot-provenance", f_foot, "foot-old-words"),
+        ("flow-foot-buttons-whole", f_foot_whole, "foot-title-cut"), ("flow-foot-buttons-whole", f_foot_whole, "foot-title-unread"),
         ("flow-switches", f_switches, "switch-dead"), ("flow-exit-needs-fallback", f_exit_refusal, "exit-without-fallback-accepted"),
         ("flow-fact-states", f_facts, "fact-no-ignored"), ("flow-rows-and-chains", f_rows_chains, "other-chain-missing"),
         ("flow-ai-reads", f_reads, "last-tick-allowed"), ("flow-ai-reads", f_reads, "thread-alone-allowed"),
         ("flow-ai-thread-saved", f_thread_saved, "thread-tick-not-written"),
-        ("flow-ai-refusal-shown-and-opens-decisions", f_ai_refusal, "ai-refusal-hidden"), ("flow-ai-refusal-shown-and-opens-decisions", f_ai_refusal, "decisions-dead"), ("flow-fallback-picker", f_fallback, "fallback-ignored"),
+        ("flow-ai-refusal-shown-and-opens-decisions", f_ai_refusal, "ai-refusal-hidden"), ("flow-ai-refusal-shown-and-opens-decisions", f_ai_refusal, "decisions-dead"), ("flow-ai-refusal-shown-and-opens-decisions", f_ai_refusal, "ai-refusal-unmarked"), ("flow-fallback-picker", f_fallback, "fallback-ignored"),
         ("flow-every-rule-row-has-its-remove", f_rows_removable, "only-first-row-removable"),
         ("flow-rule-field-and-condition-menus", f_field_condition, "op-not-shown"),
         ("flow-real-click-removes-a-rule-row", f_rows_real_click, "click-misses-the-control"), ("flow-real-click-removes-a-rule-row", f_rows_real_click, "starter-rows-come-back"),
@@ -1528,6 +1565,18 @@ class FakeFlow:
                 self.chain_click(["entry", "rule", m.group(1), "remove"], "")
         elif verb == "fixture" and a[:1] == ("ai-set-aside",):
             self.aside = int(a[2])
+        elif verb == "winframes":
+            return {"frames": [{"id": "mac-main", "kind": "main"}]}
+        elif verb == "labels":      # the foot's button titles: each with the width it needs and its box
+            titles = [("why", "Why here?", 62.0), ("close", "Close", 36.5), ("apply", "Save", 31.0)]
+            if self.m == "foot-title-unread":
+                titles = titles[1:]
+            return {"labels": [{"ax": INS + ".foot.words." + n, "text": t, "need_w": w, "box_w": w - (9.0 if (self.m == "foot-title-cut" and n == "why") else 0.0), "need_h": 17.0, "box_h": 17.0}
+                               for n, t, w in titles]}
+        elif verb == "measure" and a[0] == INS + ".geo.free.ai.mark":      # the missing-setup dot of the AI card: drawn while the card has a refusal with a door
+            if self.m in ("ai-refusal-unmarked", "ai-refusal-hidden"):
+                raise Unreadable("no measurement at %s" % a[0])
+            return {"frame": {"x": 40, "y": 300, "w": 13, "h": 13}}
         elif verb == "measure":
             m = re.search(r"\.geo\.ctl\.entry\.r(\d+)\.remove$", a[0])
             if not m:

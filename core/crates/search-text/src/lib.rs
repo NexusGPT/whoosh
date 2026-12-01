@@ -20,6 +20,15 @@ pub mod source;
 
 pub use error::Error;
 pub use query::HitFacts;
+/// search-rank (unit T2.2): the lead's counting tool (examples/forms_count.rs); numbers only. The app never calls it.
+#[doc(hidden)]
+pub use query::forms_count;
+/// unit SR7b: the stage times of the last search (the engine's state path search/last/stages), and the test the second stage asks
+/// (the engine passes its generation check: a newer search started, stage 2 stops).
+pub use query::rank_score::{last_stages, with_live, Stages};
+/// unit SR7g: the small-word rule, for the comparison's line of the small words that score (examples/rank_compare.rs). The app never calls it.
+#[doc(hidden)]
+pub use query::small_words;
 
 use engine::{Engine, Watermarks};
 use std::path::{Path, PathBuf};
@@ -104,13 +113,13 @@ fn open_existing(folder: &Path, fields_schema: &tantivy::schema::Schema) -> Opti
 
 impl TextIndex {
     pub fn open(store: &Arc<Store>, folder: &Path) -> Result<TextIndex, Error> {
-        TextIndex::open_with(store, folder, limits::WRITER_HEAP_BYTES, limits::WRITER_THREADS, false)
+        TextIndex::open_with(store, folder, limits::WRITER_HEAP_BYTES, limits::WRITER_THREADS, None)
     }
 
     /// sync-full-r1: `open` with the writer's memory and threads of the caller's choosing (the real core's background indexer runs
-    /// one thread on a small heap, so the word index never weighs on the app). `background`: the worker thread runs at the OS's
-    /// background priority (macOS QOS_CLASS_BACKGROUND), so its commits never take CPU from the app's own threads.
-    pub fn open_with(store: &Arc<Store>, folder: &Path, heap_bytes: usize, threads: usize, background: bool) -> Result<TextIndex, Error> {
+    /// one thread on a small heap, so the word index never weighs on the app). `qos`: the macOS class the worker thread runs at
+    /// (the engine passes its indexer's class, indexer.rs INDEX_THREAD_QOS: below the app's own threads); None: the caller's class.
+    pub fn open_with(store: &Arc<Store>, folder: &Path, heap_bytes: usize, threads: usize, qos: Option<u32>) -> Result<TextIndex, Error> {
         let (schema, fields) = schema::build();
         let (index, marks, rebuilt) = match open_existing(folder, &schema) {
             Some((index, marks)) => (index, marks, false),
@@ -172,7 +181,7 @@ impl TextIndex {
         wake.raise(if rebuilt { WAKE_INSERT } else { WAKE_INSERT | WAKE_REPAIR });
         let worker = {
             let (shared, wake) = (shared.clone(), wake.clone());
-            std::thread::Builder::new().name("whoosh-text-index".into()).spawn(move || { if background { background_priority(); } work(engine, shared, wake) }).map_err(|e| Error::Io(e.to_string()))?
+            std::thread::Builder::new().name("whoosh-text-index".into()).spawn(move || { if let Some(class) = qos { thread_class(class); } work(engine, shared, wake) }).map_err(|e| Error::Io(e.to_string()))?
         };
         Ok(TextIndex { shared, wake, worker: Mutex::new(Some(worker)), store: store.clone(), subscription, folder: folder.to_path_buf(), rebuilt })
     }
@@ -198,6 +207,26 @@ impl TextIndex {
             source::hit_facts(&conn, id, with_text).ok().flatten()
         };
         query::run_ranked(&self.shared.index, &self.shared.fields, &self.shared.reader, text, limit, &facts_of)
+    }
+
+    /// search-rank (unit T2.3): `search_ranked` that hands its first `first_page` hits to `on_first` as soon as they are ranked and
+    /// read, before any evidence of the hits after them, when more hits are ranked than the page holds; then returns the whole list.
+    pub fn search_ranked_paged(&self, text: &str, limit: usize, first_page: usize, on_first: &mut dyn FnMut(&[SearchHit])) -> Result<Vec<SearchHit>, Error> {
+        let facts_of = |id: &str, with_text: bool| {
+            let conn = self.shared.snippets.lock().unwrap_or_else(|e| e.into_inner());
+            source::hit_facts(&conn, id, with_text).ok().flatten()
+        };
+        query::run_ranked_paged(&self.shared.index, &self.shared.fields, &self.shared.reader, text, limit, &facts_of, true, Some((first_page, on_first)))
+    }
+
+    /// near-words (unit T1): `search_ranked` with the near rule off, for the tests that compare the two and the bench. The app never calls it.
+    #[doc(hidden)]
+    pub fn search_ranked_without_near(&self, text: &str, limit: usize) -> Result<Vec<SearchHit>, Error> {
+        let facts_of = |id: &str, with_text: bool| {
+            let conn = self.shared.snippets.lock().unwrap_or_else(|e| e.into_inner());
+            source::hit_facts(&conn, id, with_text).ok().flatten()
+        };
+        query::run_ranked_near(&self.shared.index, &self.shared.fields, &self.shared.reader, text, limit, &facts_of, false)
     }
 
     /// Documents in the committed index.
@@ -237,6 +266,11 @@ impl TextIndex {
     /// sync-full-r1: ids given to `reindex` and not committed yet.
     pub fn pending(&self) -> usize {
         self.shared.pending.lock().unwrap_or_else(|e| e.into_inner()).len() + usize::from(self.shared.busy.load(Ordering::SeqCst))
+    }
+
+    /// Tests and diagnosis: a step of the worker is running now (`pending` counts it as one).
+    pub fn busy(&self) -> bool {
+        self.shared.busy.load(Ordering::SeqCst)
     }
 
     /// Ask the worker to compare the whole table with the index (the slow, exact path).
@@ -299,18 +333,17 @@ fn step(engine: &mut Engine, shared: &Shared, wake: &Wake, flags: u8) -> Result<
     Ok(())
 }
 
-/// sync-full-r1: the calling thread at QOS_CLASS_BACKGROUND (macOS); nothing elsewhere.
+/// The calling thread at the macOS class `class` (0x09 background, 0x11 utility); nothing elsewhere.
 #[cfg(target_os = "macos")]
-fn background_priority() {
+fn thread_class(class: u32) {
     extern "C" {
         fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
     }
-    const QOS_CLASS_BACKGROUND: u32 = 0x09;
     // SAFETY: sets the calling thread's own QoS class; no pointer is passed.
-    let _ = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0) };
+    let _ = unsafe { pthread_set_qos_class_self_np(class, 0) };
 }
 #[cfg(not(target_os = "macos"))]
-fn background_priority() {}
+fn thread_class(_class: u32) {}
 
 fn work(mut engine: Engine, shared: Arc<Shared>, wake: Arc<Wake>) {
     loop {

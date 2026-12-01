@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// The reader opens at the mail that holds the selected search result's passage and marks it (docs/SPEC.md A152, owner 2026-11-11: "it's subject+body+attachment
-// and they should be all related"; "+thread too btw"; card answer "P1 The passage on the row", whose drawing shows the reader opened at the passage, marked).
+// The reader opens at the mail that holds the selected search result's passage and marks it (docs/SPEC.md A152, owner 2026-11-11; card answer "P1 The passage on the row", whose drawing shows the reader opened at the passage, marked).
 // The mark is the drawing's `.pm` (docs/design/boards/search-r3-parts/designs.js). Run with WHOOSH_FIXTURE_CORE=1 like the neighbours.
 // Each test names, in its comment, the one-line broken copy that must turn it red. Nothing here was compiled or run by its author (the brief: the lead runs them).
 

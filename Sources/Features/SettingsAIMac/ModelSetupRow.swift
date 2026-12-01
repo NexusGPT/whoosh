@@ -8,7 +8,7 @@ enum ModelPhase: Equatable {
     case failed(line: String)
 }
 
-/// One model row, as the owner picked it ("W1 better"): the model's name and one grey line, then, when it is not there, an amber dot, ONE line that says
+/// One model row, as the owner picked it: the model's name and one grey line, then, when it is not there, an amber dot, ONE line that says
 /// what is missing and ONE button that fixes it in place (Download with its ↩ cap, or Retry); while it downloads the figures, a 4 pt bar and Cancel with
 /// its esc cap. Used by the Laya row (Decisions) and the search model row (AI and agents).
 /// The two places to swap when lane firststart-replies' `MissingSetupMark` is merged: `AmberDot` (the dot) and `AmberButton` (the button).

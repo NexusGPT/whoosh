@@ -22,14 +22,18 @@ pub const VIPS_KEY: &str = "\u{1}mailbox:vips";
 const VIP_SENDER: &str = "(EXISTS (SELECT 1 FROM vip v WHERE v.kind = 'address' AND v.value = lower(m.from_address)) \
     OR EXISTS (SELECT 1 FROM vip v WHERE v.kind = 'domain' AND lower(m.from_address) LIKE '%@' || v.value))";
 
-/// Unread rows of the VIPs view (VISIBLE rows from a VIP sender), from scratch, or those of one message when `message_id` is given.
-fn vips_unread(conn: &Connection, message_id: Option<&str>) -> Result<i64, StoreError> {
-    let sql = format!("SELECT count(*) FROM message m WHERE m.read = 0 AND {VIP_SENDER} AND {visible} AND (?1 IS NULL OR m.id = ?1)", visible = crate::read::VISIBLE);
-    Ok(conn.prepare_cached(&sql)?.query_row(params![message_id], |r| r.get::<_, i64>(0))?)
+/// Unread rows of the VIPs view (VISIBLE rows from a VIP sender), from scratch: the whole-table form, for `recount` only.
+fn vips_unread(conn: &Connection) -> Result<i64, StoreError> {
+    let sql = format!("SELECT count(*) FROM message m WHERE m.read = 0 AND {VIP_SENDER} AND {visible}", visible = crate::read::VISIBLE);
+    Ok(conn.prepare_cached(&sql)?.query_row([], |r| r.get::<_, i64>(0))?)
 }
 
-/// What one message adds to the VIPs unread figure right now (0 or 1).
-pub fn vips_contribution(conn: &Connection, message_id: &str) -> Result<i64, StoreError> { vips_unread(conn, Some(message_id)) }
+/// What one message adds to the VIPs unread figure right now (0 or 1). Its own statement reads the ONE row by its key (unit S1: the shared
+/// `(?1 IS NULL OR m.id = ?1)` form kept SQLite off the key, so every saved mail walked the whole table, twice; tests/vips_key_s1.rs).
+pub fn vips_contribution(conn: &Connection, message_id: &str) -> Result<i64, StoreError> {
+    let sql = format!("SELECT count(*) FROM message m WHERE m.id = ?1 AND m.read = 0 AND {VIP_SENDER} AND {visible}", visible = crate::read::VISIBLE);
+    Ok(conn.prepare_cached(&sql)?.query_row(params![message_id], |r| r.get::<_, i64>(0))?)
+}
 
 const WAITING: &str = "m.from_address NOT IN (SELECT address FROM account) \
     AND NOT EXISTS (SELECT 1 FROM message n WHERE n.thread_id = m.thread_id \
@@ -55,7 +59,7 @@ pub fn recount(conn: &Connection, primary: &str) -> Result<Tally, StoreError> {
         let (tab, unread, waiting) = row?;
         tally.insert(tab, (unread, waiting));
     }
-    tally.insert(VIPS_KEY.to_string(), (vips_unread(conn, None)?, 0));
+    tally.insert(VIPS_KEY.to_string(), (vips_unread(conn)?, 0));
     Ok(tally)
 }
 

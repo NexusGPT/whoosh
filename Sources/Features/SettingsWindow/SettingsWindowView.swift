@@ -197,8 +197,7 @@ struct SettingsKeys: View {
 #if os(macOS)
 import AppKit
 
-/// ⌘1 to ⌘0 select the panes by the PHYSICAL digit key (owner 2026-11-10: "cmd+1, cmd+2 doesnt work still on azerty (as it is
-/// cmd+&, cmd+é, etc.)"; SPEC A107). A button's `keyboardShortcut` matches the character the layout types, so ⌘& and ⌘é never
+/// ⌘1 to ⌘0 select the panes by the PHYSICAL digit key (owner 2026-11-10; SPEC A107). A button's `keyboardShortcut` matches the character the layout types, so ⌘& and ⌘é never
 /// matched ⌘1 and ⌘2. This local monitor reads the event through ChordKit.chord, the key-code path the main window uses (codes
 /// 18 to 29 are the digit row on every layout), and answers only for its own window.
 struct SettingsDigitKeys: NSViewRepresentable {

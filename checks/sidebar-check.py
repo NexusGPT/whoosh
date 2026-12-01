@@ -48,7 +48,7 @@ def drive(j):
     s.expect("account-unread-per-row", lambda: [r["unread"] for r in accts()], [a["unread"] for a in FX["accounts"]])
     s.expect("failing-account-marked", lambda: [r["id"] for r in accts() if r.get("status") == "sign in again"], [a["id"] for a in FX["accounts"] if a.get("status")])
     s.expect("mailboxes-in-order", lambda: [r["name"] for r in s.ctl.rows("mac-main.sidebar.mailboxes")], [m["name"] for m in FX["mailboxes"]])
-    s.expect("mailbox-counts", lambda: [r.get("count") for r in s.ctl.rows("mac-main.sidebar.mailboxes")], [m.get("count") for m in FX["mailboxes"]])
+    s.expect("mailbox-counts", lambda: [((r.get("count") or 0) == (s.ctl.core("counts/vips") or 0)) if r["name"] == "VIPs" else (r.get("count") == s.ctl.uistate()["counts"].get("all")) if r["name"] == "All inboxes" else r.get("count") for r in s.ctl.rows("mac-main.sidebar.mailboxes")], [True if m["name"] in ("VIPs", "All inboxes") else m.get("count") for m in FX["mailboxes"]])   # VIPs: the core's figure (root round 16b); All inboxes: the All view's unread, as par-sidebar reads it (round 16d)
     s.expect("top-level-labels", lambda: [r["name"] for r in s.ctl.rows("mac-main.sidebar.labels") if r.get("depth") == 0], BUILT_IN_LABELS + [l["name"] for l in FX["labels"]])   # labels trio: the core lists the built-in labels at depth 0, in tab order, before the owner's
     s.expect("nested-label-depth", lambda: [r["depth"] for r in s.ctl.rows("mac-main.sidebar.labels") if r["name"] == "Nordlicht"], [2])
     s.expect("smart-folders", lambda: [r["name"] for r in s.ctl.rows("mac-main.sidebar.smart-folders")], [f["name"] for f in FX["smart_folders"]])

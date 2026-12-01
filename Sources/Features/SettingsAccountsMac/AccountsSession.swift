@@ -262,13 +262,9 @@ final class AccountsSession {
             reload()
             return ok
         }
-        SignInController.shared.setAddress(e.address)
-        let provider: SignInProvider? = switch SignInController.provider(forAddress: e.address) {
-            case .microsoft: .microsoft
-            case .fastmail: .fastmail
-            case .google: .google
-            default: nil }
-        guard let provider else { model.surface = "mac-welcome-accounts"; return true }
-        return SignInController.shared.beginMailSignIn(provider, model: model)
+        // A208 (grant of 19 Nov 16:35): by the account's STORED provider, never its address's domain (SignInController.signInAgain(accountId:)):
+        // a Microsoft account signs in again through the core's own sign-in; nil (a password account) opens the accounts step, as before
+        guard let started = SignInController.shared.signInAgain(accountId: e.id, model: model) else { model.surface = "mac-welcome-accounts"; return true }
+        return started
     }
 }

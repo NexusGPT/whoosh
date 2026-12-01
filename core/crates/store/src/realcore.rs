@@ -176,6 +176,9 @@ impl Store {
             ctx.tx.execute("DELETE FROM outbox_entry WHERE json_extract(draft_json, '$.draft.from_account_id') = ?1", params![id])?;
             ctx.tx.execute("DELETE FROM draft WHERE from_account_id = ?1", params![id])?;
             ctx.tx.execute("DELETE FROM pending_action WHERE account_id = ?1", params![id])?;
+            // unit S1 (migration 0034): `sent_recipient` is emptied before the account's mail goes, so the delete trigger reads no mail per
+            // deleted sent mail; the account row's delete trigger below rebuilds it once from the mail left
+            ctx.tx.execute("DELETE FROM sent_recipient", [])?;
             ctx.tx.execute("DELETE FROM message WHERE account_id = ?1", params![id])?;
             ctx.tx.execute("DELETE FROM thread WHERE account_id = ?1", params![id])?;
             // the account row last: its foreign keys take the rest (sync state, folder positions, icon file, locations, notification setting, junk
@@ -326,22 +329,48 @@ impl Store {
         Ok(self.set_bodies(vec![kept])? == 1)
     }
 
-    /// body-r1: several kept bodies in ONE transaction (the background prefetch stores a batch at a time, so the list and the
+    /// body-r1: several kept bodies, announced once per batch (the background prefetch stores a batch at a time, so the list and the
     /// counts are announced once per batch, not once per body). Reads `message_id`, `body_text`, `body_html`, `trackers_blocked`
     /// and `preview` of each; the location fields are ignored. Answers how many rows were written.
+    /// Unit S5.3 (the owner's phone: one batch held the writer 2,222 and 2,377 ms): the batch is written in SLICES, each a transaction
+    /// that ends when WRITE_SLICE_MS are spent (at least one body each), so another write waits at most one slice; ONE announcement at
+    /// the batch's end. A failing slice keeps the slices committed before it (they are announced) and answers its error.
     pub fn set_bodies(&self, bodies: Vec<BodyParts>) -> Result<u32, StoreError> {
         if bodies.is_empty() { return Ok(0); }
-        self.write(move |ctx| {
-            let mut st = ctx.tx.prepare_cached("UPDATE message SET body_text = ?2, body_html = ?3, trackers_blocked = ?4, preview = ?5 WHERE id = ?1")?;
-            let mut n = 0u32;
-            for b in bodies {
-                let one = st.execute(params![b.message_id, b.body_text.unwrap_or_default(), b.body_html, b.trackers_blocked as i64, b.preview])?;
-                // delta 26: the prepared form goes with the body it was made from (a body kept without one drops a stale one)
-                if one == 1 { keep_prepared(ctx.tx, &b.message_id, b.prepared.as_deref())?; }
-                n += one as u32;
+        let slice = std::time::Duration::from_millis(contracts::constants::WRITE_SLICE_MS);
+        let mut left = bodies;
+        let mut n = 0u32;
+        let outcome = loop {
+            let batch = std::mem::take(&mut left);
+            let part = self.write_held(move |ctx| {
+                let start = std::time::Instant::now();
+                let mut st = ctx.tx.prepare_cached("UPDATE message SET body_text = ?2, body_html = ?3, trackers_blocked = ?4, preview = ?5 WHERE id = ?1")?;
+                let mut written = 0u32;
+                let mut rest: Vec<BodyParts> = Vec::new();
+                let mut it = batch.into_iter();
+                while let Some(b) = it.next() {
+                    let one = st.execute(params![b.message_id, b.body_text.unwrap_or_default(), b.body_html, b.trackers_blocked as i64, b.preview])?;
+                    // delta 26: the prepared form goes with the body it was made from (a body kept without one drops a stale one)
+                    if one == 1 { keep_prepared(ctx.tx, &b.message_id, b.prepared.as_deref())?; }
+                    written += one as u32;
+                    if start.elapsed() >= slice {
+                        rest.extend(it.by_ref());
+                        break;
+                    }
+                }
+                Ok((written, rest))
+            });
+            match part {
+                Ok((written, rest)) => {
+                    n += written;
+                    if rest.is_empty() { break Ok(n); }
+                    left = rest;
+                }
+                Err(e) => break Err(e),
             }
-            Ok(n)
-        })
+        };
+        self.publish_held()?;
+        outcome
     }
 
     /// junk-r3: of `addresses`, the ones the owner has written to from this account: a stored message FROM the account's own address
@@ -588,13 +617,19 @@ impl Store {
     /// Of one folder, up to `limit` messages whose body is stored but whose engine record is missing (kept before the engine was wired) or
     /// was stopped by the time limit, newest first, as (IMAP UID, message id): what the prefetch re-makes (owner's picture 210, 13 Nov 2026).
     /// Rows without a UID are never listed.
+    /// Unit S4.3 (24 Nov 2026; the owner's iPhone: up to 747 ms): the same answers, read from indexes (migration 0035). The folder's
+    /// mail with a UID and a body from `message_bodied` alone; "no record" by the record's key alone; "stopped by the time limit" from
+    /// `message_prepared_time_limit`, which holds only those records, so no record's text is read unless it holds the words. The old
+    /// form, `LEFT JOIN message_prepared ... (p.message_id IS NULL OR instr(p.prepared, ...) > 0)`, read every record of the folder.
     pub fn prepared_missing(&self, account_id: &str, folder: &str, limit: usize) -> Result<Vec<(u32, String)>, StoreError> {
         let (a, f) = (account_id.to_string(), folder.to_string());
         self.read(move |c| {
             let mut st = c.prepare_cached(
-                "SELECT m.remote_id, m.id FROM message m LEFT JOIN message_prepared p ON p.message_id = m.id \
+                "SELECT m.remote_id, m.id FROM message m \
                  WHERE m.account_id = ?1 AND m.folder = ?2 AND m.remote_id IS NOT NULL AND (m.body_text IS NOT NULL OR m.body_html IS NOT NULL) \
-                   AND (p.message_id IS NULL OR instr(p.prepared, 'time limit reached') > 0) \
+                   AND (NOT EXISTS (SELECT 1 FROM message_prepared p WHERE p.message_id = m.id) \
+                        OR EXISTS (SELECT 1 FROM message_prepared t INDEXED BY message_prepared_time_limit \
+                                   WHERE t.message_id = m.id AND instr(t.prepared, 'time limit reached') > 0)) \
                  ORDER BY m.received_at_ms DESC, m.id LIMIT ?3")?;
             let rows = st.query_map(params![a, f, limit as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
             let mut out = Vec::new();
@@ -783,26 +818,54 @@ impl Store {
 impl Store {
     /// For each row of the account's Archive `folder` that is the server's copy of a message the owner archived (INBOX, archived, no place
     /// recorded; the same thread, date, sender and subject), records the copy as that message's server place. Returns how many were linked.
+    /// Unit S5.3 (the owner's phone: this write held the writer 1,466 ms): the pairs are found by a READ (the same statement, on the
+    /// caller's reader), then their places are written in SLICES of WRITE_SLICE_MS, announced once at the end. A pair read before a
+    /// write that came in between is written as the single transaction would have written it (`place_record` replaces a place).
     pub fn link_archived_copies(&self, account_id: &str, folder: &str, uid_validity: u32) -> Result<usize, StoreError> {
         let (a, f) = (account_id.to_string(), folder.to_string());
-        self.write(move |ctx| {
-            let pairs: Vec<(String, i64)> = {
-                let mut st = ctx.tx.prepare(
-                    "SELECT o.id, CAST(c.remote_id AS INTEGER) FROM message c JOIN message o \
-                       ON o.account_id = c.account_id AND o.folder = ?3 AND o.archived = 1 AND o.id <> c.id \
-                      AND o.thread_id = c.thread_id AND o.received_at_ms = c.received_at_ms AND o.from_address = c.from_address AND o.subject = c.subject \
-                     WHERE c.account_id = ?1 AND c.folder = ?2 AND c.remote_id IS NOT NULL \
-                       AND NOT EXISTS (SELECT 1 FROM message_location l WHERE l.message_id = o.id) \
-                       AND NOT EXISTS (SELECT 1 FROM message_location l WHERE l.account_id = c.account_id AND l.folder = c.folder AND l.uid = CAST(c.remote_id AS INTEGER))")?;
-                let rows = st.query_map(params![a, f, crate::INBOX_FOLDER], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
-                rows.collect::<Result<Vec<_>, _>>()?
-            };
-            let mut n = 0;
-            for (id, uid) in pairs {
-                if uid > 0 && ctx.place_record(&id, &a, &f, uid_validity, uid as u32)? { n += 1; }
+        let pairs: Vec<(String, i64)> = self.read(|c| {
+            let mut st = c.prepare(
+                "SELECT o.id, CAST(c.remote_id AS INTEGER) FROM message c JOIN message o \
+                   ON o.account_id = c.account_id AND o.folder = ?3 AND o.archived = 1 AND o.id <> c.id \
+                  AND o.thread_id = c.thread_id AND o.received_at_ms = c.received_at_ms AND o.from_address = c.from_address AND o.subject = c.subject \
+                 WHERE c.account_id = ?1 AND c.folder = ?2 AND c.remote_id IS NOT NULL \
+                   AND NOT EXISTS (SELECT 1 FROM message_location l WHERE l.message_id = o.id) \
+                   AND NOT EXISTS (SELECT 1 FROM message_location l WHERE l.account_id = c.account_id AND l.folder = c.folder AND l.uid = CAST(c.remote_id AS INTEGER))")?;
+            let rows = st.query_map(params![a, f, crate::INBOX_FOLDER], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        })?;
+        if pairs.is_empty() { return Ok(0); }
+        let slice = std::time::Duration::from_millis(contracts::constants::WRITE_SLICE_MS);
+        let mut left = pairs;
+        let mut n = 0usize;
+        let outcome = loop {
+            let batch = std::mem::take(&mut left);
+            let (a, f) = (a.clone(), f.clone());
+            let part = self.write_held(move |ctx| {
+                let start = std::time::Instant::now();
+                let mut linked = 0usize;
+                let mut rest: Vec<(String, i64)> = Vec::new();
+                let mut it = batch.into_iter();
+                while let Some((id, uid)) = it.next() {
+                    if uid > 0 && ctx.place_record(&id, &a, &f, uid_validity, uid as u32)? { linked += 1; }
+                    if start.elapsed() >= slice {
+                        rest.extend(it.by_ref());
+                        break;
+                    }
+                }
+                Ok((linked, rest))
+            });
+            match part {
+                Ok((linked, rest)) => {
+                    n += linked;
+                    if rest.is_empty() { break Ok(n); }
+                    left = rest;
+                }
+                Err(e) => break Err(e),
             }
-            Ok(n)
-        })
+        };
+        self.publish_held()?;
+        outcome
     }
 }
 
@@ -964,10 +1027,11 @@ impl Store {
     }
 
     /// One attachment of a stored message, with where its bytes live on this Mac, and the message's server place (folder, UID) to fetch it
-    /// from when they do not. None when the message holds no such attachment.
+    /// from when they do not. None when the message holds no such attachment. Unit A2 (ruling A2.5): `local_path` names the file under the
+    /// CURRENT data folder, as `attachments` and `attachment_source` hand it out (`attachment_file`).
     pub fn stored_attachment(&self, message_id: &str, attachment_id: &str) -> Result<Option<(contracts::AttachmentFile, String, Option<String>, String)>, StoreError> {
         let (m, a) = (message_id.to_string(), attachment_id.to_string());
-        self.read(move |c| {
+        let row = self.read(move |c| {
             Ok(c.query_row(
                 "SELECT a.id, a.file_name, a.mime_type, a.size_bytes, a.local_path, m.folder, m.remote_id, m.account_id, a.inline OR coalesce(json_extract(CASE WHEN json_valid(a.remote_id) THEN a.remote_id END, '$.inline'), 0), coalesce(a.content_id, json_extract(CASE WHEN json_valid(a.remote_id) THEN a.remote_id END, '$.cid')) FROM attachment a JOIN message m ON m.id = a.message_id \
                  WHERE a.message_id = ?1 AND a.id = ?2",
@@ -977,7 +1041,8 @@ impl Store {
                     r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?,
                 )),
             ).optional()?)
-        })
+        })?;
+        Ok(row.map(|(mut f, folder, uid, account)| { f.local_path = f.local_path.take().and_then(|p| self.attachment_file(&p)); (f, folder, uid, account) }))
     }
 
     /// The sent copy's files (engine-act-r6 round 2): one `attachment` row per file the message carried, as a synced message has them.
@@ -1308,10 +1373,11 @@ impl Store {
         })?
     }
 
-    /// Where one attachment's bytes come from; None for an unknown id. `uid` is the IMAP UID the message was synced under.
+    /// Where one attachment's bytes come from; None for an unknown id. `uid` is the IMAP UID the message was synced under. Unit A2:
+    /// `local_path` names the file under the CURRENT data folder, or is None when it is on no path of this device (`attachment_file`).
     pub fn attachment_source(&self, attachment_id: &str) -> Result<Option<AttachmentSource>, StoreError> {
         let id = attachment_id.to_string();
-        self.read(move |c| {
+        let src = self.read(move |c| {
             Ok(c.query_row(
                 "SELECT a.id, a.message_id, m.account_id, m.folder, m.remote_id, coalesce(a.part_path, json_extract(CASE WHEN json_valid(a.remote_id) THEN a.remote_id END, '$.part'), ''), coalesce(a.transfer_encoding, json_extract(CASE WHEN json_valid(a.remote_id) THEN a.remote_id END, '$.enc'), 'none'), \
                         a.file_name, a.size_bytes, a.local_path \
@@ -1322,7 +1388,8 @@ impl Store {
                     part: r.get(5)?, encoding: r.get(6)?, file_name: r.get(7)?, size_bytes: r.get::<_, i64>(8)?.max(0) as u64, local_path: r.get(9)?,
                 }),
             ).optional()?)
-        })
+        })?;
+        Ok(src.map(|mut s| { s.local_path = s.local_path.take().and_then(|p| self.attachment_file(&p)); s }))
     }
 
     /// Records where an attachment's file is now on this Mac (None: no longer there). Announced like any row change (a gallery redraws).
@@ -1445,7 +1512,7 @@ impl Store {
     }
 }
 
-// attach-engine (the owner's "it should store locally"): the excerpts of the reply sources other than mail, kept in `source_chunk` (0016) with each item's
+// attach-engine (the owner's words): the excerpts of the reply sources other than mail, kept in `source_chunk` (0016) with each item's
 // stamp in `source_item` (0020). The key of a source is the contract's `reply_source_key` (`local` or `calendar`, U+001F, its parts); an item's key is the
 // file's path inside its folder, or the event's "<id>@<start ms>". An item is replaced WHOLE (its rows and its stamp in one transaction), so a reader never
 // sees half of a file.

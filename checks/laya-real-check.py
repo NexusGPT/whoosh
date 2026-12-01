@@ -22,7 +22,7 @@ What it does (the pass-line file says why each number is what it is):
    ready; then the account through its sheet, the 16 messages on the All view, the arrival's own judging until no Needs Reply mail waits
    for the AI; Needs Reply's description typed and saved; what the core says a re-run would do (flow/ai_refusal, rerun/candidates,
    rerun/preview); Re-run; the footprint and resident size of the copy sampled from before the first mail, the re-run's progress read per
-   step; the filing of each message read; the copy's network connections listed with lsof. A step the app does not take is NOT JUDGED
+   step; the filing of each message read; the copy's network connections listed with netstat (sockets_text). A step the app does not take is NOT JUDGED
    with what the app answered (`step_cases`), and every message's line then names that step.
 5. One line per message: `PASS laya <id> decided_by=<who> <ms> ms rss <MB> MB` (or FAIL, with why), then a totals line.
 The memory sampling and the copy's pids are laya-sanity's own (`app_footprint_mb`, `app_pids`, `ledger_number`).
@@ -163,9 +163,42 @@ def served_paths(log_text):
     return out
 
 
-def remote_addresses(lsof_text):
-    """The remote ends of the connections `lsof -i -n -P` lists (`a:b->c:d (ESTABLISHED)`): ['c:d', ...]."""
-    return [m.group(1) for m in re.finditer(r"->(\S+)", lsof_text)]
+def sockets_text(pids, timeout=15):
+    """The TCP and UDP sockets of process id(s) `pids`, read from OUTSIDE them with `netstat -anv` (no root, no name lookup, no lsof): one line per socket, in the
+    shape the readers below parse: `<proc> <pid> u IPv4|IPv6 TCP|UDP <local>-><remote> (<STATE>)` (`<local>` alone for a socket with no peer; IPv6 as `[addr]:port`).
+    `netstat -v` cuts a long IPv6 address to its first 16 characters (`2a00:1450:400e:8`; `-W` does not widen it on this macOS): such a host is never `::1`, so it still reads as off this Mac."""
+    want = {int(p) for p in ([pids] if isinstance(pids, int) else pids)}
+
+    def run(*args):
+        r = subprocess.run(["netstat", "-an"] + list(args), capture_output=True, text=True, timeout=timeout)
+        if r.returncode != 0:
+            raise OSError("netstat %s exited %d: %s" % (" ".join(args), r.returncode, " ".join(r.stderr.split())[:160]))
+        return r.stdout
+
+    def split(a):
+        h, _, p = a.rpartition(".")
+        return h, p
+
+    row = re.compile(r"^(tcp\d*|udp\d*)\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s+(?:([A-Z][A-Z_0-9]*)\s+)?\d+\s+\d+\s+\d+\s+\d+\s+(.*?):(\d+)\s+[0-9a-f]{5}\s")
+    mine = []
+    for proto in ("tcp", "udp"):
+        for line in run("-v", "-p", proto).splitlines():
+            m = row.match(line)
+            if m and int(m.group(6)) in want:
+                mine.append(m)
+    out = []
+    for m in mine:
+        kind, loc, rem, state, name, pid = m.groups()
+        (lh, lp), (rh, rp) = split(loc), split(rem)
+        fmt = lambda h, p: ("[%s]:%s" % (h, p)) if ":" in h else "%s:%s" % (h, p)
+        peer = "" if rh == "*" else "->" + fmt(rh, rp)
+        out.append("%s %s u %s %s %s%s%s\n" % (name.replace(" ", "_"), pid, "IPv4" if kind in ("tcp4", "udp4") else "IPv6", kind[:3].upper(), fmt(lh, lp), peer, " (%s)" % state if state else ""))
+    return "".join(out)
+
+
+def remote_addresses(net_text):
+    """The remote ends of the connections `sockets_text` lists (lsof's line shape) (`a:b->c:d (ESTABLISHED)`): ['c:d', ...]."""
+    return [m.group(1) for m in re.finditer(r"->(\S+)", net_text)]
 
 
 def loopback(addr):
@@ -358,8 +391,11 @@ def inner(c=None, run=None, sampler=None, waits=None):
             why["lines"] = {"unreadable": "the filed mail %s is not in the served list (%r)" % (mid, served if not isinstance(served, list) else len(served))}
         answer["why"] = why
     pids = LS.app_pids(run) if run else []
-    r = subprocess.run(["lsof", "-a", "-p", ",".join(str(p) for p in pids), "-i", "-n", "-P"], capture_output=True, text=True) if pids else None
-    answer["lsof"] = {"pids": pids, "exit": r.returncode if r else None, "text": (r.stdout + r.stderr) if r else ""}
+    try:
+        sock, code = (sockets_text(pids), 0) if pids else (None, None)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        sock, code = "netstat: %s" % e, 1
+    answer["netsock"] = {"pids": pids, "exit": code, "text": sock or ""}
     print("ANSWER " + json.dumps(answer))
     return 0
 
@@ -475,11 +511,11 @@ def judge(answer, pl, b, served, fixture_ids):
     bad_paths = [p for _, p, _ in served if p not in allowed]
     results.append(("the-server-answered-only-the-five-laya-files", None if not served else not bad_paths,
                     "%d requests, outside %s: %r" % (len(served), "the %d files of %s" % (len(allowed), chosen) if chosen else "the five", bad_paths)))
-    lsof = answer.get("lsof") or {}
-    remote = remote_addresses(lsof.get("text") or "")
+    net = answer.get("netsock") or {}
+    remote = remote_addresses(net.get("text") or "")
     outside = [a for a in remote if not loopback(a)]
-    results.append(("the-copy-reaches-no-address-outside-this-mac", None if not lsof.get("pids") else not outside,
-                    "remote ends %r (outside: %r), lsof exit %r" % (sorted(set(remote)), outside, lsof.get("exit"))))
+    results.append(("the-copy-reaches-no-address-outside-this-mac", None if not net.get("pids") else not outside,
+                    "remote ends %r (outside: %r), netstat exit %r" % (sorted(set(remote)), outside, net.get("exit"))))
     in_box = sorted(fid for fid, f in filings.items() if isinstance(f, dict) and f.get("place") == LABEL)
     failed = sum(1 for _, ok, _ in results if ok is False)
     unjudged = sum(1 for _, ok, _ in results if ok is None)
@@ -594,7 +630,7 @@ def engine_rows(chosen="local", refusal=""):
             for e in ("local", "jev", "off")]
 
 
-def stand_in_answer(fixture_ids, pl, in_box=None, by="laya", progress=None, mb=1100, rss=1150, start=180, lsof="", ids=True):
+def stand_in_answer(fixture_ids, pl, in_box=None, by="laya", progress=None, mb=1100, rss=1150, start=180, netsock="", ids=True):
     in_box = set(pl["must-land"]) if in_box is None else set(in_box)
     filings = {f: {"decided_by": by if f in in_box else "default", "place": LABEL if f in in_box else "primary", "ai": "answered"} for f in fixture_ids}
     return {"engine": engine_rows(), "engine_after_ready": engine_rows(), "laya": {"state": "ready", "seconds": 40.0}, "meaning": pl["description"],
@@ -603,7 +639,7 @@ def stand_in_answer(fixture_ids, pl, in_box=None, by="laya", progress=None, mb=1
             "rerun_click": {"ok": True}, "rerun": {"state": "done", "done": 16, "total": 16}, "ids": {f: "m-" + f for f in fixture_ids} if ids else {},
             "progress": progress if progress is not None else [{"t": 3.0, "done": 10}, {"t": 4.5, "done": 16}],
             "samples": [{"t": 0, "mb": start, "rss": start + 20}, {"t": 1, "mb": mb, "rss": rss}, {"t": 2, "mb": mb - 50, "rss": rss - 40}],
-            "filings": filings, "lsof": {"pids": [11], "exit": 0, "text": lsof or "Whoosh 11 u 5u IPv4 TCP 127.0.0.1:50001->127.0.0.1:61000 (ESTABLISHED)\n"},
+            "filings": filings, "netsock": {"pids": [11], "exit": 0, "text": netsock or "Whoosh 11 u 5u IPv4 TCP 127.0.0.1:50001->127.0.0.1:61000 (ESTABLISHED)\n"},
             "errors": []}
 
 
@@ -721,7 +757,7 @@ def selftest():
         "a peak over RSS_MODEL_MAX_MB": (stand_in_answer(ids, pl, mb=2300, rss=2350), "laya/msg-01"),
         "a resident size over it alone": (stand_in_answer(ids, pl, mb=1500, rss=2250), "laya/msg-01"),
         "a growth over LAYA_GROWTH_MAX_MB": (stand_in_answer(ids, pl, mb=1700, rss=1800, start=200), "footprint-growth-under-LAYA_GROWTH_MAX_MB"),
-        "a connection outside this Mac": (stand_in_answer(ids, pl, lsof="Whoosh 11 u 5u IPv4 TCP 192.168.1.4:50001->17.253.144.10:443 (ESTABLISHED)\n"),
+        "a connection outside this Mac": (stand_in_answer(ids, pl, netsock="Whoosh 11 u 5u IPv4 TCP 192.168.1.4:50001->17.253.144.10:443 (ESTABLISHED)\n"),
                                           "the-copy-reaches-no-address-outside-this-mac"),
     }
     caught = {n: want in fails(a) for n, (a, want) in broken.items()}
@@ -796,7 +832,7 @@ def selftest():
                 h.write("stand-in %s\n" % f)
         p, port = serve(os.path.join(scratch, "w"), os.path.join(scratch, "server.log"))
         got = urllib.request.urlopen("http://127.0.0.1:%d/%s" % (port, LAYA_FILES[1]), timeout=5).read()
-        listen = subprocess.run(["lsof", "-a", "-p", str(p.pid), "-iTCP", "-sTCP:LISTEN", "-n", "-P"], capture_output=True, text=True).stdout
+        listen = "".join(l + "\n" for l in sockets_text(p.pid).splitlines() if "TCP" in l and "(LISTEN)" in l)
         code = stop(p)
         gone = subprocess.run(["ps", "-p", str(p.pid)], capture_output=True, text=True).returncode != 0
         log = open(os.path.join(scratch, "server.log"), encoding="utf-8").read()

@@ -2,8 +2,7 @@ import Foundation
 import Observation
 import CoreGraphics
 
-/// Every long text of the Replies pages, edited by ONE component (RepliesTextEditor), always live (owner A124: "not at all like nexus which
-/// is like notion"). The key names the text; what it saves to is the store's (RepliesEditorSaves.swift).
+/// Every long text of the Replies pages, edited by ONE component (RepliesTextEditor), always live (owner A124). The key names the text; what it saves to is the store's (RepliesEditorSaves.swift).
 struct RepliesEditorKey: Hashable, Sendable {
     let raw: String
     static let prompt = RepliesEditorKey(raw: "prompt")

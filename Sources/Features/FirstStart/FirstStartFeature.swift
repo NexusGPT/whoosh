@@ -13,7 +13,7 @@ public enum FirstStartFeature: FeatureModule {
     public static func hasFocus(_ app: AppModel) -> Bool { m.active && app.surface == "mac-main" }
 
     public static func view(for slot: SurfaceSlot) -> AnyView? {
-        slot == .macOverlay ? AnyView(FirstStartOverlayHost()) : nil
+        slot == .macOverlay && FirstStartModel.runsHere ? AnyView(FirstStartOverlayHost()) : nil   // never on the phone (round 7)
     }
 
     /// The keys the flow owns. Enter, Esc and ⌘[ are its buttons; J K E H are the step-3 try-it; every other key that would act on the
@@ -21,6 +21,7 @@ public enum FirstStartFeature: FeatureModule {
     static let swallowed = ["C", "/", "Z", "U", "R", "A", "F", "S", "L", "G", "I", "⌘K", "⌘N", "Down", "Up", "Tab", "Shift+Tab"]
 
     public static func keyBindings() -> [String: (AppModel) -> Bool] {
+        guard FirstStartModel.runsHere else { return [:] }   // the phone: no key of the flow, none swallowed (round 7)
         var out: [String: (AppModel) -> Bool] = [
             "Enter": { _ in enter() },
             "Escape": { _ in m.active && m.skip() },
@@ -39,9 +40,10 @@ public enum FirstStartFeature: FeatureModule {
         return m.next()
     }
 
-    public static func typeText(_ text: String, _ app: AppModel) -> Bool { m.tryType(text) }
+    public static func typeText(_ text: String, _ app: AppModel) -> Bool { FirstStartModel.runsHere && m.tryType(text) }
 
     public static func rowSources() -> [String: (AppModel) throws -> [ControlRow]] { FirstStartRows.sources() }
-    public static func clickTargets() -> [String: (AppModel) -> Bool] { FirstStartRows.clicks() }
-    public static func paletteCommands() -> [(title: String, key: String)] { [(title: FirstStartWords.paletteKey, key: "")] }
+    /// The phone: none of the flow's own clicks, but the AI setup's (`ai-setup.*`, the preview states the phone checks set) keep their one registration (round 10).
+    public static func clickTargets() -> [String: (AppModel) -> Bool] { FirstStartModel.runsHere ? FirstStartRows.clicks() : AISetupRows.clickTargets() }
+    public static func paletteCommands() -> [(title: String, key: String)] { FirstStartModel.runsHere ? [(title: FirstStartWords.paletteKey, key: "")] : [] }
 }

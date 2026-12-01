@@ -3,7 +3,7 @@ import SwiftUI
 /// The lift material: what is still yours to change (the reply box, a reply in its undo window, a draft,
 /// a failed send) floats as one frosted slab; what is on the record is flat. Native Glass family, no new
 /// colour family. Board: docs/design/boards/thread-cards-r2/cards-s3/index.html `--lift` `--liftsh`
-/// `.mine` `.qr` `.pop`; owner pick "Lifted until it lands", 2026-11-08 00:35. Geometry from docs/CONSTANTS.md.
+/// `.mine` `.qr` `.pop`; owner pick, 2026-11-08 00:35. Geometry from docs/CONSTANTS.md.
 public extension WhooshGlass {
     enum Lift {
         /// `--lift` the frost tint over the blurred backdrop.

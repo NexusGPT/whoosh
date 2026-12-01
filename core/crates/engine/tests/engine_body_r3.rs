@@ -73,6 +73,7 @@ impl Rig {
         srv.put(8, fx.clone());
         let dir = tempfile::tempdir().unwrap();
         std::env::set_var("WHOOSH_ATTACH_AUTO_FETCH", "off"); // this file proves the fetch ON A CLICK: the automatic fetch (attachment_auto.rs) is off here
+        std::env::set_var("WHOOSH_FILES_KEEP", "off"); // unit F3.1: and the background keeps no file of its own here (engine_files_kept.rs proves that keep)
         let core = RustCore::open_production(dir.path().to_str().unwrap(), true).expect("the rig core opens");
         let store = core.store();
         let account = store.add_account(USER, "Owner", MailProvider::Microsoft, "svc\u{1f}acct", false, config(), 1).unwrap();
@@ -200,6 +201,7 @@ fn a_deleted_message_leaves_no_row_and_no_file() {
     let Rig { dir, core, .. } = r;
     drop(core);
     std::env::set_var("WHOOSH_ATTACH_AUTO_FETCH", "off"); // this file proves the fetch ON A CLICK: the automatic fetch (attachment_auto.rs) is off here
+    std::env::set_var("WHOOSH_FILES_KEEP", "off"); // unit F3.1: and the background keeps no file of its own here (engine_files_kept.rs proves that keep)
     let core = RustCore::open_production(dir.path().to_str().unwrap(), true).expect("the rig core opens again");
     wait_until("the sweep removed the orphan files", || !folder.exists());
     drop(core);
@@ -225,6 +227,7 @@ fn mail_stored_before_is_read_again_once_for_its_file_rows() {
     };
     let fetched = |srv: &Server| srv.fetches().len();
     std::env::set_var("WHOOSH_ATTACH_AUTO_FETCH", "off"); // this file proves the fetch ON A CLICK: the automatic fetch (attachment_auto.rs) is off here
+    std::env::set_var("WHOOSH_FILES_KEEP", "off"); // unit F3.1: and the background keeps no file of its own here (engine_files_kept.rs proves that keep)
     let core = RustCore::open_production(dir.path().to_str().unwrap(), true).expect("the rig core opens");
     core.set_body_source(&account, Arc::new(server::adapter(&srv, imap_fakes::limits())));
     let id7 = format!("{account}:INBOX:1:7");
@@ -244,6 +247,7 @@ fn mail_stored_before_is_read_again_once_for_its_file_rows() {
         store.write(|ctx| { ctx.tx.execute("DELETE FROM attachment", [])?; Ok(()) }).unwrap();
     }
     std::env::set_var("WHOOSH_ATTACH_AUTO_FETCH", "off"); // this file proves the fetch ON A CLICK: the automatic fetch (attachment_auto.rs) is off here
+    std::env::set_var("WHOOSH_FILES_KEEP", "off"); // unit F3.1: and the background keeps no file of its own here (engine_files_kept.rs proves that keep)
     let core = RustCore::open_production(dir.path().to_str().unwrap(), true).expect("the rig core opens again");
     core.set_body_source(&account, Arc::new(server::adapter(&srv, imap_fakes::limits())));
     std::thread::sleep(Duration::from_millis(600));

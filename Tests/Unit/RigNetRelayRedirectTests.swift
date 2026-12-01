@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// A hidden test copy (a rig) never follows a relay's redirect to a host outside this Mac (owner: "nothing leaves this Mac except the
-// relay"). Found 2026-11-11 (rig network audit, gap 7): the loopback check ran on the base address only, and URLSession.shared follows
+// A hidden test copy (a rig) never follows a relay's redirect to a host outside this Mac (owner). Found 2026-11-11 (rig network audit, gap 7): the loopback check ran on the base address only, and URLSession.shared follows
 // redirects. `RigNet` is the one rule. No test opens a socket: the redirect decision is asked directly.
 
 private let rigEnv = ["WHOOSH_RIG_HIDDEN": "1"]

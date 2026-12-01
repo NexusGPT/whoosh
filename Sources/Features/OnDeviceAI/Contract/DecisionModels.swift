@@ -46,8 +46,10 @@ public final class DecisionModels: @unchecked Sendable {
     /// `WHOOSH_RIG_LAYA_BASE` does for Laya. Found on main191: the real-weights run of a second model pressed Download with nothing staged,
     /// and the download asked the refusing address. The owner's copy ignores both names (`useRigBase` returns at once).
     private init() {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let env = ProcessInfo.processInfo.environment
         if let id = env["WHOOSH_RIG_MODEL_ID"], let base = env["WHOOSH_RIG_MODEL_BASE"], !id.isEmpty, !base.isEmpty { useRigBase(id: id, base) }
+        #endif
     }
 
     // MARK: the choice
@@ -71,10 +73,14 @@ public final class DecisionModels: @unchecked Sendable {
     /// The held lines this copy lists (`DecisionModelCatalogue.held`): none on the owner's copy; on a test copy, the ones its launch
     /// names in `WHOOSH_RIG_HELD_MODELS` (ids, comma separated), so a check can run a model the list does not show yet.
     static let heldHere: [DecisionModelEntry] = {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let env = ProcessInfo.processInfo.environment
         guard CorePlace.current(env: env).rig, let named = env["WHOOSH_RIG_HELD_MODELS"], !named.isEmpty else { return [] }
         let ids = Set(named.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
         return DecisionModelCatalogue.held.filter { ids.contains($0.id) }
+        #else
+        return []
+        #endif
     }()
 
     /// The line a saved choice names: a nil or unknown id is the catalogue's first line (a removed model's choice falls back to it).
@@ -227,6 +233,7 @@ public final class DecisionModels: @unchecked Sendable {
     /// host; a file `decision-model-<id>.json` in the run folder (`{"files":[{"path","bytes","sha256"}]}`) swaps the file list for small
     /// stand-ins. An empty address puts the pinned one back (which a test copy's fetcher refuses). The owner's copy ignores it.
     public func useRigBase(id: String, _ raw: String) {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let env = ProcessInfo.processInfo.environment
         guard CorePlace.current(env: env).rig, let entry = lines.first(where: { $0.id == id }), let pinned = entry.spec else { return }
         lock.lock(); defer { lock.unlock() }
@@ -238,6 +245,7 @@ public final class DecisionModels: @unchecked Sendable {
         let fixture = id.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: "/", with: "--")
         let files = FileManager.default.contents(atPath: run + "/decision-model-\(fixture).json").flatMap { try? JSONDecoder().decode(Fixture.self, from: $0).files } ?? pinned.files
         rigSpecs[id] = MlxModelSpec(name: pinned.name, licence: pinned.licence, baseURL: ModelsFolder.loopbackOnly(raw), files: files, folderName: pinned.folderName)
+        #endif
     }
 
     // MARK: the port

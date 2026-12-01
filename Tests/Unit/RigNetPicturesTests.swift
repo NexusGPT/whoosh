@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// A hidden test copy (a rig) loads no picture from a host outside this Mac, even after "Load once" (key I) (owner: "nothing leaves this
-// Mac except the relay"). Found 2026-11-11 (rig network audit, gap 3): the fixture's sample mails name https://example.com/banner.png,
+// A hidden test copy (a rig) loads no picture from a host outside this Mac, even after "Load once" (key I) (owner). Found 2026-11-11 (rig network audit, gap 3): the fixture's sample mails name https://example.com/banner.png,
 // t1.gif and t2.gif, and a hidden run that pressed I asked example.com. `RigNet` is the one rule. No test opens a socket or a web view.
 
 private let rigEnv = ["WHOOSH_RIG_HIDDEN": "1"]

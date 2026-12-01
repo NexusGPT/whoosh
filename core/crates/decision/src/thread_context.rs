@@ -1,5 +1,4 @@
-//! The rest of the thread as a fourth input of a label's AI card (lane labels-r5; owner 2026-11-10: "here in AI filter we should add
-//! 'rest of message thread' - beware because laya has a size limit (same for Jev)").
+//! The rest of the thread as a fourth input of a label's AI card (lane labels-r5; owner 2026-11-10).
 //!
 //! The smart inbox loads the earlier messages of the thread (`smart_inbox::thread::attach_thread`); `decide::state_with_thread` hands
 //! them to the engine as the state field `thread` (JSON, oldest first: the contract's `DecisionState` has no thread slot, and a

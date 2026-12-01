@@ -7,6 +7,13 @@ use crate::Store;
 use rusqlite::{params, OptionalExtension};
 use std::collections::BTreeSet;
 
+/// Unit S1: the rebuild of `sent_recipient` from the mail table, word for word the statement of migration 0034 (and of its account triggers).
+pub(crate) const SENT_RECIPIENT_REBUILD: &str = "DELETE FROM sent_recipient;
+INSERT INTO sent_recipient (address, first_ms)
+  SELECT lower(j.value), min(s.received_at_ms) FROM message s, json_each(s.to_json) j
+   WHERE s.from_address IN (SELECT address FROM account) AND lower(j.value) IS NOT NULL
+   GROUP BY lower(j.value);";
+
 /// What an account move changed, so the same move can be put back exactly.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountMove {
@@ -182,12 +189,29 @@ impl WriteCtx<'_> {
             }
         }
         self.will_change(&declare)?;
+        // unit S1 (migration 0034): when more than one of the mails is the owner's own, `sent_recipient` is emptied first and rebuilt
+        // once after (one walk of the sent mail), instead of the delete trigger reading the sent mail again for each deleted mail that
+        // held an address's earliest time (one walk per mail: a big delete would cost the square). One mail keeps the trigger's way.
+        let own_sent = {
+            let mut own = self.tx.prepare_cached("SELECT EXISTS (SELECT 1 FROM message WHERE id = ?1 AND from_address IN (SELECT address FROM account))")?;
+            let mut n = 0;
+            for id in ids {
+                n += own.query_row(params![id], |r| r.get::<_, i64>(0))?;
+            }
+            n
+        };
+        if own_sent > 1 {
+            self.tx.execute("DELETE FROM sent_recipient", [])?;
+        }
         let mut removed = 0;
         {
             let mut del = self.tx.prepare_cached("DELETE FROM message WHERE id = ?1")?;
             for id in ids {
                 removed += del.execute(params![id])?;
             }
+        }
+        if own_sent > 1 {
+            self.tx.execute_batch(SENT_RECIPIENT_REBUILD)?;
         }
         let mut empty = self.tx.prepare_cached("DELETE FROM thread WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM message WHERE message.thread_id = thread.id)")?;
         for t in &threads {

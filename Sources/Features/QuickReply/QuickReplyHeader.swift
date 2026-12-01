@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The slab's header line (board cards-s3 `.qh`; owner 22:03 "the reply box header expands and collapses like each
-/// message's header"). Editing: a chevron and "Répondre à <x>" (empty field) or "Brouillon à <x>" (words), the ⇧H cap
+/// The slab's header line (board cards-s3 `.qh`; owner 22:03). Editing: a chevron and "Répondre à <x>" (empty field) or "Brouillon à <x>" (words), the ⇧H cap
 /// beside it, the pop-out and its ⇧⌘P cap at the right. While a send counts down the line IS the countdown: the ring,
 /// "Envoi dans N s", and "Annuler Z" at the right; it returns to the title on the landing frame (LAND_STATE_MS fade).
 struct QuickReplyHeaderLine: View {

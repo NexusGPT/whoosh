@@ -1,0 +1,131 @@
+[
+ {
+  "screen": "iphone-notices",
+  "state": "lock-emblem",
+  "drawing": "66",
+  "caption": "66 A mail that matters, the setting on Account emblem: the notice with its emblem and Reply, Done, Snooze",
+  "steps": [
+   [
+    "click",
+    "iphone-notices.preview.open"
+   ],
+   [
+    "click",
+    "iphone-notices.preview.scene.lock-emblem"
+   ]
+  ],
+  "want": "iphone-notices",
+  "must": [
+   "Linea Supply",
+   "Quote for the Q1 print run: 12,000 units",
+   "Reply",
+   "Mark done",
+   "Snooze",
+   "Sophie Chammah",
+   "Photos from Sunday",
+   "Hi Assem"
+  ],
+  "absent": [
+   "Archive",
+   "Mailboxes",
+   "Compose",
+   "Search or type a command"
+  ]
+ },
+ {
+  "screen": "iphone-notices",
+  "state": "lock-app-icon",
+  "drawing": "66·b",
+  "caption": "66 b The same notices with the setting on App icon",
+  "steps": [
+   [
+    "click",
+    "iphone-notices.preview.open"
+   ],
+   [
+    "click",
+    "iphone-notices.preview.scene.lock-app-icon"
+   ]
+  ],
+  "want": "iphone-notices",
+  "must": [
+   "Linea Supply",
+   "Quote for the Q1 print run: 12,000 units",
+   "Reply",
+   "Mark done",
+   "Snooze",
+   "Hi Assem"
+  ],
+  "absent": [
+   "Archive",
+   "Mailboxes",
+   "Compose",
+   "Search or type a command"
+  ]
+ },
+ {
+  "screen": "iphone-notices",
+  "state": "weights",
+  "drawing": "67",
+  "caption": "67 Other mail by its weight: the quiet banner, the updates that list only, the sign-in code with Copy",
+  "steps": [
+   [
+    "click",
+    "iphone-notices.preview.open"
+   ],
+   [
+    "click",
+    "iphone-notices.preview.scene.weights"
+   ]
+  ],
+  "want": "iphone-notices",
+  "must": [
+   "Sophie Chammah",
+   "4 updates",
+   "list only, no banner",
+   "GitHub",
+   "482 913",
+   "Copy",
+   "Here are the ones from the garden"
+  ],
+  "absent": [
+   "Archive",
+   "Mailboxes",
+   "Compose",
+   "Reply",
+   "Snooze"
+  ]
+ },
+ {
+  "screen": "iphone-notices",
+  "state": "reply",
+  "drawing": "68",
+  "caption": "68 The reply from a notice: Done, Snooze, Open in Whoosh and the typed words",
+  "steps": [
+   [
+    "click",
+    "iphone-notices.preview.open"
+   ],
+   [
+    "click",
+    "iphone-notices.preview.scene.reply"
+   ]
+  ],
+  "want": "iphone-notices",
+  "must": [
+   "Linea Supply",
+   "Quote for the Q1 print run: 12,000 units",
+   "Mark done",
+   "Snooze",
+   "Open in Whoosh",
+   "12,000 units works for us",
+   "Hi Assem"
+  ],
+  "absent": [
+   "Archive",
+   "Mailboxes",
+   "Compose",
+   "Search or type a command"
+  ]
+ }
+]

@@ -142,6 +142,8 @@ pub struct State {
     pub starttls_cap: bool,
     pub refuse_login: Option<String>,
     pub drop_epoch: u64,
+    /// A208 (grant 24): how long the fake holds its answer to a STATUS (0: at once), so a test can prove nobody waits on the look.
+    pub status_hold_ms: u64,
     /// Faults the fake plays on chosen commands (a BYE that closes the connection, a BAD), in order of arrival.
     pub faults: Vec<Fault>,
     /// How many faults were played.
@@ -329,7 +331,7 @@ impl FakeImap {
             qresync: true, move_cap: true, copyuid: true, special_use,
             password: "app-password".into(), token: "token-1".into(), refuse_append: false, latency_ms: 0,
             cap_idle: true, cap_condstore: true, cap_special_use: true, gmail: false, login_disabled: false,
-            starttls_cap: tls == Some(TlsMode::StartTls), refuse_login: None, drop_epoch: 0,
+            starttls_cap: tls == Some(TlsMode::StartTls), refuse_login: None, drop_epoch: 0, status_hold_ms: 0,
             faults: Vec::new(), faults_played: 0, parts: Vec::new(),
             cap_compress: false, compress_answer: CompressAnswer::Ok, raw_in: Vec::new(), compressed_conns: 0,
         }));
@@ -371,6 +373,19 @@ impl FakeImap {
         let mut g = self.state.lock().unwrap();
         let b = g.boxes.iter_mut().find(|b| b.name == mbox).unwrap();
         for _ in 0..n { push_msg(b, raw_message(b.next_uid), &[]); }
+    }
+
+    /// A message another client stores in `mbox` (an APPEND from another device: a reply sent on the iPhone lands in Sent).
+    pub fn add_raw(&self, mbox: &str, raw: Vec<u8>) -> u32 {
+        let uid = {
+            let mut g = self.state.lock().unwrap();
+            let b = g.boxes.iter_mut().find(|b| b.name == mbox).unwrap();
+            let uid = b.next_uid;
+            push_msg(b, raw, &["\\Seen"]);
+            uid
+        };
+        self.bump.notify_waiters();
+        uid
     }
 
     pub fn add_message(&self, mbox: &str) -> u32 {
@@ -698,6 +713,23 @@ async fn serve(sock: Io, id: usize, st: Arc<Mutex<State>>, bump: Arc<Notify>, tl
                     out.extend(format!("* LIST (\\HasNoChildren{attr}) \"/\" \"{}\"\r\n", b.name).bytes());
                 }
                 out.extend(format!("{tag} OK done\r\n").bytes());
+            }
+            "STATUS" => {
+                // RFC 3501 6.3.10 (RFC 7162 3.1.1: HIGHESTMODSEQ with CONDSTORE): the folder's counters, no selection
+                let name = toks.get(1).cloned().unwrap_or_default();
+                let (answer, hold) = {
+                    let g = st.lock().unwrap();
+                    let answer = match g.boxes.iter().find(|b| b.name == name) {
+                        Some(b) => {
+                            let modseq = if g.cap_condstore { format!(" HIGHESTMODSEQ {}", b.highest_modseq) } else { String::new() };
+                            format!("* STATUS \"{}\" (MESSAGES {} UIDNEXT {} UIDVALIDITY {}{modseq})\r\n{tag} OK done\r\n", b.name, b.msgs.len(), b.next_uid, b.uid_validity)
+                        }
+                        None => format!("{tag} NO no such folder\r\n"),
+                    };
+                    (answer, g.status_hold_ms)
+                };
+                if hold > 0 { tokio::time::sleep(Duration::from_millis(hold)).await; }
+                out.extend(answer.bytes());
             }
             "SELECT" | "EXAMINE" => {
                 let name = toks.get(1).cloned().unwrap_or_default();

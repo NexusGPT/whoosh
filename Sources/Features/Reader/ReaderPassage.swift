@@ -1,7 +1,6 @@
 import Foundation
 
-/// What the selected search result hands the reader (docs/SPEC.md A152, owner 2026-11-11: "it's subject+body+attachment and they should be all related";
-/// "+thread too btw"; card answer "P1 The passage on the row", whose drawing shows the reader opened at the passage, marked): the mail that holds the
+/// What the selected search result hands the reader (docs/SPEC.md A152, owner 2026-11-11; card answer "P1 The passage on the row", whose drawing shows the reader opened at the passage, marked): the mail that holds the
 /// passage (the hit's own mail, which can be an EARLIER mail of the conversation than the one the list row shows), the passage and the typed letters, and where
 /// it is from (the text, or an attachment's file name). One small value; it is made from the result when the reader settles on it (`ReaderFocus.passage`) and
 /// is nil when the search is closed or the mail shown is not a result.

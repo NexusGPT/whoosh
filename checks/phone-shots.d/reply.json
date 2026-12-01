@@ -1,0 +1,414 @@
+[
+ {
+  "screen": "iphone-reply",
+  "state": "header-open",
+  "caption": "34 The reply's header opened",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "click",
+    "iphone-reply.header.toggle"
+   ],
+   [
+    "wait",
+    "iphone-reply.settled"
+   ],
+   [
+    "click",
+    "iphone-reply.body"
+   ],
+   [
+    "type",
+    "Thanks Karen. 12,000 units works for us."
+   ]
+  ],
+  "want": "iphone-reply",
+  "must": [
+   "From",
+   "Subject",
+   "Re:",
+   "Draft kept"
+  ],
+  "absent": [
+   "Bcc",
+   "Quick reply",
+   "Primary"
+  ],
+  "drawing": 34,
+  "all": [
+   "Draft kept"
+  ],
+  "note": "drawing 34: the header opened, the words typed (so the page prints Draft kept). The drawing's Cc person (Nina Okafor) is not set: the Cc row is a plain text field (iphone-reply.cc only focuses it) and no door adds a person as a chip, so Cc stays empty"
+ },
+ {
+  "screen": "iphone-reply",
+  "state": "ai-draft",
+  "caption": "35 Write a draft: the AI draft",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "wait",
+    "iphone-reply.dictate"
+   ],
+   [
+    "click",
+    "iphone-reply.key.tools.0"
+   ],
+   [
+    "click",
+    "iphone-reply.ai.instruction"
+   ],
+   [
+    "type",
+    "Say yes"
+   ],
+   [
+    "click",
+    "iphone-reply.ai.write"
+   ],
+   [
+    "wait",
+    "iphone-reply.settled"
+   ]
+  ],
+  "want": "iphone-reply",
+  "must": [
+   "AI draft",
+   "Discard draft",
+   "Write again",
+   "Say what to change"
+  ],
+  "absent": [
+   "Quick reply",
+   "Mailboxes",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-reply",
+  "state": "dictation",
+  "caption": "36 The microphone: Listening",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "wait",
+    "iphone-reply.dictate"
+   ],
+   [
+    "click",
+    "iphone-reply.key.tools.2"
+   ],
+   [
+    "wait",
+    "iphone-reply.dictation.settled"
+   ],
+   [
+    "wait",
+    "iphone-reply.dictate.keys"
+   ]
+  ],
+  "want": "iphone-reply",
+  "must": [
+   "Listening"
+  ],
+  "absent": [
+   "Write a draft",
+   "Quick reply",
+   "Primary"
+  ],
+  "all": [
+   "Listening"
+  ],
+  "first": true,
+  "note": "the wave moves while the app listens: judged once the screen has arrived (first), not on stillness",
+  "duo": {
+   "absent": [
+    "Quick reply",
+    "Primary"
+   ]
+  }
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "reply-sent",
+  "caption": "37 After Send: the sent card and the capsule",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "click",
+    "iphone-reply.body"
+   ],
+   [
+    "type",
+    "Thank you, that works for us."
+   ],
+   [
+    "click",
+    "iphone-reply.key.act"
+   ],
+   [
+    "click",
+    "iphone-reply.test-hold-undo"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Sending in",
+   "Undo send",
+   "Sending to"
+  ],
+  "absent": [
+   "Not sent",
+   "Cancel Z",
+   "Vous",
+   "Primary"
+  ],
+  "note": "the sending card counts down: judged on the first picture The hold click (iphone-reply.test-hold-undo, lane/reply a63daf5af, test copies only) comes right after Send, while the send is counting: the capsule's window then starts a day ahead, so its ring stays full and the picture stands still. The 'first' rule is off: held, the screen stands still by the normal rule."
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "reply-cancelled",
+  "caption": "Screen 38 · a draft kept",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.1"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "click",
+    "iphone-reply.body"
+   ],
+   [
+    "type",
+    "Thank you, that works for us."
+   ],
+   [
+    "click",
+    "iphone-reply.key.way-out"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Draft",
+   "Continue draft",
+   "Discard draft"
+  ],
+  "absent": [
+   "Not sent",
+   "Retry",
+   "Delete",
+   "Primary"
+  ],
+  "drawing": 38,
+  "all": [
+   "Continue draft",
+   "Discard draft"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "reply-not-sent",
+  "caption": "Screen 39 · not sent (the catalogue sentence; the engine's words stay behind Details)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "click",
+    "iphone-reply.body"
+   ],
+   [
+    "type",
+    "Thank you, that works for us."
+   ],
+   [
+    "fixture",
+    "fail-next",
+    "quick-send",
+    "The mail server refused the message.",
+    "550 5.7.1"
+   ],
+   [
+    "click",
+    "iphone-reply.key.act"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Not sent",
+   "Send now",
+   "Continue draft",
+   "Discard draft"
+  ],
+  "absent": [
+   "Retry",
+   "Edit",
+   "Delete",
+   "The mail server refused the message.",
+   "550 5.7.1",
+   "Primary"
+  ],
+  "drawing": 39,
+  "all": [
+   "Not sent",
+   "Send now"
+  ],
+  "note": "a PERMANENT refusal (550, not 4xx): the card says it was not sent and offers no retry time; the retry state keeps the 4xx"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "reply-not-sent-details",
+  "caption": "Screen 39 · not sent, Details opened",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "click",
+    "iphone-reply.body"
+   ],
+   [
+    "type",
+    "Thank you, that works for us."
+   ],
+   [
+    "fixture",
+    "fail-next",
+    "quick-send",
+    "The mail server refused the message.",
+    "550 5.7.1"
+   ],
+   [
+    "click",
+    "iphone-reply.key.act"
+   ],
+   [
+    "wait",
+    "iphone-reply.card.out.0.details"
+   ],
+   [
+    "click",
+    "iphone-reply.card.out.0.details"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Not sent",
+   "550 5.7.1",
+   "The mail server refused the message."
+  ],
+  "absent": [
+   "Retry",
+   "Edit",
+   "Delete",
+   "Primary"
+  ],
+  "drawing": 39,
+  "note": "a PERMANENT refusal (550, not 4xx): the card says it was not sent and offers no retry time; the retry state keeps the 4xx"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "reply-not-sent-retry",
+  "caption": "Screen 39 · not sent, the engine tries again: the retry time line",
+  "drawing": 39,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "click",
+    "iphone-reply.body"
+   ],
+   [
+    "type",
+    "Thank you, that works for us."
+   ],
+   [
+    "fixture",
+    "send-retry-at",
+    "{now+300}"
+   ],
+   [
+    "fixture",
+    "fail-next",
+    "quick-send",
+    "The mail server asked us to try later.",
+    "451 4.7.1"
+   ],
+   [
+    "click",
+    "iphone-reply.key.act"
+   ],
+   [
+    "wait",
+    "iphone-reply.card.out.0.details"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Whoosh tries again at",
+   "Send now",
+   "Continue draft",
+   "Discard draft"
+  ],
+  "absent": [
+   "Retry",
+   "Edit",
+   "Delete",
+   "The mail server asked us to try later.",
+   "451 4.7.1",
+   "Primary"
+  ],
+  "note": "the retry time is the run's own clock plus 300 s ({now+300}, in ms), so the card reads about five minutes, not a date decades ahead",
+  "all": [
+   "Send now"
+  ]
+ }
+]

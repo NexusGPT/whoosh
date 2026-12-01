@@ -439,7 +439,7 @@ def drive_wide(j):
 
 
 def drive_on_open(j):
-    """Owner 13 Nov, pictures 213 and 214 ("lots of picture not loaded or difficult to load"): web pictures load when a mail opens, unless the owner turned the
+    """Owner 13 Nov, pictures 213 and 214: web pictures load when a mail opens, unless the owner turned the
     rule off in Settings > General > Privacy or the mail is read in Junk. A test copy starts with the rule off (it may ask no server off this Mac); the drive
     turns it on through the Settings switch's own door and leaves it off. The test copy asks for none of the designed mail's pictures, so no picture is fetched here."""
     s = j.step("J1.6f", "Mail view: pictures load when a mail opens")

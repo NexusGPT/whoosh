@@ -19,7 +19,7 @@ enum FirstStartAIRows {
             if x.state == .working { return ["cancel"] }
             switch step.jev { case .key: return ["jev-key"]; case .consent: return ["jev-allow"]; default: return ["use-jev", "download"] }
         case .writing: return x.state == .ready ? [] : ["key"]
-        case .meaning: return x.state == .ready || x.state == .working ? [] : ["download"]
+        case .meaning: return x.state == .ready ? [] : (x.state == .working ? ["cancel"] : ["download"])
         }
     }
 
@@ -59,6 +59,7 @@ enum FirstStartAIRows {
             door("sorting.jev-allow") { step.allowJev() },
             door("writing.key", fixtureOnly: true) { step.pasteWritingKey(key) },
             door("meaning.download") { AISetupDoors.fix(.meaning) },
+            door("meaning.cancel") { AISetupDoors.cancel(.meaning) },
         ])
     }
 }

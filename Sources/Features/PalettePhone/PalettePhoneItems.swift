@@ -6,6 +6,7 @@ struct PalettePhoneItem: Identifiable, Equatable {
     enum Act: Equatable {
         case mail(SwipeAction)                     // archive, snooze, pin, read: the swipe's own path, undo capsule included
         case undo
+        case moveAccount                           // "Move to another account": the account picker opens, the focused mail moves on a pick
         case screen(String, needsMail: Bool)       // the phone screen another lane draws (overlay name)
         case mailbox(String), account(String), tab(String), label(String)
     }
@@ -50,6 +51,9 @@ enum PalettePhoneCatalog {
 
     static func pool(_ app: AppModel) -> [PalettePhoneItem] { commands() + places(app) }
 
+    /// The commands alone (no place to go): what the search field lists among its results when the typed words name one (layout D).
+    static func commandPool() -> [PalettePhoneItem] { commands() }
+
     private static func commands() -> [PalettePhoneItem] {
         let specs = [
             Spec(id: "archive", symbol: "archivebox", leads: PalettePhoneWords.kindMail, act: .mail(.archive)),
@@ -71,6 +75,8 @@ enum PalettePhoneCatalog {
         }
         out.append(PalettePhoneItem(id: "settings", title: PalettePhoneWords.settings, symbol: "gear", group: .commands,
                                     act: .screen("iphone-settings", needsMail: false)))
+        out.append(PalettePhoneItem(id: "command:move", title: PaletteMacWords.moveTitle, detail: PalettePhoneWords.kindMail,
+                                    symbol: "arrow.right.circle", group: .commands, act: .moveAccount))
         return out
     }
 

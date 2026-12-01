@@ -1,4 +1,4 @@
--- 0020 (attach-engine, the owner's "it should store locally"): what the walks of the reply sources remember of each ITEM beside its excerpts in
+-- 0020 (attach-engine, the owner's words): what the walks of the reply sources remember of each ITEM beside its excerpts in
 -- `source_chunk` (0016): the item's stamp. The folder walk skips a file whose version ("<size>:<modified ms>") is the one stored; the calendar walk skips an
 -- event whose version (a hash of its words) is; an item that is known but holds no text (a picture, a scan) has no excerpt row at all, so only this row says
 -- "read already". ADDITIVE ONLY: no existing table, row or column changes; nothing is moved or deleted. Idempotent on a database that has it (IF NOT EXISTS).

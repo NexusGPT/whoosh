@@ -39,8 +39,8 @@ fn seed(c: &Connection) {
     c.execute("INSERT INTO label_assignment (label_id, message_id, updated_at_ms, decided_by) VALUES ('l2', 'm3', 10, 'owner')", []).unwrap();
 }
 
-/// The tables of the database without the ones a LATER migration adds (0033: notch_alerts, the notch's alert settings): this test judges its own migration.
-fn earlier_tables(c: &rusqlite::Connection) -> Vec<String> { table_names(c).unwrap().into_iter().filter(|t| t != "notch_alerts").collect() }
+/// The tables of the database without the ones a LATER migration adds (0033: notch_alerts, the notch's alert settings; 0034: sent_recipient, unit S1, the lead's ruling S1.3): this test judges its own migration.
+fn earlier_tables(c: &rusqlite::Connection) -> Vec<String> { table_names(c).unwrap().into_iter().filter(|t| t != "notch_alerts" && t != "sent_recipient").collect() } // sent_recipient: unit S1, the lead's ruling S1.3 (24 Nov 2026)
 
 #[test]
 fn a_database_with_laya_and_jev_rows_migrates_up_with_every_row_and_two_new_columns() {

@@ -250,7 +250,7 @@ fn d_after_a_fetch_the_newest_bodies_arrive_unasked() {
     wait_until("the 85 rows", || store.uids_in_folder(&account, "INBOX").map(|v| v.len()).unwrap_or(0) == 85);
     wait_until("the newest bodies, unasked", || store.bodies_missing(&account, "INBOX", BODY_PREFETCH_COUNT as usize).map(|m| m.is_empty()).unwrap_or(false));
     assert!(core.settle_bodies(WAIT));
-    // sync-full-r1 (owner 2026-11-10: "are all messages downloaded stored and embedded automatically in the background too ?"): the newest
+    // sync-full-r1 (owner 2026-11-10): the newest
     // BODY_PREFETCH_COUNT came first, unasked (above); the crawl then keeps the older ones too, in calls the loop below checks
     wait_until("every body, the crawl's too", || store.bodies_missing(&account, "INBOX", 85).map(|m| m.is_empty()).unwrap_or(false));
     assert!(core.background().settle_crawl(WAIT));

@@ -316,11 +316,26 @@ def second_account(mail):
     return two
 
 
+def date_minutes(mail, folder, uid):
+    """Minutes since 00:00 of a mail's INTERNALDATE (09 Nov 2026): a mail present at the start by the formula 10:00 + its number in minutes; a mail that arrived during
+    the run (APPEND, deliver) by the arrival date set at that moment (grant 29); a COPY or MOVE keeps its source's date (RFC 3501 6.4.7)."""
+    return getattr(mail, "arrivals", {}).get((folder, uid), 600 + uid)
+
+
+def stamp_arrival(mail, folder, uid):
+    """Called with mail.lock held, after the mail was added: dates it one minute after every mail the server holds in any folder of this account."""
+    if not hasattr(mail, "arrivals"):
+        mail.arrivals = {}
+    latest = max([date_minutes(mail, f, u) for f, msgs in mail.boxes.items() for u, _ in msgs if (f, u) != (folder, uid)] or [600])
+    mail.arrivals[(folder, uid)] = latest + 1
+
+
 def deliver(mail, raw):
     """New mail on INBOX: the next UID; an IDLE connection announces it at its next poll. Returns the UID."""
     with mail.lock:
         uid = max([u for u, _ in mail.boxes["INBOX"]] or [0]) + 1
         mail.boxes["INBOX"].append((uid, raw))
+        stamp_arrival(mail, "INBOX", uid)
     return uid
 
 
@@ -424,6 +439,7 @@ class Mail:
             self.boxes = {"INBOX": list(enumerate(inbox_raws, 1)), FIRSTRUN_SENT: list(enumerate(sent_raws, 1)), "Projects": []}
             self.special = {"INBOX": "", FIRSTRUN_SENT: " \\Sent", "Projects": ""}
             self.second = second_account(self)
+        self.others = {}     # --accounts N (add_accounts): the accounts 2 to N, by lower-case address; empty unless asked
 
 
 def uid_set(spec, uids):
@@ -444,7 +460,7 @@ def uid_set(spec, uids):
     return sorted(out)
 
 
-def fetch_line(seq, uid, raw, items, flags=()):
+def fetch_line(seq, uid, raw, items, flags=(), minutes=None):
     up = items.upper()
     head, _, text = raw.partition(b"\r\n\r\n")
     head += b"\r\n\r\n"
@@ -454,7 +470,8 @@ def fetch_line(seq, uid, raw, items, flags=()):
     if "INTERNALDATE" in up:
         # the hour moves on past UID 59, as the Date headers do: the engine dates a mail by this arrival date, and with the minute alone a mail delivered
         # during a run (UID 61) was dated 10:01, the oldest of the box, off the list's first page (firstrun-check T-12 on main143 and main147)
-        parts.append(b'INTERNALDATE "09-Nov-2026 %02d:%02d:00 +0000"' % (10 + uid // 60, uid % 60))
+        mins = 600 + uid if minutes is None else minutes
+        parts.append(b'INTERNALDATE "09-Nov-2026 %02d:%02d:00 +0000"' % (mins // 60, mins % 60))
     if "RFC822.SIZE" in up:
         parts.append(b"RFC822.SIZE %d" % len(raw))
     if "BODY.PEEK[HEADER]" in up:
@@ -551,6 +568,8 @@ class Imap(socketserver.StreamRequestHandler):
                 if len(t) == 2 and t[1] == PASSWORD:
                     if t[0].lower() == SECOND_ADDRESS and mail.second is not None:
                         mail = mail.second   # the second account's own folders, no SPECIAL-USE
+                    elif t[0].lower() in getattr(mail, "others", {}):
+                        mail = mail.others[t[0].lower()]   # --accounts: that account's own mailbox
                     self.send("%s OK [CAPABILITY %s] logged in\r\n" % (tag, caps))
                 else:
                     self.send("%s NO [AUTHENTICATIONFAILED] The check server refused this password\r\n" % tag)
@@ -573,6 +592,24 @@ class Imap(socketserver.StreamRequestHandler):
                 for name in mail.boxes:
                     self.send('* LIST (\\HasNoChildren%s) "/" "%s"\r\n' % (mail.special[name], mutf7(name)))
                 self.send("%s OK done\r\n" % tag)
+            elif cmd == "STATUS":   # RFC 3501 6.3.10: the same state SELECT reports, for any folder of this account
+                m = re.match(r'\s*("?)(.+?)\1\s*\(([^)]*)\)\s*$', args)
+                if not m:
+                    self.send("%s BAD STATUS not understood\r\n" % tag)
+                    continue
+                name = mutf7_decode(m.group(2))
+                if name.upper() == "INBOX":
+                    name = "INBOX"
+                if name not in mail.boxes:
+                    self.send("%s NO no such folder\r\n" % tag)
+                    continue
+                with mail.lock:
+                    msgs = list(mail.boxes[name])
+                    unseen = sum(1 for u, _ in msgs if "\\Seen" not in mail.flags.get((name, u), ()))
+                nxt = (max(u for u, _ in msgs) + 1) if msgs else 1
+                vals = {"MESSAGES": len(msgs), "UIDNEXT": nxt, "UIDVALIDITY": UIDVALIDITY, "UNSEEN": unseen, "RECENT": 0}
+                items = [i for i in m.group(3).upper().split() if i in vals]
+                self.send('* STATUS "%s" (%s)\r\n%s OK STATUS done\r\n' % (mutf7(name), " ".join("%s %d" % (i, vals[i]) for i in items), tag))
             elif cmd in ("SELECT", "EXAMINE"):
                 if mail.latency_s:
                     time.sleep(mail.latency_s)
@@ -613,7 +650,7 @@ class Imap(socketserver.StreamRequestHandler):
                             mail.body_fetches.append((conn, selected, list(want)))
                     for seq, (u, raw) in enumerate(msgs, 1):
                         if u in want:
-                            self.send(fetch_line(seq, u, raw, items, mail.flags.get((selected, u), ())))
+                            self.send(fetch_line(seq, u, raw, items, mail.flags.get((selected, u), ()), date_minutes(mail, selected, u)))
                     self.send("%s OK done\r\n" % tag)
                 elif sub == "STORE" and mail.act:
                     spec, _, rest = sargs.partition(" ")
@@ -639,6 +676,9 @@ class Imap(socketserver.StreamRequestHandler):
                         top = max([u for u, _ in mail.boxes[dest]] or [0])
                         for i, (_, r) in enumerate(moving, 1):
                             mail.boxes[dest].append((top + i, r))
+                            if not hasattr(mail, "arrivals"):
+                                mail.arrivals = {}
+                            mail.arrivals[(dest, top + i)] = date_minutes(mail, selected, moving[i - 1][0])
                         if sub == "MOVE":
                             mail.boxes[selected] = [(u, r) for u, r in mail.boxes[selected] if u not in hit]
                         mail.moves.append((selected, hit, dest, sub))
@@ -666,6 +706,7 @@ class Imap(socketserver.StreamRequestHandler):
                 with mail.lock:
                     uid = max([u for u, _ in mail.boxes[box]] or [0]) + 1
                     mail.boxes[box].append((uid, raw))
+                    stamp_arrival(mail, box, uid)
                     mail.flags[(box, uid)] = tuple(sorted(fl))
                     mail.appends.append((box, fl, raw))
                 self.send("%s OK [APPENDUID %d %d] appended\r\n" % (tag, UIDVALIDITY, uid))
@@ -907,6 +948,9 @@ def selftest():
     firstrun_selftest()
     moved_selftest()
     body_selftest()
+    accounts_selftest()
+    status_selftest()
+    dates_selftest()
     crawl_selftest()
     return 0
 
@@ -993,6 +1037,118 @@ def firstrun_selftest():
     finally:
         imap.shutdown(); smtp.shutdown()
     print("selftest: firstrun corpus: 60 INBOX messages (accents, curly apostrophes, 5 HTML with entities, 2 files, a body-only word), Sent of 3 under a non-ASCII SPECIAL-USE name, a second account with no SPECIAL-USE")
+
+
+DEFAULT_TRANSCRIPT_SHA = "07d8f348ecd85a5d4e2c1dab38a65faa791888ba9bf8119a041f7bcfeb63fc39"   # measured before --accounts existed
+
+
+def default_transcript():
+    """sha256 of everything a client reads from a default server (no account flags) for a fixed script: greeting, LOGIN, LIST, SELECT, FETCH of the three
+    messages (headers and bodies), SEARCH, LOGOUT. Pinned in DEFAULT_TRANSCRIPT_SHA: a change to any default byte is red."""
+    import hashlib
+    mail, imap, smtp = start(0, 0, inbox=3)
+    try:
+        c = socket.create_connection(("127.0.0.1", imap.server_address[1]), timeout=5)
+        f = c.makefile("rb")
+        got = [f.readline()]
+        for i, cmd in enumerate(['LOGIN "%s" "%s"' % (ADDRESS, PASSWORD), "LIST \"\" \"*\"", "SELECT INBOX", "UID FETCH 1:* (UID FLAGS BODY.PEEK[])",
+                                 "UID SEARCH ALL", "LOGOUT"], 1):
+            c.sendall(("t%d %s\r\n" % (i, cmd)).encode())
+            while True:
+                line = f.readline()
+                got.append(line)
+                if not line or line.startswith(b"t%d " % i):
+                    break
+        c.close()
+    finally:
+        imap.shutdown(); smtp.shutdown()
+    return hashlib.sha256(b"".join(got)).hexdigest()
+
+
+def accounts_selftest():
+    """--accounts: account 3 signs in with the shared password and reads a subject naming "Account 3"; account 1 still reads the owner's check mail; an address
+    that is not an account is refused by its password only as before (any address with the password signs in as account 1). Without the flag nothing changes:
+    the default transcript of a fixed script is the one pinned before this option existed."""
+    import imaplib
+    import tempfile
+    assert default_transcript() == DEFAULT_TRANSCRIPT_SHA, "a default byte of the server changed: " + default_transcript()
+    mail, imap, smtp = start(0, 0, inbox=3, act=True)
+    try:
+        addrs = add_accounts(mail, 4, 3)
+        assert addrs == [ADDRESS, "account2@whoosh-check.invalid", "account3@whoosh-check.invalid", "account4@whoosh-check.invalid"], addrs
+        subjects = {}
+        for a in addrs:
+            c = imaplib.IMAP4("127.0.0.1", imap.server_address[1])
+            c.login(a, PASSWORD)
+            c.select("INBOX")
+            typ, d = c.uid("FETCH", "1:*", "(BODY.PEEK[])")
+            subjects[a] = b" ".join(x[1] for x in d if isinstance(x, tuple)).decode()
+            c.logout()
+        assert "Account 3: message 1" in subjects[addrs[2]] and "Account 3 Sender" in subjects[addrs[2]], subjects[addrs[2]]
+        assert "Account 3" not in subjects[addrs[1]] and "Account 3" not in subjects[addrs[3]], subjects
+        assert "Check message 1" in subjects[addrs[0]], subjects[addrs[0]]
+        assert len(set(subjects.values())) == 4, subjects
+    finally:
+        imap.shutdown(); smtp.shutdown()
+    print("selftest: --accounts 4: four distinct accounts, account 3's INBOX names 'Account 3'; the default transcript is unchanged")
+
+
+def dates_selftest():
+    """Grant 29: a mail that arrives by APPEND or deliver is dated after every mail the server holds, in every folder; a mail present at the start keeps the formula;
+    a COPY keeps its source's date."""
+    import imaplib
+    import re as _re
+    mail, imap, smtp = start(0, 0, inbox=5, act=True)
+    mail.boxes["Sent"] = []
+    def dates(c, box):
+        c.select(box)
+        typ, d = c.uid("FETCH", "1:*", "(INTERNALDATE)")
+        return [_re.search(r'"[^"]*(\d\d:\d\d):\d\d', x.decode() if isinstance(x, bytes) else x[0].decode()).group(1) for x in d if x]
+    try:
+        c = imaplib.IMAP4("127.0.0.1", imap.server_address[1])
+        c.login(ADDRESS, PASSWORD)
+        assert dates(c, "INBOX") == ["10:01", "10:02", "10:03", "10:04", "10:05"], dates(c, "INBOX")
+        c.append("Sent", "(\\Seen)", None, b"From: a@whoosh-check.invalid\r\nSubject: reply\r\n\r\nx\r\n")
+        sent = dates(c, "Sent")
+        assert sent == ["10:06"], sent          # after INBOX number 5 (10:05), not 10:01 (its number in an empty Sent)
+        deliver(mail, raw_message(9, "INBOX"))
+        assert dates(c, "INBOX")[-1] == "10:07", dates(c, "INBOX")
+        c.select("INBOX"); c.uid("COPY", "1", "Archive")
+        assert dates(c, "Archive") == ["10:01"], dates(c, "Archive")      # a COPY keeps the source's date
+        c.logout()
+    finally:
+        imap.shutdown(); smtp.shutdown()
+    print("selftest: an appended or delivered mail is dated after every mail held; a mail from the start and a COPY keep their dates")
+
+
+def status_selftest():
+    """STATUS (RFC 3501 6.3.10): counts follow the server's own state; an APPEND to Sent raises MESSAGES and UIDNEXT; an absent folder is NO; works per account."""
+    import imaplib
+    mail, imap, smtp = start(0, 0, inbox=3, act=True)
+    try:
+        add_accounts(mail, 2, 2)
+        def status(c, box):
+            typ, d = c.status(box, "(MESSAGES UIDNEXT UIDVALIDITY UNSEEN)")
+            return typ, (d[0].decode() if d and d[0] else "")
+        c = imaplib.IMAP4("127.0.0.1", imap.server_address[1])
+        c.login(ADDRESS, PASSWORD)
+        typ, before = status(c, "Sent")
+        assert typ == "OK" and "MESSAGES 1" in before and "UIDNEXT 2" in before and "UIDVALIDITY 7" in before, before
+        c.append("Sent", "(\\Seen)", None, b"From: a@whoosh-check.invalid\r\nSubject: one more\r\n\r\nx\r\n")
+        typ, after = status(c, "Sent")
+        assert "MESSAGES 2" in after and "UIDNEXT 3" in after, after
+        assert "UNSEEN 1" in after, after   # the first Sent mail carries no \\Seen, the appended one does
+        assert "MESSAGES 3" in status(c, "INBOX")[1] and "UNSEEN 3" in status(c, "INBOX")[1]
+        typ, d = c.status("Nope", "(MESSAGES)")
+        assert typ == "NO", (typ, d)
+        c.logout()
+        c = imaplib.IMAP4("127.0.0.1", imap.server_address[1])
+        c.login("account2@whoosh-check.invalid", PASSWORD)
+        assert "MESSAGES 2" in status(c, "INBOX")[1], status(c, "INBOX")
+        c.logout()
+    finally:
+        imap.shutdown(); smtp.shutdown()
+    print("selftest: STATUS answers MESSAGES UIDNEXT UIDVALIDITY UNSEEN from the same state SELECT reports; APPEND to Sent raises them; an absent folder is NO")
 
 
 def body_selftest():
@@ -1145,6 +1301,29 @@ def moved_selftest():
     print("selftest: moved-away mode: a plain server (no CONDSTORE, a change-list command recorded and refused), References chains served, move_away heard by an IDLE connection as EXPUNGE and EXISTS, held back while quiet until announce")
 
 
+def account_address(k):
+    """The address of account k of an --accounts run: account 1 is ADDRESS, the others account<k>@whoosh-check.invalid (invented, reserved name)."""
+    return ADDRESS if k == 1 else "account%d@whoosh-check.invalid" % k
+
+
+def account_message(k, n):
+    """INBOX message n of account k (k >= 2): its subject and its sender name the account."""
+    return ("From: Account %d Sender %d <sender%d@example.test>\r\nTo: %s\r\nSubject: Account %d: message %d\r\n"
+            "Message-ID: <account%d-%d@whoosh-check.invalid>\r\nDate: Mon, 09 Nov 2026 10:%02d:00 +0000\r\n\r\nBody of message %d of account %d.\r\n"
+            % (k, n, n, account_address(k), k, n, k, n, n % 60, n, k)).encode()
+
+
+def add_accounts(mail, count, inbox):
+    """--accounts N: accounts 2 to N next to the first, each with its own INBOX (subjects "Account k: message n"), Sent, Archive and Junk (SPECIAL-USE as
+    the first account's act mode). They share the first account's lock, log and state, as second_account does. Returns the N addresses, account 1 first."""
+    for k in range(2, count + 1):
+        acc = Mail(inbox, True)
+        acc.boxes["INBOX"] = [(n, account_message(k, n)) for n in range(1, inbox + 1)]
+        acc.lock, acc.log, acc.state = mail.lock, mail.log, mail.state
+        mail.others[account_address(k).lower()] = acc
+    return [account_address(k) for k in range(1, count + 1)]
+
+
 def serve(argv):
     """`--serve [--latency-ms N] [--messages N] [--act] [--ports-file PATH]`: until interrupted. `--act` is the real-core slices' mode (MOVE, APPEND, every write
     recorded), which a Mac copy and an iPhone copy sharing this one server need (scripts/iphone-rig.sh --with-mac --shared-server). `--ports-file` gets `<imap>:<smtp>`,
@@ -1153,6 +1332,13 @@ def serve(argv):
         return int(argv[argv.index(name) + 1]) if name in argv else default
     n = opt("--messages", 3)
     mail, imap, smtp = start(0, 0, inbox=n, latency_ms=opt("--latency-ms", 0), rich="--messages" in argv, act="--act" in argv)
+    if "--accounts" in argv:   # opt-in: N distinct accounts; their addresses, one per line, are written BEFORE the ports file
+        addrs = add_accounts(mail, opt("--accounts", 1), n)
+        if "--accounts-file" in argv:
+            apath = argv[argv.index("--accounts-file") + 1]
+            with open(apath + ".tmp", "w") as f:
+                f.write("".join(a + "\n" for a in addrs))
+            os.replace(apath + ".tmp", apath)
     print("imap %d smtp %d" % (imap.server_address[1], smtp.server_address[1]), flush=True)
     if "--ports-file" in argv:
         path = argv[argv.index("--ports-file") + 1]

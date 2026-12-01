@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WhooshUI
 
-// Spec A145 (owner 2026-11-11, "btw cmd+enter to send"): every reply control shows ⌘↵ as its send key, as the composer does;
+// Spec A145 (owner 2026-11-11): every reply control shows ⌘↵ as its send key, as the composer does;
 // ⌃↵ and plain Enter keep sending, unshown. Run with WHOOSH_FIXTURE_CORE=1 (the fixture core serves the open thread).
 // MUTANTS: each test names, in its trailing comment, the one-line broken copy that must turn it red.
 
@@ -71,7 +71,7 @@ import Testing
     #expect(try sends("⌃Enter"), "⌃Enter no longer sends the reply")   // mutant: the "⌃Enter" entry removed from QuickReplyFeature.keyBindings
 }
 @MainActor @Test func plainEnterNeverSendsFromTheReplyField() throws {
-    // Owner, 13 Nov 07:27: "hitting enter actually sends ... not cmd+enter". Plain Enter adds a line; only ⌘↵, ⌃↵ and the Send button send.
+    // Owner, 13 Nov 07:27: [words not kept]. Plain Enter adds a line; only ⌘↵, ⌃↵ and the Send button send.
     #expect(try !sends("Enter"), "plain Enter sends the reply")        // mutant: the "Enter" entry of QuickReplyFeature.keyBindings sends again
 }
 @MainActor @Test func commandReturnSendsFromTheReplyField() throws {

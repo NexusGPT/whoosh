@@ -33,6 +33,12 @@ enum AISetupDoors {
         }
     }
 
-    /// Cancel of a download in progress (decision model only: the meaning store has no cancel).
-    static func cancel(_ need: AINeed) { if need == .decision { AISetupStatus.shared.cancelLaya() } }
+    /// Cancel of a download in progress: the decision model's, or the search model's. Writing has no download.
+    static func cancel(_ need: AINeed) {
+        switch need {
+        case .decision: AISetupStatus.shared.cancelLaya()
+        case .meaning: AISetupStatus.shared.cancelMeaning()
+        case .writing: break
+        }
+    }
 }

@@ -1,0 +1,9 @@
+# J3 (the lead, 30 Nov 05:0x): one time budget per listed program whose self-test runs longer than the runner's default (run.py
+# CHILD_TIMEOUT_S, 300 s) with its margin. Measure: each program's self-test alone on this Mac, one after another, 30 Nov 2026 05:2x to
+# 07:18 (the edge-air copy, lane/test-tools), the Mac's load average 12 to 62 from other work. Budget: twice the measure, up to the next
+# whole minute. Every program not named here keeps the default. program | seconds | measure
+checks/leftopener-check.py | 960 | 474.2 s alone (--selftest, exit 0, load 34.12 to 20.07), 30 Nov 2026; margin x2
+checks/phone-shots.py | 660 | 324.6 s alone (--selftest, exit 0, load 37.00 to 26.26), 30 Nov 2026; margin x2
+checks/searchphone-check.py | 720 | 352.5 s alone (--selftest, exit 0, load 26.45 to 28.07), 30 Nov 2026; margin x2
+checks/sendwavephone-check.py | 1500 | 731.9 s alone (--selftest, exit 0, load 22.78 to 62.48), 30 Nov 2026; margin x2
+checks/settingsaiphone-check.py | 480 | 236.3 s alone (--selftest, exit 0, load 49.30 to 52.04), 30 Nov 2026; margin x2

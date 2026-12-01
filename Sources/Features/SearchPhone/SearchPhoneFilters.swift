@@ -12,8 +12,10 @@ struct SearchPhoneFilters: Equatable, Sendable {
     var attachment = false
     /// the sender's domain without its @ (SPEC A153): every mail whose sender's address is at it; written `from:@<domain>`, the pill "From @<domain>"
     var domain: String?
+    /// the pills a tapped suggestion made that no picker holds (a label, a start of the year): each carries the colon form the engine reads
+    var extra: [SearchPhonePill] = []
 
-    var isEmpty: Bool { accountId == nil && sender == nil && beforeMonth == nil && !attachment && domain == nil }
+    var isEmpty: Bool { accountId == nil && sender == nil && beforeMonth == nil && !attachment && domain == nil && extra.isEmpty }
 
     /// The filter words the engine reads, the sender included or left out (the sender's options are read from the rows that pass
     /// every OTHER filter, so the picker still lists the people a pick would hide).
@@ -28,11 +30,20 @@ struct SearchPhoneFilters: Equatable, Sendable {
             parts.append(String(format: "before:%04d-%02d-01", year, i + 1))
         }
         if attachment { parts.append("has:attachment") }
+        parts += extra.map(\.words)
         return parts.joined(separator: " ")
     }
 
     /// The month names a Date pick offers: the calendar's twelve, in order (the parser's own English list, `SearchQuery.months`).
     static var months: [String] { SearchQuery.english.monthSymbols }
+    /// A month as the person reads it: in the catalogue's language (the parser and the socket keep the English name as the id).
+    static func shown(_ month: String) -> String {
+        guard let i = months.firstIndex(where: { $0.caseInsensitiveCompare(month) == .orderedSame }) else { return month }
+        let locale = Locale(identifier: Words.current)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        return calendar.standaloneMonthSymbols[i].localizedCapitalized
+    }
 }
 
 /// One line of an open filter picker.
@@ -54,4 +65,11 @@ struct SearchPhoneChip: Identifiable, Equatable, Sendable {
     let label: String
     let value: String?
     var id: String { kind }
+}
+
+/// One pill of the field made by a tapped suggestion: its label as drawn and the words the engine reads. `id` is the ax part (`extra.<n>`).
+struct SearchPhonePill: Identifiable, Equatable, Sendable {
+    let id: String
+    let label: String
+    let words: String
 }

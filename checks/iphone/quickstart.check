@@ -1,0 +1,4 @@
+# The quick start (IP-quickstart-1 and -2): the fixture launch with the welcome UP (the round leaves RIG_LEAVE_WELCOME empty for `welcomephone`).
+welcomephone|p|python3 checks/welcomephone-check.py
+# Screen 6 adds a mail account on the phone (IP-quickstart-3, owner 19 Nov 2026): the REAL engine against the rig's loopback mail server.
+welcomephone-add|s|python3 checks/welcomephone-check.py --add

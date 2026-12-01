@@ -164,9 +164,13 @@ public enum MessageBodyFeature: FeatureModule {
     }
 
     private static func sample(_ name: String, _ m: AppModel, quarantined: Bool = false) -> Bool {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard m.core is FixtureCore, let model = MessageBodyProbe.shared.current, let (content, sender) = MessageBodySamples.make(name) ?? MessageBodyEngineSamples.make(name) else { return false }
         model.adopt(name == "designed" || name == "wide" ? content.withLayout(.designed) : content, sender: sender, quarantined: quarantined)
         return true
+        #else
+        return false
+        #endif
     }
 
     /// Drive seam, fixture core only (`fixture mail-picture <address>`): a designed mail with ONE blocked picture kept at `address` and one tracking pixel kept
@@ -174,6 +178,7 @@ public enum MessageBodyFeature: FeatureModule {
     /// reads that server's request log, so the whole load path is proven by a real fetch that never leaves this Mac.
     private static var pictureSamples = 0
     static func pictureSample(_ address: String, _ m: AppModel) -> Bool {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard m.core is FixtureCore, let model = MessageBodyProbe.shared.current, let u = URL(string: address), RigNet.isThisMac(u.host) else { return false }
         pictureSamples += 1
         let a = MessageBodyDocument.escape(address)
@@ -183,6 +188,9 @@ public enum MessageBodyFeature: FeatureModule {
         let content = MessageBodyContent(id: "sample-picture-\(pictureSamples)", safeHtml: html, plainText: "A picture served from this Mac.", trackersBlocked: 2, quoteOffset: nil, prepared: prepared)
         model.adopt(content, sender: "pictures@this-mac.example", quarantined: false)
         return true
+        #else
+        return false
+        #endif
     }
 
     /// I (Load once). The three dots follow the preset's `expand-message` key through `ReaderKeys.expand`, and ⇧I is the command `toggle-colours`: no literal O here.

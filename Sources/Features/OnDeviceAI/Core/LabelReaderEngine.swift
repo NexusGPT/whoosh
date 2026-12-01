@@ -173,9 +173,13 @@ public final class LabelReaderEngine: @unchecked Sendable {
 /// The owner's copy writes nothing.
 enum LabelReaderTrace {
     static let path: String? = {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let env = ProcessInfo.processInfo.environment
         guard CorePlace.current(env: env).rig, let p = env["WHOOSH_LABEL_READER_TRACE"], !p.isEmpty else { return nil }
         return p
+        #else
+        return nil
+        #endif
     }()
     private static let lock = NSLock()
 

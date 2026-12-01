@@ -1,0 +1,2 @@
+# Whoosh page in the iPhone Settings (screen 73); source half always, driven half needs the phone app and the welcome left (RIG_LEAVE_WELCOME=1)
+systemsettings|p|python3 checks/systemsettingsphone-check.py

@@ -1,5 +1,4 @@
-//! Use case: "Re-run on N filed messages" (owner, 2026-11-08 09:55: "if we change description/rules, proposing a "re-run"
-//! on all previously categorised email"). Runs the Labels page ALONE on the messages handed over and returns, per message,
+//! Use case: "Re-run on N filed messages" (owner, 2026-11-08 09:55). Runs the Labels page ALONE on the messages handed over and returns, per message,
 //! the Labels verdict now (its `decided_by` names the rule or the model that decides today) and what that means for the
 //! changed label: file, unfile, keep, or pending when no rule settled it and the meaning part could not run (engine off or
 //! refused): then the old filing stays and the caller marks `label/<id>/rerun/model_pending`. It holds no store handle, so

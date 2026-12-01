@@ -3,7 +3,7 @@ import SwiftUI
 import AppKit
 #endif
 
-/// Sources: the only place where sources are chosen (owner round 7: "Sources I fear there is duplicate, we shouldn't have that"). One card per
+/// Sources: the only place where sources are chosen (owner round 7). One card per
 /// account with its mail folders as tiles you select; the folders of this Mac as tiles; one switch per calendar (calendars are connected in their
 /// own pane); where a reply from one account searches.
 struct SourcesPane: View {

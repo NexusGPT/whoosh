@@ -1,8 +1,7 @@
 //! Lane labels-r5, the facts and the live count on a 12-message IMAP account (support/imap_r5.rs: ids and threads as the IMAP sync stores
 //! them, the Sent copies included, `is_outgoing` false everywhere).
 //!
-//! Owner, 2026-11-10: "filters don't work, it makes no sense there is no existing threads with previous response from me and that is
-//! unread". Two causes were found on the real core and one is fixed here: (1) the real core answered `rule_set_count` with a constant
+//! Owner, 2026-11-10: [words not kept]. Two causes were found on the real core and one is fixed here: (1) the real core answered `rule_set_count` with a constant
 //! zero (engine rust_core.rs, a stub): `corpus::rule_set_count` is the real count; (2) the Swift proof builds its facts without the
 //! delta 17 ones (finding in docs/lanes/labels-r5.md). These tests hold what the core says to the definitions.
 //!

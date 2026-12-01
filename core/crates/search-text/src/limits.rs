@@ -39,3 +39,34 @@ pub const SUBSTRING_EXPANSIONS_MAX: usize = contracts::constants::SUBSTRING_EXPA
 /// match-inside: characters of the passage a text match shows, cut at word boundaries around the first occurrence. Row to add;
 /// depends on one line of the search row (SPEC A149 "one line of the text around them").
 pub const SEARCH_PASSAGE_CHARS: usize = contracts::constants::SEARCH_PASSAGE_CHARS as usize;
+/// near-words (unit T1): a typed word of at least this many letters that has no form stands for the index words one letter away.
+pub const NEAR_MIN_CHARS: usize = contracts::constants::NEAR_MIN_CHARS as usize;
+/// near-words: the most index words one typed word stands for by the near rule, the words held by the most mails first.
+pub const NEAR_EXPANSIONS_MAX: usize = contracts::constants::NEAR_EXPANSIONS_MAX as usize;
+/// search-rank (unit T2.1): with two typed words or more, words in the typed order within this many words of the first are NEAR.
+pub const SEARCH_NEAR_WINDOW: u32 = contracts::constants::SEARCH_NEAR_WINDOW as u32;
+/// search-rank (unit T2.3): the ranked hits a search publishes first, with their evidence, before the whole list.
+pub const SEARCH_FIRST_PAGE: usize = contracts::constants::SEARCH_FIRST_PAGE as usize;
+/// unit SA1 (ruling 5 b): the stored forms kept across the typed words of the process, per index generation (src/forms_cache.rs): the
+/// least recently used word's forms dropped first; about 120 bytes a form, so about 6 MB at the bound, whatever the size of the word lists.
+pub const SEARCH_FORMS_CACHE_MAX: usize = contracts::constants::SEARCH_FORMS_CACHE_MAX as usize;
+/// unit SR7b (C3, docs/CONSTANTS.md): BM25F's saturation and length normalisation.
+pub const SEARCH_BM25_K1: f64 = contracts::constants::SEARCH_BM25_K1;
+pub const SEARCH_BM25_B: f64 = contracts::constants::SEARCH_BM25_B;
+/// unit SR7b: the four scored fields' weights, in the order of rank_score.rs (sender, subject, body, attachments).
+pub const SEARCH_WEIGHTS: [f64; 4] = [contracts::constants::SEARCH_WEIGHT_SENDER, contracts::constants::SEARCH_WEIGHT_SUBJECT,
+    contracts::constants::SEARCH_WEIGHT_BODY, contracts::constants::SEARCH_WEIGHT_ATTACHMENTS];
+/// unit SR7b: the share a START form (and a near word) and an INSIDE form count of the word itself.
+pub const SEARCH_START_WEIGHT: f64 = contracts::constants::SEARCH_START_WEIGHT;
+pub const SEARCH_INSIDE_WEIGHT: f64 = contracts::constants::SEARCH_INSIDE_WEIGHT;
+/// unit SR7b: the freshness term, weight x days / (days + age in days).
+pub const SEARCH_FRESH_WEIGHT: f64 = contracts::constants::SEARCH_FRESH_WEIGHT;
+pub const SEARCH_FRESH_DAYS: f64 = contracts::constants::SEARCH_FRESH_DAYS;
+/// unit SR7b: the mails whose positions are read for the proximity term.
+pub const SEARCH_POSITIONS_TOP: usize = contracts::constants::SEARCH_POSITIONS_TOP as usize;
+/// unit SR7b: the score's layout: one typed word's form step (ruling 1), and the person rule's base.
+pub const SEARCH_SCORE_FORM_STEP: f64 = contracts::constants::SEARCH_SCORE_FORM_STEP;
+pub const SEARCH_SCORE_PERSON_BASE: f64 = contracts::constants::SEARCH_SCORE_PERSON_BASE;
+/// unit SR7e: the typed order's term: side by side in the typed order, and within SEARCH_NEAR_WINDOW words in the typed order.
+pub const SEARCH_ORDER_TOGETHER_BONUS: f64 = contracts::constants::SEARCH_ORDER_TOGETHER_BONUS;
+pub const SEARCH_ORDER_NEAR_BONUS: f64 = contracts::constants::SEARCH_ORDER_NEAR_BONUS;

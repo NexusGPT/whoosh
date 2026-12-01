@@ -51,6 +51,10 @@ public final class GemmaEmbedder: BatchTitledEmbedder, ModelFolderNaming, @unche
 
     /// Drops the model now if it has been idle long enough (what the sleeping task does by itself). For the tests.
     @discardableResult public func unloadIfIdle() async -> Bool { await holder.unloadIfIdle() }
+    #if os(iOS)
+    /// UNIT LM1 S3a: the model leaves memory now (after an embed in flight): the phone's one-model rule and its memory warning.
+    @discardableResult public func unloadNow() async -> Bool { await holder.unloadNow() }
+    #endif
 
     /// True while the model sits in memory (for the memory checks).
     public var isModelLoaded: Bool { get async { await holder.isLoaded } }
@@ -63,14 +67,14 @@ public final class GemmaEmbedder: BatchTitledEmbedder, ModelFolderNaming, @unche
     /// Document vectors for the chunks of ONE document under its title (delta 12): the mail's subject goes in the title slot,
     /// `title: <title> | text: <chunk>`; nil or blank gives `title: none`. Blocks the calling thread: the trait is synchronous.
     public func embedTitled(title: String?, texts: [String]) throws -> [[Float]] {
-        let t0 = CFAbsoluteTimeGetCurrent(); defer { EmbedTimes.note(.document, since: t0, texts: texts.count) }   // perf-archive r6: two clock reads
+        let t0 = CFAbsoluteTimeGetCurrent(); EmbedPace.began(t0); defer { EmbedTimes.note(.document, since: t0, texts: texts.count); EmbedPace.ended() }   // perf-archive r6: two clock reads
         return try embedSync(texts.map { DocumentForm.text(title: title, text: $0) })
     }
 
     /// Many mails, each under its own title, in padded forward passes of `batchSize` texts. Each text is cut to `CHUNK_TOKENS`
     /// tokens (a safety: the engine's pieces fit, and a cut is counted in `cutInputs`), so a pass holds at most batchSize x CHUNK_TOKENS tokens.
     public func embedDocumentBatch(_ items: [(title: String?, text: String)]) throws -> [[Float]] {
-        let t0 = CFAbsoluteTimeGetCurrent(); defer { EmbedTimes.note(.document, since: t0, texts: items.count) }   // perf-archive r6: two clock reads
+        let t0 = CFAbsoluteTimeGetCurrent(); EmbedPace.began(t0); defer { EmbedTimes.note(.document, since: t0, texts: items.count); EmbedPace.ended() }   // perf-archive r6: two clock reads
         return try embedSync(items.map { DocumentForm.text(title: $0.title, text: $0.text) })
     }
 
@@ -130,7 +134,12 @@ public final class GemmaEmbedder: BatchTitledEmbedder, ModelFolderNaming, @unche
         let weights = self.weights, dim = outputDimension, cut = inputCut
         // `use` marks the model used when the embedding ENDS, so a long batch is not taken for idleness.
         return try await holder.use(load: { try await Self.load(weights) }) { box in
-            try await Self.run(box.container, prefixed, dim, cut)
+            #if os(iOS)
+            // IX1b: off screen in a run iOS gave no GPU, the passes run on the CPU, task-scoped (mlx-swift 0.33.0, Source/MLX/Device.swift:178,
+            // `withDefaultDevice(_:_:) async rethrows`; read from the package checkout of build/ios-main215)
+            if PhoneIndexDevice.cpu { return try await Device.withDefaultDevice(.cpu) { try await Self.run(box.container, prefixed, dim, cut) } }
+            #endif
+            return try await Self.run(box.container, prefixed, dim, cut)
         }
     }
 

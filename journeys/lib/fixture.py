@@ -26,15 +26,15 @@ def _flow_row(r):
 # row sits in Primary (the label's fallback); the "kept" rows live in the Needs Reply label. SPEC A140 (docs/lanes/flow3-swift.md): step 1 picks every row (its body opens
 # "Hi Assem"), the AI accepts the kept and rejected rows, step 3 keeps the kept ones; the file holds no "entry" row any more (flow-entry-1 is a "kept" row), and
 # step 1 also picks the corpus mails that open the same way (they wait for the AI): picked 37 = 32 rows + 5 of them, accepted 32, kept 24, to Primary 8.
-# The ORDER is the app's, by arrival (docs/lanes/fixture-example.md): FixtureFlow.seedFlowMessagesLocked (FixtureFlow.swift:117-134) walks the file's
-# flow_example in file order and inserts each row at the front of `order` (line 125: `order.insert(r.id, at: 0)`), so the last row of the file arrived
-# last and stands first; FixtureCore.rows(_:) (FixtureCore.swift:925-933) lists `order` filtered, with the pinned rows moved ahead of the others
-# and every other row keeping its place. So the list is: the pinned file messages, the rejected flow rows newest first (the reverse of the file's
-# order), then the file's other messages. ROWS is the list as served, so a check that presses J n times lands on ROWS[n].
+# The ORDER is the app's (grant 30, 20 Nov: the drawn sample shows first): FixtureFlow.seedFlowMessagesLocked walks the file's flow_example in
+# file order and APPENDS each row to `order` (`order.append(r.id)`), dated before the sample's oldest mail, one minute apart; FixtureCore.rows(_:)
+# lists `order` filtered, with the pinned rows moved ahead of the others and every other row keeping its place. So the list is: the pinned file
+# messages, the file's other messages (drawing 9's sample), then the rejected flow rows in the file's order. ROWS is the list as served, so a
+# check that presses J n times lands on ROWS[n].
 FLOW_PRIMARY = [_flow_row(r) for r in FLOW_EXAMPLE if r["step"] == "rejected"]          # in the file's order
 _PINNED = [m for m in FX["messages"] if m.get("pinned")]
 _UNPINNED = [m for m in FX["messages"] if not m.get("pinned")]
-ROWS = _PINNED + FLOW_PRIMARY[::-1] + _UNPINNED
+ROWS = _PINNED + _UNPINNED + FLOW_PRIMARY
 ACCOUNT = {a["id"]: a for a in FX["accounts"]}
 TAB = {t["id"]: t for t in FX["tabs"]}
 PRIMARY_UNREAD = TAB["primary"]["unread"]            # the file's figure; the list serves served_unread("primary", PRIMARY_UNREAD): the file's plus the rejected flow rows
@@ -73,10 +73,50 @@ AI_ARRIVAL = {"id": "why-ai-1", "account": "acc-04", "from": "pia@provanta-note-
               "body": "Hi Assem, a short note about the Provanta contract and the people on the account."}
 
 
-def write_arrival(name, fields):
-    """A one-arrival fixture file for `fixture deliver <name> <path>`: the verb reads `arrivals.<name>` and needs an id and an account."""
+_ARRIVAL_ROOT = {}   # J3: {pid: this program's one arrival folder}
+
+
+def _alive(pid):
+    """Is a process with this id running (a folder of a process that is gone is a leftover)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _sweep(base):
+    """Removes the `whoosh-arrival-<pid>-*` folders whose program is gone (killed by a time limit: no exit hook ran)."""
+    import shutil
+    for n in os.listdir(base):
+        m = re.match(r"whoosh-arrival-(\d+)-", n)
+        if m and not _alive(int(m.group(1))):
+            shutil.rmtree(os.path.join(base, n), ignore_errors=True)
+
+
+def _arrival_root():
+    """J3 (the lead, 30 Nov): ONE folder per program for its arrival files, removed when the program exits (atexit, after a failure too);
+    a folder left by a killed program is removed at the next program's first arrival (checks/iphone/lib/fixturetemp.py)."""
+    import atexit
+    import shutil
     import tempfile
-    path = os.path.join(tempfile.mkdtemp(prefix="whoosh-arrival-"), "arrivals.json")
+    d = _ARRIVAL_ROOT.get(os.getpid())
+    if d is None:
+        base = tempfile.gettempdir()
+        _sweep(base)
+        d = tempfile.mkdtemp(prefix="whoosh-arrival-%d-" % os.getpid())
+        atexit.register(shutil.rmtree, d, True)
+        _ARRIVAL_ROOT[os.getpid()] = d
+    return d
+
+
+def write_arrival(name, fields):
+    """A one-arrival fixture file for `fixture deliver <name> <path>`: the verb reads `arrivals.<name>` and needs an id and an account.
+    Each file in its own folder inside this program's arrival folder (_arrival_root), which goes at the program's exit."""
+    import tempfile
+    path = os.path.join(tempfile.mkdtemp(dir=_arrival_root()), "arrivals.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"arrivals": {name: fields}}, f)
     return path

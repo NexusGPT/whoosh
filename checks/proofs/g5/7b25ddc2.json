@@ -13,10 +13,11 @@
     },
     {
       "kind": "static",
-      "run": "python3 checks/labelscontactsphone-check.py --selftest",
-      "pass": "selftest: [0-9]+ cases green on the model, each red on its mutant",
-      "fail": "NOT RED|not seen red [1-9]|[1-9][0-9]* clean failures",
-      "timeout_s": 900
+      "run": "python3 checks/labelsphone-check.py --selftest",
+      "pass": "(?s)(?=.*mutant id-renamed +-> IP-labels-src\\.ids RED on this case: True)(?=.*\\d+ checks, 0 failed, 0 not judged)",
+      "fail": "RED on this case: False|\\b[1-9]\\d* failed|\\b[1-9]\\d* not judged",
+      "timeout_s": 900,
+      "pr3": "PR3 (30 Nov 2026, lane/proofs-repoint): the phone's labels check today: checks/labelsphone-check.py"
     },
     {
       "kind": "static",
@@ -160,20 +161,6 @@
     },
     {
       "file": "Sources/App/PhoneRoutes.swift",
-      "find": "s.sheet = .composer",
-      "replace": "s.sheet = .palette",
-      "proof": 10,
-      "red": "theComposerOpensAsASheetOverWhateverIsOnScreenAndLeavesTheStackAlone\\(\\) failed|✘ Test theComposerOpensAsASheetOverWhateverIsOnScreenAndLeavesTheStackAlone"
-    },
-    {
-      "file": "Sources/App/PhoneRoutes.swift",
-      "find": "if s.sheet != .composer { s.sheet = .palette }",
-      "replace": "if s.sheet != .composer { s.sheet = .composer }",
-      "proof": 10,
-      "red": "thePaletteOpensAsASheetOverWhateverIsOnScreenButNeverOverTheComposer\\(\\) failed|✘ Test thePaletteOpensAsASheetOverWhateverIsOnScreenButNeverOverTheComposer"
-    },
-    {
-      "file": "Sources/App/PhoneRoutes.swift",
       "find": "s.searching = true",
       "replace": "s.searching = false",
       "proof": 10,
@@ -293,10 +280,11 @@
     },
     {
       "file": "Sources/App/PhoneRouter.swift",
-      "find": "func openSearch() { SearchPhoneModel.shared.open(); send(.openSearch) }",
-      "replace": "func openSearch() { send(.openSearch) }",
+      "find": "func openSearch() { SearchPhoneModel.shared.open(); send(searchOpening) }",
+      "replace": "func openSearch() { send(searchOpening) }",
       "proof": 11,
-      "red": "theSearchPillOpensTheSearchInPlaceAndItsCloseReturnsToTheInbox\\(\\) failed|✘ Test theSearchPillOpensTheSearchInPlaceAndItsCloseReturnsToTheInbox"
+      "red": "theSearchPillOpensTheSearchInPlaceAndItsCloseReturnsToTheInbox\\(\\) failed|✘ Test theSearchPillOpensTheSearchInPlaceAndItsCloseReturnsToTheInbox",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/App/PhoneRouter.swift | 'func openSearch() { SearchPhoneModel.shared.open(); send(.openSearch) }' -> 'func openSearch() { send(.openSearch) }'"
     },
     {
       "file": "Sources/App/PhoneRouter.swift",
@@ -314,24 +302,27 @@
     },
     {
       "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
-      "find": "\"iphone-inbox.back\": { m in PhoneRouter.shared.showMailboxes(); m.surface",
-      "replace": "\"iphone-inbox.back\": { m in m.surface",
+      "find": "                PhoneRouter.shared.showMailboxes()\n                // the opened Duo",
+      "replace": "                // the opened Duo",
       "proof": 11,
-      "red": "settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes\\(\\) failed|✘ Test settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes"
+      "red": "settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes\\(\\) failed|✘ Test settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/InboxPhone/InboxPhoneFeature.swift | '\"iphone-inbox.back\": { m in PhoneRouter.shared.showMailboxes(); m.surface' -> '\"iphone-inbox.back\": { m in m.surface'"
     },
     {
-      "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
+      "file": "Sources/Features/MailboxesPhone/MailboxesPhoneFeature.swift",
       "find": "PhoneRouter.shared.openSettings(); return true }",
       "replace": "PhoneRouter.shared.openLabelsContacts(); return true }",
       "proof": 11,
-      "red": "settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes\\(\\) failed|✘ Test settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes"
+      "red": "settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes\\(\\) failed|✘ Test settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/InboxPhone/InboxPhoneFeature.swift | 'PhoneRouter.shared.openSettings(); return true }' -> 'PhoneRouter.shared.openLabelsContacts(); return true }'"
     },
     {
-      "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
+      "file": "Sources/Features/MailboxesPhone/MailboxesPhoneFeature.swift",
       "find": "PhoneRouter.shared.openLabelsContacts(); return true }",
       "replace": "PhoneRouter.shared.openSettings(); return true }",
       "proof": 11,
-      "red": "settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes\\(\\) failed|✘ Test settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes"
+      "red": "settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes\\(\\) failed|✘ Test settingsAndLabelsOpenFromMailboxesByTheirIdsAndGoBackToMailboxes",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/InboxPhone/InboxPhoneFeature.swift | 'PhoneRouter.shared.openLabelsContacts(); return true }' -> 'PhoneRouter.shared.openSettings(); return true }'"
     },
     {
       "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
@@ -348,11 +339,12 @@
       "red": "theComposeControlAnswersOnlyWhereItIsDrawn\\(\\) failed|✘ Test theComposeControlAnswersOnlyWhereItIsDrawn"
     },
     {
-      "file": "Sources/Features/InboxPhone/InboxPhoneFeature.swift",
-      "find": "\"iphone-mailboxes.settings\": { _ in guard PhoneRouter.shared.onMailboxes else { return false };",
-      "replace": "\"iphone-mailboxes.settings\": { _ in",
+      "file": "Sources/Features/MailboxesPhone/MailboxesPhoneFeature.swift",
+      "find": "c[\"\\(ax).settings\"] = { _ in guard PhoneRouter.shared.onMailboxes else { return false };",
+      "replace": "c[\"\\(ax).settings\"] = { _ in",
       "proof": 11,
-      "red": "mailboxesRowsAnswerOnlyOnMailboxes\\(\\) failed|✘ Test mailboxesRowsAnswerOnlyOnMailboxes"
+      "red": "mailboxesRowsAnswerOnlyOnMailboxes\\(\\) failed|✘ Test mailboxesRowsAnswerOnlyOnMailboxes",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/Features/InboxPhone/InboxPhoneFeature.swift | '\"iphone-mailboxes.settings\": { _ in guard PhoneRouter.shared.onMailboxes else { return false };' -> '\"iphone-mailboxes.settings\": { _ in'"
     },
     {
       "file": "Sources/ControlSocket/FixtureVerbs.swift",
@@ -370,10 +362,11 @@
     },
     {
       "file": "Sources/CoreBridge/FixtureCore.swift",
-      "find": "case (\"settings_sync\", 2) where p[1] == \"error\": return syncBroken ? Self.syncBrokenReason : nil",
-      "replace": "case (\"settings_sync\", 2) where p[1] == \"error\": return nil",
+      "find": "return pairedMac && syncBroken ? Self.syncBrokenReason : nil",
+      "replace": "return nil",
       "proof": 12,
-      "red": "aBrokenSyncAnswersTheCoresReasonOkAndAResetTakeItAway\\(\\) failed|✘ Test aBrokenSyncAnswersTheCoresReasonOkAndAResetTakeItAway"
+      "red": "aBrokenSyncAnswersTheCoresReasonOkAndAResetTakeItAway\\(\\) failed|✘ Test aBrokenSyncAnswersTheCoresReasonOkAndAResetTakeItAway",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was Sources/CoreBridge/FixtureCore.swift | 'case (\"settings_sync\", 2) where p[1] == \"error\": return syncBroken ? Self.syncBrokenReason : nil' -> 'case (\"settings_sync\", 2) where p[1] == \"error\": return nil'"
     },
     {
       "file": "Sources/CoreBridge/FixtureReset.swift",
@@ -402,9 +395,45 @@
       "replace": "",
       "proof": 12,
       "red": "theNotificationDelegateIsTheOneTheAppInstallsAndItAsksForNothing\\(\\) failed|✘ Test theNotificationDelegateIsTheOneTheAppInstallsAndItAsksForNothing"
+    },
+    {
+      "file": "Sources/Features/LabelsPhone/LabelPagePhone.swift",
+      "find": ".accessibilityIdentifier(\"\\(ax).edit\")",
+      "replace": ".accessibilityIdentifier(\"\\(ax).editx\")",
+      "proof": 1,
+      "red": "\\b[1-9]\\d* failed",
+      "pr3": "PR3 (30 Nov 2026, lane/proofs-repoint): new copy: the label page's Edit control without its act"
     }
   ],
   "gap": null,
   "owner": "The palette has no control to open it: the inbox draws no command entry (PhoneChrome.swift \"...\" Menu holds Edit split tabs, Rules, Settings), so PalettePhone.open() is reached only by the socket's iphone-palette.open and the Search/Compose lines of other sheets. Adding a menu row is a look change: the owner decides it. Everything else of this item is proved by proofs 0 to 12 (the unit proofs and selftests) and 9 and 13 to 18 (the seven phone checks through the rig).",
-  "notes": "lane/phone-root has 0 commits outside HEAD (git log HEAD..lane/phone-root printed none). Check files: checks/composerphone-check.py, labelscontactsphone-check.py, palettephone-check.py, searchphone-check.py, settingsphone-check.py, threadphone-check.py, welcomephone-check.py (each takes --selftest). Last self-test lines on the base before this lane: _captures/lead/main81/selftests/checks_<name>-check.log (composerphone '31 mutants, 0 not seen red; 11 acts deleted, 0 not seen red; ...', palettephone 'selftest: 14 cases green on the clean stand-in, 14 of 14 mutants seen red, 0 problems', welcomephone '35 mutants, 0 not seen red; ...', threadphone '46 mutants, 0 not seen red; ...'). Proof 9 is listed as hidden for the form only; it is the check that needs the simulator, state outside for the lead's runner. | gap-phone-wire: proofs 10 (19 tests of the pure reducer, Tests/Unit/PhoneRoutesTests.swift) and 11 (14 tests on the router and the socket clicks, Tests/Unit/PhoneRoutesRouterTests.swift) are unit proofs the lead runs; no new sentence was added (the one new Mailboxes row, Labels, is an existing catalogue key), so proof 7 is unchanged. State stays gap for items 2 to 4 above; the simulator parts are outside. | Round 2 (iphone-rig, 2026-11-12): the iOS 26.5 runtime is installed and scripts/iphone-rig.sh runs the phone with no window (docs/lanes/iphone-rig.md); the lead proofs below are the exact commands through it. IPHONE_APP and MAC_APP are the built .app bundles (the Mac one is the one launch-one.sh takes). Not covered by any proof here: a real tap on a real notification (the cold-start tap); the notification delegate is installed (apps/ios/App/WhooshPhoneApp.swift) and the router path is unit-proved by proof 12. That part needs a real iPhone."
+  "notes": "lane/phone-root has 0 commits outside HEAD (git log HEAD..lane/phone-root printed none). Check files: checks/composerphone-check.py, labelscontactsphone-check.py, palettephone-check.py, searchphone-check.py, settingsphone-check.py, threadphone-check.py, welcomephone-check.py (each takes --selftest). Last self-test lines on the base before this lane: _captures/lead/main81/selftests/checks_<name>-check.log (composerphone '31 mutants, 0 not seen red; 11 acts deleted, 0 not seen red; ...', palettephone 'selftest: 14 cases green on the clean stand-in, 14 of 14 mutants seen red, 0 problems', welcomephone '35 mutants, 0 not seen red; ...', threadphone '46 mutants, 0 not seen red; ...'). Proof 9 is listed as hidden for the form only; it is the check that needs the simulator, state outside for the lead's runner. | gap-phone-wire: proofs 10 (19 tests of the pure reducer, Tests/Unit/PhoneRoutesTests.swift) and 11 (14 tests on the router and the socket clicks, Tests/Unit/PhoneRoutesRouterTests.swift) are unit proofs the lead runs; no new sentence was added (the one new Mailboxes row, Labels, is an existing catalogue key), so proof 7 is unchanged. State stays gap for items 2 to 4 above; the simulator parts are outside. | Round 2 (iphone-rig, 2026-11-12): the iOS 26.5 runtime is installed and scripts/iphone-rig.sh runs the phone with no window (docs/lanes/iphone-rig.md); the lead proofs below are the exact commands through it. IPHONE_APP and MAC_APP are the built .app bundles (the Mac one is the one launch-one.sh takes). Not covered by any proof here: a real tap on a real notification (the cold-start tap); the notification delegate is installed (apps/ios/App/WhooshPhoneApp.swift) and the router path is unit-proved by proof 12. That part needs a real iPhone.",
+  "retired": [
+    {
+      "entry": {
+        "file": "Sources/App/PhoneRoutes.swift",
+        "find": "s.sheet = .composer",
+        "replace": "s.sheet = .palette",
+        "proof": 10,
+        "red": "theComposerOpensAsASheetOverWhateverIsOnScreenAndLeavesTheStackAlone\\(\\) failed|✘ Test theComposerOpensAsASheetOverWhateverIsOnScreenAndLeavesTheStackAlone"
+      },
+      "broke": "the composer opened as a sheet over the stack (`s.sheet = .composer`)",
+      "commit": "f7bac7d50",
+      "date": "2026-11-21",
+      "was_index": 3
+    },
+    {
+      "entry": {
+        "file": "Sources/App/PhoneRoutes.swift",
+        "find": "if s.sheet != .composer { s.sheet = .palette }",
+        "replace": "if s.sheet != .composer { s.sheet = .composer }",
+        "proof": 10,
+        "red": "thePaletteOpensAsASheetOverWhateverIsOnScreenButNeverOverTheComposer\\(\\) failed|✘ Test thePaletteOpensAsASheetOverWhateverIsOnScreenButNeverOverTheComposer"
+      },
+      "broke": "the palette's sheet never opened over the composer's sheet",
+      "commit": "f7bac7d50",
+      "date": "2026-11-21",
+      "was_index": 4
+    }
+  ]
 }

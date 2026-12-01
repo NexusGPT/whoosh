@@ -284,6 +284,18 @@ pub enum Command {
     // waits for the answer; `oauth_sign_in_state` reads where it stands. Refused in words with no client ID set. The
     // refresh token goes to the Keychain; the access token is refreshed before it expires (OAUTH_REFRESH_MARGIN_S).
     StartOAuthSignIn { account_draft_id: String },
+    // The phone's sign-in (A208): as StartOAuthSignIn, but the authorize URL returns to the app's own address
+    // `OAUTH_APP_REDIRECT_URI` (`whoosh://oauth/callback`). The core binds no loopback and opens no browser: the app opens
+    // `Waiting.authorize_url` in its own sign-in sheet (iOS: ASWebAuthenticationSession) and hands the answer to
+    // FinishOAuthSignIn. A second start replaces the first (its answer is no longer used). The Mac keeps StartOAuthSignIn.
+    StartOAuthSignInInApp { account_draft_id: String },
+    // The answer of a StartOAuthSignInInApp: `callback_url` is the whole URL the sheet came back with (empty: the person closed
+    // the sheet). Refused in words, nothing kept, when no sign-in of the address waits for an answer (none started, or its one
+    // answer already used), when the URL is not the app's address or its state is not the sign-in's, or when the provider
+    // refused; the state then reads Refused with those words (a second use leaves the state as it was). A code is exchanged and
+    // the refresh token kept exactly as StartOAuthSignIn's: `oauth_sign_in_state` reads Waiting, then Done or Refused. The URL
+    // carries a code: it is never logged, stored or echoed in a refusal.
+    FinishOAuthSignIn { account_draft_id: String, callback_url: String },
     // ---- Delta 20: AI replies (docs/JOURNEYS.md J10; the pane each command serves is named). A refusal is `CoreError::Invalid { field: <code> }` in
     // English words (reply_ai_logic.rs). `kind` is the use: Auto (Brouillon automatique) or OnDemand (Sur demande, ⌘J).
     // Brouillon automatique and Sur demande: the master switch of a use. Off keeps every other setting.
@@ -639,9 +651,33 @@ pub trait EventSink: Send + Sync {
     fn on_event(&self, event: CoreEvent);
 }
 
+/// Unit P2 (24 Nov 2026): how one account's "check the server now" ended (`WhooshCore::check_server_now`). Only `Checked`, `CheckFailed`
+/// and `TimedOut` asked the server; the others answered at once with the account's state, with no error.
+#[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerCheck {
+    /// The server was asked for new mail in the inbox; what it held is stored (new mail reaches the list by the store's change feed).
+    Checked,
+    /// The server was asked and the check failed (the account's status says why, as for any sync failure).
+    CheckFailed,
+    /// No answer within REFRESH_WAIT_S; the check goes on in the background and its result arrives by the usual events.
+    TimedOut,
+    /// The account's connection is lost and being opened again (no network, a server that closed it).
+    Offline,
+    /// The account is still at its first fetch.
+    FirstFetch,
+    /// The account does not sync now: signed out or refused, paused, stopped, or unknown to the core.
+    NotSyncing,
+}
+
+/// One account's answer to `check_server_now`.
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct ServerCheckAnswer { pub account_id: String, pub outcome: ServerCheck }
+
 /// The core, as every view sees it. The Rust core implements it over the store; the Swift
 /// FixtureCore implements it over docs/design/fixtures/mac-main-sample.json. The views are
 /// the same in both cases: only the launch flag differs.
+/// Unit P2, ruling P2.8: `check_server_now` is a plain blocking method, as every other one: the Swift UniFFI 0.29 makes for an async
+/// method of this interface does not compile in Swift 6 mode (build d035bbfad, contracts.swift:35839 and :35868).
 #[uniffi::export(with_foreign)]
 pub trait WhooshCore: Send + Sync {
     fn run(&self, command: Command) -> Result<CommandOutcome, CoreError>;
@@ -766,4 +802,11 @@ pub trait WhooshCore: Send + Sync {
     /// OutboxTick per open entry: an empty outbox sends none, so read `outbox()` for the empty state).
     fn subscribe(&self, stream: StreamKind, sink: Arc<dyn EventSink>) -> u64;
     fn unsubscribe(&self, subscription: u64);
+    /// Unit P2 (the phone's pull): asks each listed account's running connection to look for new mail in the inbox now (an empty list:
+    /// every account), and answers when each check ended or failed, at most REFRESH_WAIT_S seconds later. An account with no listening
+    /// connection answers at once with its state. One answer per account asked. BLOCKS its caller's thread until then (at most
+    /// REFRESH_WAIT_S): never call it on the main thread (the phone calls it on a detached task) nor on the core's own runtime.
+    fn check_server_now(&self, account_ids: Vec<String>) -> Vec<ServerCheckAnswer> {
+        account_ids.into_iter().map(|account_id| ServerCheckAnswer { account_id, outcome: ServerCheck::NotSyncing }).collect()
+    }
 }

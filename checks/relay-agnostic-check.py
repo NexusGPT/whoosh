@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""relay-agnostic check: the open-source code names no relay host. SPEC A80 (owner, 2026-11-09): "It needs to be
-agnostic in the open source code so that people can decide what they do, but in our case we can host on nexus".
+"""relay-agnostic check: the open-source code names no relay host. SPEC A80 (owner, 2026-11-09): [words not kept].
 
     python3 checks/relay-agnostic-check.py        audit the tracked files of this repository
 

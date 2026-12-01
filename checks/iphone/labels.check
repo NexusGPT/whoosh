@@ -1,0 +1,3 @@
+# The labels part (IP-labels-1 to 5, docs/TEST-PLAN.md rows IP-labels-1 to IP-labels-4). One line: the part's own check, run in the hidden phone rig with the welcome left.
+# The old combined check of the labels and contacts screen (labelscontactsphone) is retired with the read-only design it judged (docs/lanes/labels.md, "Retired").
+labelsphone|p|python3 checks/labelsphone-check.py

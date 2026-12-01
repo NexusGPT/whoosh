@@ -1,0 +1,287 @@
+[
+ {
+  "screen": "iphone-labels-contacts",
+  "state": "label-page",
+  "caption": "Screen 45 · A label's page, three steps and Meaning",
+  "drawing": 45,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.labels"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.list.label.lbl-9"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.steps"
+   ]
+  ],
+  "want": "iphone-labels-contacts",
+  "must": [
+   "Meaning",
+   "Entry rules",
+   "AI sorting",
+   "Exit filter"
+  ],
+  "absent": [
+   "Rules are edited on the Mac.",
+   "Chain 1",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-labels-contacts",
+  "state": "entry-rules",
+  "caption": "Screen 46 · Entry rules, chains and rule lines",
+  "drawing": 46,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.labels"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.list.label.lbl-9"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.steps"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.step.entry"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.chains"
+   ]
+  ],
+  "want": "iphone-labels-contacts",
+  "must": [
+   "Entry rules",
+   "Chain 1",
+   "Add a rule",
+   "Add a chain"
+  ],
+  "absent": [
+   "Meaning",
+   "Who decides",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-labels-contacts",
+  "state": "rule-line",
+  "caption": "Screen 47 · The Rule sheet over the entry rules: the field Subject picked, the condition contains, the value order typed",
+  "drawing": 47,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.labels"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.list.label.lbl-10"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.steps"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.step.entry"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.chains"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.chain.entry.rule.add"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.rulesheet"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.chain.entry.rule.0.kind.subject"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.chain.entry.rule.0.op.contains"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.rulesheet.focus"
+   ],
+   [
+    "type",
+    "order"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.chain.entry.rule.0.value"
+   ]
+  ],
+  "want": "iphone-labels-contacts",
+  "must": [
+   "Rule",
+   "Field",
+   "Condition",
+   "Subject",
+   "contains",
+   "order"
+  ],
+  "absent": [
+   "Meaning",
+   "Who decides",
+   "Smart folders"
+  ],
+  "all": [
+   "Field",
+   "Condition",
+   "order"
+  ],
+  "note": "frame 47: the Rule sheet opened by Add a rule on the entry chain (the new rule is index 0 on an empty chain; a wrong index refuses the click and reads NOT JUDGED naming it); Subject and contains are picked by their own doors, order is typed into the value field, which the sheet focuses when it opens (the `type` verb goes to the focused field). The drawing's four conditions on two lines are not drawn by the app: a text field offers only contains and does not contain (RuleKind.operators) The value door is NOT clicked: it sets the model's values but not the field's own text, so on build 678b98069 the field stayed empty with its hint; typing into the focused field fills it. 'order' must be read. The step before `type` waits on iphone-labels-contacts.rulesheet.focus (lane/labels 5f7220816): the row answers only while the value field holds the focus, so the word is typed into a focused field (build 90b1c093d typed before the focus landed: the caret stood, 'order' was not read). The value door is clicked AFTER the typing (lane/labels 7879f47c3): the socket's `type` writes the app's typed-text buffer, not a field, and the door reads that buffer and sets the rule's value through the model; the sheet's field shows a value set that way. This replaces the earlier reading that the click must be left out."
+ },
+ {
+  "screen": "iphone-labels-contacts",
+  "state": "ai-sorting",
+  "caption": "Screen 48 · AI sorting, the question, what the AI reads, who decides",
+  "drawing": 48,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.labels"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.list.label.needs-reply"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.steps"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.step.ai"
+   ]
+  ],
+  "want": "iphone-labels-contacts",
+  "must": [
+   "AI sorting",
+   "The question",
+   "The AI reads",
+   "Who decides",
+   "The AI files a mail from"
+  ],
+  "absent": [
+   "Chain 1",
+   "Add a rule",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-labels-contacts",
+  "state": "preview",
+  "caption": "Screen 45 · Preview of a changed label: Suppliers with the AI card switched off",
+  "drawing": 45,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.labels"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.list.label.lbl-9"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.steps"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.step.ai.switch"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.preview.open"
+   ]
+  ],
+  "want": "iphone-labels-contacts",
+  "must": [
+   "Preview",
+   "join ·",
+   "leaves ·",
+   "stay"
+  ],
+  "absent": [
+   "Nothing is changed yet.",
+   "Entry filter",
+   "Wrong?",
+   "Smart folders"
+  ]
+ },
+ {
+  "screen": "iphone-labels-contacts",
+  "state": "preview-empty",
+  "caption": "Screen 45 · Preview with nothing changed yet, empty on purpose",
+  "drawing": 45,
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.labels"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.list.label.social"
+   ],
+   [
+    "wait",
+    "iphone-labels-contacts.steps"
+   ],
+   [
+    "click",
+    "iphone-labels-contacts.preview.open"
+   ]
+  ],
+  "want": "iphone-labels-contacts",
+  "must": [
+   "Preview",
+   "Nothing is changed yet."
+  ],
+  "absent": [
+   "Entry filter",
+   "Wrong?",
+   "Smart folders"
+  ],
+  "empty": true
+ }
+]

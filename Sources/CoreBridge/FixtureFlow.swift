@@ -115,16 +115,21 @@ extension FixtureCore {
     /// picked). "kept" and "rejected": step 1 picked them and the AI accepted them (the fixture model offers one pick per row, so the ruling is stated by the row); step 3
     /// keeps an unanswered one and sends an answered one to the fallback. The file holds 1 entry row, 23 kept and 8 rejected: 32 rows picked by step 1 (plus the corpus
     /// mails that open "Hi Assem"), 31 accepted by the AI, 23 kept by the exit filter, 8 sent to the fallback; after a reply on one kept message 22 kept and 9 sent.
+    /// Grant 30 (lead, 20 Nov: the first screen a person sees was filled with these rows above drawing 9's sample): the rows are APPENDED to the list's
+    /// order, in the file's order, and dated before the sample's oldest mail (one minute apart), so the drawn sample shows first; no count changes.
     func seedFlowMessagesLocked() {
         let lid = Self.exampleLabelId
         guard labelRows.contains(where: { $0.id == lid }) else { return }
+        let oldest = receivedAt.values.min() ?? clock.nowMs()
+        var placed: Int64 = 0
         for r in fx.flow_example ?? [] {
             guard !messages.contains(where: { $0.id == r.id }), accountIdsLocked().contains(r.account) else { continue }
             let m = FixtureFile.Message(id: r.id, sender: r.sender, from: r.from, account: r.account, subject: r.subject, preview: String(r.body.prefix(160)), time: "",
                                         unread: true, pinned: false, attachments: r.attachments, thread_count: 1, trackers_blocked: 0, tab: "primary", body: [r.body],
                                         quoted: nil, date: nil, thread: nil)
-            messages.insert(m, at: 0); order.insert(r.id, at: 0)
-            account[r.id] = r.account; receivedAt[r.id] = clock.nowMs(); pinned[r.id] = false; inserted.insert(r.id)
+            placed += 1
+            messages.append(m); order.append(r.id)
+            account[r.id] = r.account; receivedAt[r.id] = oldest - placed * 60_000; pinned[r.id] = false; inserted.insert(r.id)
             switch r.step {
             case "entry":
                 if case .picked(let c) = entryReadLocked(labelRows.first { $0.id == lid }!, facts(m)) { flowCard[r.id, default: [:]][lid] = (.entry, c) }   // picked, the AI said no

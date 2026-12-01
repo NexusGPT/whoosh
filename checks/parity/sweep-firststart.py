@@ -2,7 +2,7 @@
 """sweep-firststart: the control sweep of the first-start flow `mac-first-start` (the ten steps over the main window: Continue, Back, Skip, Add account,
 the try-it field of step 2, the try-it keys of step 3, the three keys Enter, Esc and cmd-[, and the AI step's doors).
 
-Owner, 2026-11-11: "the email sender account selector button isn't working btw, you haven't properly tested every button/feature".
+Owner, 2026-11-11: [words not kept].
 Every control of the flow, clicked or pressed ONCE through the door the app registers, its visible outcome read through the control socket.
 The import step, the Reponses step and the AI setup marks are the Welcome window's own screens: their controls are swept by
 checks/parity/par-welcomemac.py (`welcomemac-sweep-*`, docs/lanes/sweep-welcomemac.md); this file does not click them twice, and

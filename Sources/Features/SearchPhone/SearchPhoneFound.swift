@@ -30,4 +30,19 @@ enum SearchPhoneFound {
         for r in ranges { if let ar = Range(r, in: a) { a[ar].backgroundColor = tint } }
         return a
     }
+
+    /// The plain passage line of a result the engine gave no passage for: one line of the text around the typed letters, as the Mac's `SearchLetters.passage`
+    /// makes it. The row draws it and `handOver` gives the open mail the very same line and words, so the two can never differ.
+    static func plainLine(_ r: SearchResult, terms: [String]) -> (line: String, marks: [Range<String.Index>])? {
+        SearchLetters.passage(SearchPhoneWords.passage(r), words: SearchLetters.words(terms))
+    }
+
+    /// What the open mail receives: the Mac's own hand-over when it gives one; else, when the row's plain passage line holds marks, a passage made from that very line and
+    /// those very words (so whatever the row marks, the mail marks).
+    static func handOver(_ r: SearchResult, terms: [String]) -> ReaderPassage? {
+        if let own = ReaderPassage.of(r) { return own }
+        guard r.found == nil, r.attachmentName == nil, let p = plainLine(r, terms: terms), !p.marks.isEmpty else { return nil }
+        return ReaderPassage(messageId: r.hitMessageId.isEmpty ? r.row.messageId : r.hitMessageId, threadId: r.row.threadId, text: p.line,
+                             letters: SearchLetters.words(terms), source: .text, fileName: nil)
+    }
 }

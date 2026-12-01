@@ -389,24 +389,45 @@ def main():
         print("no socket: run under scripts/launch-one.sh"); return 3
     subprocess.run([sys.executable, os.path.join(FX, "make_fixture.py")], check=True, stdout=subprocess.DEVNULL)
     want_shots = "--shots" in sys.argv
-    c = Ctl(); fails = 0
+    box = {"c": Ctl()}
     os.makedirs(SHOTS, exist_ok=True)
 
     def shot(name):
         if not want_shots: return
+        c = box["c"]
         for theme in ("light", "dark"):
             c.call("theme", theme); time.sleep(0.4)
             r = c.call("shot", "mac-ondeviceai")
             if r.get("ok") and r.get("path"): os.replace(r["path"], os.path.join(SHOTS, "%s-%s.png" % (name, theme)))
         c.call("theme", "light")
 
-    for name, fn in CASES:
-        try: ok, why = fn(c, shot)
-        except Exception as e: ok, why = False, "raised %r" % (e,)
-        fails += 0 if ok else 1
-        print("%s  %s  %s" % ("PASS" if ok else "FAIL", name, why))
+    fails = run_cases(CASES, box, Ctl, shot)
     print("%d cases, %d failed" % (len(CASES), fails))
     return 1 if fails else 0
+
+
+def run_cases(cases, box, connect, shot):
+    """Each case on the client in `box`; its line printed; the number failed returned.
+    FL4 (the lead's ruling, 30 Nov, rig-hidden-check's form): a case that raised may have left a request unanswered on its socket (a
+    reply later than the 20 s limit); that late reply would then be read as the next case's first answer. So after a case raised, the
+    next case gets a FRESH connection, the old socket closed first. The client keeps its contract (ok:false as a value, its 20 s limit,
+    its shot wait)."""
+    fails = 0
+    for name, fn in cases:
+        try: ok, why = fn(box["c"], shot)
+        except Exception as e:
+            ok, why = False, "raised %r" % (e,)
+            try:
+                box["c"].s.close()
+            except OSError:
+                pass
+            try:
+                box["c"] = connect()
+            except OSError as e2:   # no new connection: the next cases fail on the closed one, each with its words, as before
+                why += "; no fresh connection: %r" % (e2,)
+        fails += 0 if ok else 1
+        print("%s  %s  %s" % ("PASS" if ok else "FAIL", name, why))
+    return fails
 
 
 if __name__ == "__main__":

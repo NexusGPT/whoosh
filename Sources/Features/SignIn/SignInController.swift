@@ -80,8 +80,44 @@ public final class SignInController {
          "note": SignInWords.chatgptNote]
     }
 
+    /// The sign-in route of a provider the core STORED for an account (contract `Account.provider`), or nil when that provider signs in
+    /// by password. The twin of `provider(forAddress:)` for an account that exists: a Microsoft 365 account on a company's own domain is
+    /// stored as Microsoft though its domain is in no list (A208; the owner's account, 19 Nov 2026).
+    public static func provider(stored p: MailProvider) -> SignInProvider? {
+        switch p {
+        case .microsoft: return .microsoft
+        case .google: return .google
+        case .fastmail: return .fastmail
+        default: return nil
+        }
+    }
+
+    /// Sign in again on an account, routed by the provider the core stored for it, never by its address's domain. Nil when the account is
+    /// unknown or its provider signs in by password: the caller opens the add-account screen for the password. Else the route's start.
+    public func signInAgain(accountId: String, model: AppModel) -> Bool? {
+        guard let a = model.core.accounts().first(where: { $0.id == accountId }), let p = Self.provider(stored: a.provider) else { return nil }
+        setAddress(a.address)
+        #if os(macOS)
+        // A208: the Mac signs a Microsoft account in again through the core's own loopback sign-in (MacReSignIn), never this route's plist
+        // client ID or its vault; the core resumes the account's sync when it ends Done
+        if p == .microsoft, model.host.fixture == nil {
+            phase = .connecting(p)
+            return MacReSignIn.begin(address: a.address, core: model.core) { [weak self] end in self?.phase = end }
+        }
+        #endif
+        return beginMailSignIn(p, model: model)
+    }
+
     /// Starts a mail route. Returns after the sheet is up; `phase` tells how it ended.
     public func beginMailSignIn(_ provider: SignInProvider, model: AppModel) -> Bool {
+        #if os(iOS)
+        // A208: on an iPhone a Microsoft account signs in again through the core's in-app sign-in (whoosh://oauth/callback, the iPhone's own
+        // sheet), never the Mac's loopback and never this route's plist client ID (PhoneReSignIn.swift). Google and Fastmail keep this route.
+        if provider == .microsoft, !address.isEmpty {
+            phase = .connecting(provider)
+            return PhoneReSignIn.begin(address: address, core: model.core) { [weak self] end in self?.phase = end }
+        }
+        #endif
         guard let service, !address.isEmpty else { phase = .failed("Type your address first."); return false }
         if service.refusesAddress(provider) { phase = .failed(service.refusal()); return true }   // a test copy: at once, no sheet, no request
         phase = .connecting(provider)
@@ -152,7 +188,7 @@ struct RigChatGPTSheet: AuthorizationUI {
     func authorize(_ url: URL, callbackScheme: String) async throws -> URL {
         let state = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value ?? ""
         let query = approve ? "code=rig-code&state=\(state)" : "error=access_denied&error_description=Refused%20in%20the%20sign-in%20page.&state=\(state)"
-        guard let u = URL(string: "\(callbackScheme):/oauth/callback?\(query)") else { throw SignInError.words(RigNet.refusedWords) }
+        guard let u = URL(string: "\(callbackScheme)://oauth/callback?\(query)") else { throw SignInError.words(RigNet.refusedWords) }
         return u
     }
 }

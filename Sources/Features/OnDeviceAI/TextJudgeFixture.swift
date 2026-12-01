@@ -3,7 +3,7 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Rig only (the owner's question "AI filter seeing 0 messages", lead's round 10 of hid-ai): can an on-device LANGUAGE model judge the labels the
+/// Rig only (the owner's question [words not kept], lead's round 10 of hid-ai): can an on-device LANGUAGE model judge the labels the
 /// decision model cannot? `fixture textjudge <cases.tsv> <out.json>` (FixtureEvents.run calls `start` and answers its refusal) runs the cases of
 /// checks/textjudge-sanity.py on each text backend this test copy has, and writes the table the check reads. It never runs on the owner's copy
 /// (`RigNet.rig`), asks nothing outside this Mac (Apple Intelligence's system model and the MLX model folder are both on this Mac), writes

@@ -1,0 +1,2 @@
+# The phone frame (IP-phoneframe-1 to 3). The round runs the phone launch; the three Duo launches are run by the lead with RIG_APP_ARGS (docs/lanes/phoneframe.md).
+phoneframe|p|python3 checks/phoneframe-check.py

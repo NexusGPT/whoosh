@@ -1,0 +1,25 @@
+[
+ {
+  "screen": "iphone-live-activity",
+  "state": "preview",
+  "drawing": "69",
+  "caption": "69 A send in flight: the Dynamic Island and the Lock Screen rows, drawn by the app's preview host",
+  "steps": [
+   [
+    "click",
+    "iphone-live-activity.preview.open"
+   ]
+  ],
+  "want": "iphone-live-activity",
+  "must": [
+   "Sending in 6 s",
+   "Undo"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Search or type a command",
+   "Primary"
+  ]
+ }
+]

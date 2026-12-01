@@ -105,7 +105,7 @@ struct QuickReplyInstructionRow: View {
     }
 }
 
-/// The field under an AI draft (board ai-replies-r5 "On a thread"; owner: "I like better the updates/changes here"): say
+/// The field under an AI draft (board ai-replies-r5 "On a thread"; owner): say
 /// what to change, Return, and the draft is rewritten in place. It dims while the rewrite is on its way; typing never waits.
 struct QuickReplyChangeRow: View {
     let model: QuickReplyModel

@@ -16,6 +16,11 @@ final class SendWaveStage {
     private var monitor: Any?
     private var start: Date?
     private var pool: [ObjectIdentifier: SendWaveOverlay] = [:]
+    /// The panes that are open now and asked for a glass (SendWave.swift `.task`); when the last one closes and no wave runs, every glass panel is let go.
+    private var openPanes: Set<String> = []
+    /// For the socket row `mac-main.sendwave.glass`: how many glass panels exist and how many panes asked for one.
+    var glassCount: Int { pool.count }
+    var openPaneCount: Int { openPanes.count }
     private var showing: [SendWaveOverlay] = []
     private let recorder = SendWaveRecorder()
 
@@ -41,6 +46,27 @@ final class SendWaveStage {
         }
     }
 
+    /// Called once when the pane that can wave opens (SendWave.swift `.task`), never at launch: the glass panel of this window is built now, hidden, so the first send does not build an
+    /// NSPanel and its hosting view on the key's own turn (the phone does the same: SendWavePhoneStage.prepare).
+    /// The panel is a borderless NSPanel with an empty hosting view: no Metal layer and no texture exist until a wave shows a picture (the shader's pipeline is compiled by
+    /// `SendWaveShader.warm`, once per process). It leaves when the last pane that asked for one closes (`release`).
+    func prewarm(_ window: NSWindow?, pane: String) {
+        openPanes.insert(pane)
+        guard let window, pool[ObjectIdentifier(window)] == nil else { return }
+        pool[ObjectIdentifier(window)] = SendWaveOverlay()
+    }
+
+    /// The pane closed: its ask is withdrawn; with no pane left and no wave running every glass panel is released (a running wave releases them when it ends).
+    func release(pane: String) {
+        openPanes.remove(pane)
+        dropIfUnused()
+    }
+
+    private func dropIfUnused() {
+        guard openPanes.isEmpty, meter == nil, SendWaveCenter.mutant != "glass-stays-after-close" else { return }
+        pool.removeAll()
+    }
+
     func interrupt(_ why: String, pane: String) { if self.pane == pane, meter != nil { finish(why) } }
 
     /// The first display frame after the send: origin on screen, every window's picture asked for.
@@ -49,7 +75,8 @@ final class SendWaveStage {
         let targets = Self.windows()
         let reach = SendWaveGeometry.reach(from: origin, over: targets.map(\.frame))
         SendWaveCenter.shared.update(pane, id: id) { r in
-            r.origin = origin; r.hole = hole; r.windows = targets.count
+            r.origin = origin; r.hole = hole; r.windows = targets.count; r.reach = Double(reach)
+            r.areaW = Double(targets.map(\.frame.width).max() ?? 0); r.areaH = Double(targets.map(\.frame.height).max() ?? 0)
         }
         let (pane, id) = (self.pane, self.id)
         for t in targets {
@@ -86,6 +113,7 @@ final class SendWaveStage {
         showing.forEach { $0.hide() }; showing = []
         start = nil
         recorder.flush()
+        dropIfUnused()
     }
 
     /// Every Whoosh window a person can see now (the main window, a pop-out composer, Settings, the notch panel),

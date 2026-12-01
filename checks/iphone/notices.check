@@ -1,0 +1,3 @@
+# notices part: the phone notices by weight, the emblem or the app icon, Copy for a code, reply from a notice, the icon's badge (IP-notices-1 to 3)
+notices-phone|p|python3 checks/noticesphone-check.py
+notices-push|p|python3 checks/noticesphone-push.py

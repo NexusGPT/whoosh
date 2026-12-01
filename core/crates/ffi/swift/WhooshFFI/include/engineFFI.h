@@ -257,6 +257,21 @@ void uniffi_engine_fn_func_expect_background_embedder(RustCallStatus *_Nonnull o
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_HOLD_INDEX_FOR_ANSWER
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_HOLD_INDEX_FOR_ANSWER
+void uniffi_engine_fn_func_hold_index_for_answer(int8_t on, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_HOLD_INDEX_FOR_APP
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_HOLD_INDEX_FOR_APP
+void uniffi_engine_fn_func_hold_index_for_app(int8_t held, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_INDEX_COMMIT_NOW
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_INDEX_COMMIT_NOW
+int8_t uniffi_engine_fn_func_index_commit_now(uint64_t within_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_NOTE_OWNER_ACTIVITY
 #define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_NOTE_OWNER_ACTIVITY
 void uniffi_engine_fn_func_note_owner_activity(RustCallStatus *_Nonnull out_status
@@ -286,6 +301,21 @@ void uniffi_engine_fn_func_set_background_embedder(RustBuffer embedder, RustCall
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_EMBEDDING_MODEL_FOLDER
 #define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_EMBEDDING_MODEL_FOLDER
 void uniffi_engine_fn_func_set_embedding_model_folder(RustBuffer path, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_INDEX_REST_AFTER_ACTS_ONLY
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_INDEX_REST_AFTER_ACTS_ONLY
+void uniffi_engine_fn_func_set_index_rest_after_acts_only(int8_t on, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_LOW_POWER_MODE
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_LOW_POWER_MODE
+void uniffi_engine_fn_func_set_low_power_mode(int8_t on, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_WRITER_LOCAL_MODEL
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_FN_FUNC_SET_WRITER_LOCAL_MODEL
+void uniffi_engine_fn_func_set_writer_local_model(RustBuffer model, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_ENGINE_RUSTBUFFER_ALLOC
@@ -574,6 +604,24 @@ uint16_t uniffi_engine_checksum_func_expect_background_embedder(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_HOLD_INDEX_FOR_ANSWER
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_HOLD_INDEX_FOR_ANSWER
+uint16_t uniffi_engine_checksum_func_hold_index_for_answer(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_HOLD_INDEX_FOR_APP
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_HOLD_INDEX_FOR_APP
+uint16_t uniffi_engine_checksum_func_hold_index_for_app(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_INDEX_COMMIT_NOW
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_INDEX_COMMIT_NOW
+uint16_t uniffi_engine_checksum_func_index_commit_now(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_NOTE_OWNER_ACTIVITY
 #define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_NOTE_OWNER_ACTIVITY
 uint16_t uniffi_engine_checksum_func_note_owner_activity(void
@@ -607,6 +655,24 @@ uint16_t uniffi_engine_checksum_func_set_background_embedder(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_EMBEDDING_MODEL_FOLDER
 #define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_EMBEDDING_MODEL_FOLDER
 uint16_t uniffi_engine_checksum_func_set_embedding_model_folder(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_INDEX_REST_AFTER_ACTS_ONLY
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_INDEX_REST_AFTER_ACTS_ONLY
+uint16_t uniffi_engine_checksum_func_set_index_rest_after_acts_only(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_LOW_POWER_MODE
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_LOW_POWER_MODE
+uint16_t uniffi_engine_checksum_func_set_low_power_mode(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_WRITER_LOCAL_MODEL
+#define UNIFFI_FFIDEF_UNIFFI_ENGINE_CHECKSUM_FUNC_SET_WRITER_LOCAL_MODEL
+uint16_t uniffi_engine_checksum_func_set_writer_local_model(void
     
 );
 #endif

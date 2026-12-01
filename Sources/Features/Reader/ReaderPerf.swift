@@ -1,7 +1,7 @@
 import Foundation
 import QuartzCore
 
-/// The reader's own cost meter (round 5, owner 2026-11-08 10:51: "navigation with arrows is WAYYYY TOO SLOW AND HEAVY").
+/// The reader's own cost meter (round 5, owner 2026-11-08 10:51).
 /// Counts what the reader does per focus change (thread builds, body loads, pane body evaluations, cross-fades) and,
 /// between `mac-main.reader.perf.start` and `.stop`, the length of every main-thread run loop turn. A check reads
 /// `rows mac-main.reader.perf`; nothing here runs unless a check starts it, except the plain counters.

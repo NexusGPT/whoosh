@@ -8,8 +8,7 @@ const CONSTANTS: &str = include_str!("../../../../docs/CONSTANTS.md");
 
 // ---------------------------------------------------------------- the label record
 
-/// Where a label is visible: every mailbox (account), or one account only (owner 2026-11-08 09:45: "labels can be common
-/// to all mailboxes or specific to ones"). The one truth of the owner's choice; `MailLabel.account_ids` is the derived read.
+/// Where a label is visible: every mailbox (account), or one account only (owner 2026-11-08 09:45). The one truth of the owner's choice; `MailLabel.account_ids` is the derived read.
 #[derive(uniffi::Enum, Debug, Clone, PartialEq, Eq)]
 pub enum LabelScope { All, Account { account_id: String } }
 
@@ -17,7 +16,7 @@ pub enum LabelScope { All, Account { account_id: String } }
 #[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LabelKind { BuiltIn, Owner }
 
-/// How a rule set's conditions combine (owner 2026-11-08: "match any | all per label").
+/// How a rule set's conditions combine (owner 2026-11-08).
 #[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchMode { Any, All }
 
@@ -141,7 +140,7 @@ pub enum SuggestionEffect {
 /// The key of the all-inboxes count in `Counts.mailboxes`.
 pub const MAILBOX_ALL_KEY: &str = "all inboxes";
 
-/// Which mailbox a list shows besides the inbox (owner 2026-11-08: "there is no other tabs except the sent/spam/etc."). The
+/// Which mailbox a list shows besides the inbox (owner 2026-11-08). The
 /// inbox itself, with its tab strip of pinned labels, is `InboxQuery.mailbox == None`: UniFFI cannot default an enum field, and
 /// a variant for "the inbox" beside None would give two spellings of one thing.
 #[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq, Eq, Hash)]

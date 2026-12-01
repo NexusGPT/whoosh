@@ -570,7 +570,7 @@ pub enum RuleCondition {
     /// condition: a fact left on "—" has no row, so an illegal "any" condition cannot be built. Pièce jointe "yes" keeps the old
     /// `HasAttachment` spelling (one reading, `condition_fact`); "no" is `Fact { HasAttachment, wanted: false }`.
     Fact { fact: MessageFact, wanted: bool },
-    /// Round 18 (owner, 13 Nov 07:30: "the actual rule (e.g., Domain) and condition (is/is not) separately"): the NEGATED twin of one text or identity condition.
+    /// Round 18 (owner, 13 Nov 07:30): the NEGATED twin of one text or identity condition.
     /// `Not { field: Domain, value: "x" }` is "Domain is not x"; `Not { field: SubjectContains, .. }` is "Subject does not contain". It holds exactly when the
     /// positive twin does not (`RuleCondition::positive_twin`), so a blank value, which the positive form never matches, is matched by every message: a row with a
     /// blank value is refused before it is written, like the positive ones (`condition_is_blank`).

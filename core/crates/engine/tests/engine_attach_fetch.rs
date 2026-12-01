@@ -25,7 +25,8 @@ const WAIT: Duration = Duration::from_secs(25);
 const PER_STEP: usize = 4;
 const PAUSE_MS: u64 = 2_000;
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
-const CAP_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// unit F3.2: the one total of the background's files (FILES_KEPT_TOTAL_MAX_BYTES, which replaced ATTACH_AUTO_KEEP_TOTAL_MAX_BYTES), read from the constants.
+const CAP_BYTES: u64 = contracts::constants::FILES_KEPT_TOTAL_MAX_BYTES;
 const STATE: &str = "attachment/auto-fetch/transfer";
 const WORDS: &str = "Warehouse budget approved by the quarterly committee";
 
@@ -101,6 +102,8 @@ impl Rig {
         let srv = rt.block_on(Server::start(&[], 1));
         for (uid, fx) in mails { srv.put(uid, fx); }
         let dir = tempfile::tempdir().unwrap();
+        // unit F3.1: this file proves the AUTOMATIC fetch; the background's own keep of a fetched body's files is off here (engine_files_kept.rs proves it)
+        std::env::set_var("WHOOSH_FILES_KEEP", "off");
         let core = RustCore::open_production(dir.path().to_str().unwrap(), true).expect("the rig core opens");
         let account = core.store().add_account(USER, "Owner", MailProvider::Microsoft, "svc\u{1f}acct", false, config(), 1).unwrap();
         Rig { _rt: rt, srv, dir, core, account }
@@ -157,20 +160,21 @@ fn a_mail_with_a_pdf_and_a_text_file_gets_both_fetched_and_cut_with_no_command()
     assert!(r.log().lines().all(|l| !l.contains("not fetched automatically")), "no failure line");
 }
 
-/// (2) A picture is not fetched (only its row stays); the text file of the same mail is.
-/// BROKEN COPY: attachment_auto.rs `text_kind`, `matches!(..., AttachmentKind::Pdf | AttachmentKind::PlainText)` -> `true` (the picture is fetched: red on the part count).
+/// (2) unit F3.3 REVERSES this case. It read "A picture is not fetched (only its row stays); the text file of the same mail is." Ruling F3.3 (the lead,
+/// 29 Nov): the automatic fetch takes EVERY kind within ATTACH_AUTO_FETCH_MAX_BYTES; the text reading stays for PDF and plain text only.
+/// BROKEN COPY: attachment_auto.rs `enqueue`, put back `|| !text_kind(&mime, &name)` in its `if` (the picture stays a row: red on `on_disk`).
 #[test]
-fn a_picture_is_not_fetched() {
+fn auto_fetch_takes_every_kind_within_its_cap() {
     let r = Rig::open(vec![(7, mail(7, &[("image/png", "photo.png", tiny_png()), ("text/plain", "notes.txt", tiny_text())]))]);
     r.store_mail(7, 1_700_000_007_000);
     r.source();
     r.prefetch();
-    r.drained(1, 0);
-    std::thread::sleep(Duration::from_millis(500));
-    assert!(!r.on_disk(7, 0), "the picture stays a row");
+    r.drained(2, 0);
+    assert!(r.on_disk(7, 0), "the picture is fetched too");
     assert!(r.on_disk(7, 1), "the text file is here");
-    assert_eq!(r.parts().len(), 1, "only the text file's part was asked: {:?}", r.parts());
-    assert!(r.parts()[0].contains("BODY.PEEK[3]"), "the text file is part 3: {:?}", r.parts());
+    assert_eq!(r.parts().len(), 2, "one part fetch each: {:?}", r.parts());
+    assert!(r.chunks(7, 0).is_empty(), "no text round for a picture");
+    assert!(!r.chunks(7, 1).is_empty(), "the text file is cut");
 }
 
 /// (3) A file over the size limit is not fetched. The row says 10 MiB + 1 (a stored mail's row, the backfill finds it); the server HOLDS its part, so a copy that
@@ -297,11 +301,13 @@ fn the_queue_yields_after_the_per_step_bound() {
     r.drained(6, 0);
 }
 
-/// (8) The total cap: the ledger says the automatic files already take the cap less 100 bytes (their row has a place, so the ledger still counts them); two text
-/// files wait. Nothing is fetched, the queue is dropped, ONE core.log line says so, and the state path says `capped`.
-/// BROKEN COPY: attachment_auto.rs `one`, `if used + f.size_bytes > ATTACH_AUTO_KEEP_TOTAL_MAX_BYTES` -> `if false` (both files are fetched: red).
+/// (8) unit F3.2 REVERSES this case. It read "The total cap: the ledger says the automatic files already take the cap less 100 bytes (their row has a place, so
+/// the ledger still counts them); two text files wait. Nothing is fetched, the queue is dropped, ONE core.log line says so, and the state path says `capped`."
+/// Ruling F3.2 (the lead, 29 Nov): ONE total with a DROP: the files of the OLDEST mail are dropped first, so the newer mail's two files are fetched, the old
+/// file leaves the disk and its row has no place, no stop line is written and nothing says `capped`.
+/// BROKEN COPY: attachment_auto.rs `make_room`, the drop loop's `pop` of the oldest key removed (nothing is dropped, the files are refused: red).
 #[test]
-fn at_the_total_cap_nothing_more_is_fetched_and_one_line_says_so() {
+fn at_the_total_the_oldest_mails_files_are_dropped_for_newer_ones() {
     let r = Rig::open(vec![(7, mail(7, &[("text/plain", "a.txt", tiny_text()), ("text/plain", "b.txt", tiny_text())])), (8, mail(8, &[("text/plain", "old.txt", tiny_text())]))]);
     r.store_mail(8, 1_700_000_001_000);
     r.put_rows(8, &[("text/plain", "old.txt", 60)]);
@@ -312,12 +318,11 @@ fn at_the_total_cap_nothing_more_is_fetched_and_one_line_says_so() {
     r.store_mail(7, 1_700_000_007_000);
     r.put_rows(7, &[("text/plain", "a.txt", 200), ("text/plain", "b.txt", 200)]);
     r.source();
-    wait_until("the cap is reached", WAIT, || r.state()["capped"] == true);
-    std::thread::sleep(Duration::from_millis(500));
+    r.drained(2, 0);
     let s = r.state();
-    assert_eq!((s["fetched"].as_u64(), s["queued"].as_u64()), (Some(0), Some(0)), "{s}");
-    assert!(!r.on_disk(7, 0) && !r.on_disk(7, 1), "nothing was fetched");
-    assert!(r.parts().is_empty(), "no part asked: {:?}", r.parts());
-    assert_eq!(r.log().lines().filter(|l| l.contains("attachment auto fetch: stopped")).count(), 1, "one line says so");
-    assert!(s["bytes_on_disk"].as_u64().is_some_and(|b| b == CAP_BYTES - 100), "the ledger's total is read: {s}");
+    assert!(r.on_disk(7, 0) && r.on_disk(7, 1), "the newer mail's files are fetched");
+    assert!(!old.exists() && !r.on_disk(8, 0), "the oldest mail's file is dropped: off the disk, no place in its row");
+    assert_eq!(r.log().lines().filter(|l| l.contains("attachment auto fetch: stopped")).count(), 0, "no stop any more");
+    assert_eq!(s["capped"], false, "{s}");
+    assert_eq!(s["bytes_on_disk"].as_u64(), Some(2 * tiny_text().len() as u64), "the total holds the two new files only: {s}");
 }

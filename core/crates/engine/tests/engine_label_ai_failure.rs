@@ -1,4 +1,4 @@
-//! Lane fix-aisort (owner 2026-11-12 15:02, a picture of "Needs Reply": "looks like filter not working yet. AI filter seeing 0 messgaes"): a
+//! Lane fix-aisort (owner 2026-11-12 15:02, a picture of "Needs Reply"): a
 //! judgement of the label AI that failed, is absent or cannot be read is NEVER kept as the AI's "no" (`ai_label_no`, migration 0022): the
 //! mail stays waiting (`label/<id>/flow/counts` `waiting_for_ai`), core.log holds ONE line with the label id, the count waiting and the
 //! model's own words, and `label/<id>/flow/ai_refusal` says it. A "yes" is a `label_assignment` row decided by "laya"; a readable "no" is one
@@ -479,7 +479,7 @@ fn a_store_with_a_judge_mark_keeps_its_kept_no_at_a_start() {
     assert!(!log.contains("no judge is marked yet"), "{log}");
 }
 
-// ---------------------------------------------------------------- round 11 (owner 2026-11-12 23:44, "Why here doesn't": one mail Apple's model refused
+// ---------------------------------------------------------------- round 11 (owner 2026-11-12 23:44: one mail Apple's model refused
 // left 206 waiting): a refusal of ONE mail sets it aside; the judging runs to its end after a Save
 // Broken copies (round 11):
 // - S1 engine/src/file_arrivals.rs `ai_step`: `Some(reason) => AiStep::SetAside(reason),` -> `Some(reason) => AiStep::Refused(reason),` -> red:

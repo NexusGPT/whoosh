@@ -1,0 +1,4 @@
+# Phone check files kept out of the round on purpose: `path | reason, with its source`. Read by checks/iphone/run.py --orphans,
+# which prints every line on every run. A line leaves when its reason ends (the owner's answer, a part's own .check line).
+checks/askphone-check.py | the Ask screen's check: the screen waits on the owner's Q1 (retire it on the phone too?), docs/lanes/dossier-iphone-plan.md:124; it was never in scripts/iphone-round.sh before the root cut
+checks/seams/iphone-seams-same.py | the driven half of checks/seams/iphone-seams.py, loaded by it (iphone-seams.py:445 same_module) and run by seams.check's iphone-seams line; never run alone (its line 3). root-17, the lead's grant of 24 Nov

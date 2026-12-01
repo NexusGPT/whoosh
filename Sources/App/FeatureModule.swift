@@ -105,18 +105,67 @@ public enum Registrations {
 
     /// `type <text>`: the focused features first; the first field that owns its text takes it, else the shared buffer.
     public static func type(_ text: String, _ m: AppModel) {
+#if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         let shared = ProcessInfo.processInfo.environment["WHOOSH_TYPE_SHARED"] == "1"   // the mutant: one buffer for every field, as before round 3
+        #else
+        let shared = false
+        #endif
         for f in byFocus(m) where !shared && f.typeText(text, m) { return }
         m.typed += text
     }
     /// `drag`'s end: the first feature that owns the pair takes the drop. Nil when none does.
     public static func drop(from a: String, onto b: String, _ m: AppModel) -> String? {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard ProcessInfo.processInfo.environment["WHOOSH_DROP_OFF"] != "1" else { return nil }   // the mutant: no screen takes a drop
+        #endif
         return FeatureRegistry.all.first { $0.drop(from: a, onto: b, m) }?.id
     }
-    public static func click(_ ax: String) -> ((AppModel) -> Bool)? {
-        for f in FeatureRegistry.all { if let c = f.clickTargets()[ax] { return c } }
-        return BaseFeature.clickTargets()[ax]
+    public static func click(_ ax: String) -> ((AppModel) -> Bool)? { clickOwner(ax)?.target }
+    /// THE LOOKUP (grant 86, 23 Nov: the lead's stack read, 110 ms a click in every feature's table, the Mac sidebar's most): the places that
+    /// have held an id with the same first component (the words before the first dot) are asked first, in registry order, the shell's base
+    /// last; an id none of them holds falls back to the full scan, which builds every table once and learns each table's first components.
+    /// Tables are built from the state of NOW at every lookup: only which places to ask is kept, never a table or a target.
+    public static func clickOwner(_ ax: String) -> (feature: String, target: (AppModel) -> Bool)? {
+        let all = FeatureRegistry.all, head = clickHead(ax)
+        var built = 0
+        defer { clickTablesBuilt = built }
+        func table(_ i: Int) -> [String: (AppModel) -> Bool] { built += 1; return i < all.count ? all[i].clickTargets() : BaseFeature.clickTargets() }
+        func name(_ i: Int) -> String { i < all.count ? all[i].id : "base" }
+        if !lookupFull, let places = clickPlaces[head] {
+            if lookupWrong, let i = places.first { return (name(i), table(i)[ax] ?? { _ in false }) }   // the broken copy: the memory's first, held or not
+            for i in places { if let c = table(i)[ax] { return (name(i), c) } }
+        }
+        var found: (feature: String, target: (AppModel) -> Bool)?
+        for i in 0...all.count {
+            let t = table(i)
+            if found == nil, let c = t[ax] { found = (name(i), c) }
+            for k in t.keys {
+                let h = clickHead(k)
+                if !(clickPlaces[h]?.contains(i) ?? false) { clickPlaces[h, default: []].append(i) }   // i rises: each list stays in registry order
+            }
+        }
+        return found
+    }
+    /// How many tables (a feature's or the base's) the last lookup built (`click_tables_built` on `rows iphone-frame.state`).
+    public private(set) static var clickTablesBuilt = 0
+    /// first component -> the registry places (the base: FeatureRegistry.all.count) that have held an id with it, rising. Plain numbers only.
+    private static var clickPlaces: [String: [Int]] = [:]
+    private static func clickHead(_ ax: String) -> String { ax.firstIndex(of: ".").map { String(ax[..<$0]) } ?? ax }
+    #if os(macOS) || DEBUG   // the lookup's broken copies (test copies only): the full scan at every lookup; a memory that answers its first place
+    private static let lookupFull = ProcessInfo.processInfo.environment["WHOOSH_LOOKUP_FULL"] == "1"
+    private static let lookupWrong = ProcessInfo.processInfo.environment["WHOOSH_LOOKUP_WRONG"] == "1"
+    #else
+    private static let lookupFull = false
+    private static let lookupWrong = false
+    #endif
+    /// Every ax-id a feature (or the shell) answers a click for NOW, with the feature that answers it first, sorted (socket verb `targets`).
+    /// A table built from the current state (one id per mail, per account) lists the ids of that state. The count behind "every control of
+    /// a screen is clicked once by a check": these ids minus the ids the proof runs clicked (RigClickLog).
+    public static var clickIds: [(ax: String, feature: String)] {
+        var owner: [String: String] = [:]
+        for f in FeatureRegistry.all { for k in f.clickTargets().keys where owner[k] == nil { owner[k] = f.id } }
+        for k in BaseFeature.clickTargets().keys where owner[k] == nil { owner[k] = "base" }
+        return owner.sorted { $0.key < $1.key }.map { (ax: $0.key, feature: $0.value) }
     }
     /// The first feature that claims the slot draws it; nil leaves the shell's stub in place.
     public static func view(for slot: SurfaceSlot) -> AnyView? {

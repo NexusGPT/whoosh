@@ -166,6 +166,102 @@ def parrive(s, ax, surface):
     s.expect("arrives-by-control", lambda: phone(s).uistate().get("surface"), surface)
 
 
+# P4 (docs/IPHONE-JOURNEYS.md:116, re-pointed 22 Nov by iphone-seams): the quick start's ten steps on the phone, each with its number, screen and the card's
+# own keys (Sources/Features/WelcomePhone/WelcomePhoneSteps.swift WelcomeControls.of). Steps 7 to 9 may add keys of their own (step 7's Download model),
+# so a step's keys are judged as "the card's keys are all there". Step ids p4-<n> (journeys/lib/harness.py:200 reads J<n>.<n> or a lower-case word).
+WK = "iphone-welcome."
+CARD = [WK + "back", WK + "skip", WK + "continue"]
+P4_WALK = [("first", 1, "1", [WK + "skip", WK + "continue"]), ("search", 2, "2", [WK + "try.field"] + CARD), ("swipes", 3, "3", CARD),
+           ("labels", 4, "4", CARD), ("privacy", 5, "5", CARD),
+           ("account", 6, "6", [WK + "add.address", WK + "add.password", WK + "add.continue", WK + "add.manual", WK + "scan", WK + "back", WK + "skip"])]
+P4_LATER = [("ai", 7, "7", CARD), ("replies", 8, "8", CARD), ("notify", 9, "8a", [WK + "back", WK + "not-now", WK + "allow"])]
+
+
+def welcome_row(s):
+    rows = phone(s).rows(WK + "step")
+    if not rows:
+        raise Unreadable("the quick start serves no step row")
+    return rows[0]
+
+
+def on_step(s, step, n, screen, keys):
+    """The phone shows this step of the ten: its word, its number, its screen, "Step n of 10" (the Mac's words, FirstStartWords.stepOf), the card's keys."""
+    s.expect("on-its-step", lambda: (lambda r: (r.get("step"), r.get("n"), r.get("screen"), r.get("of"), r.get("step_of")))(welcome_row(s)),
+             (step, n, screen, 10, "Step %d of 10" % n))
+    s.expect("its-keys", lambda: set(keys) <= {r.get("ax") for r in phone(s).rows(WK + "controls")}, True)
+
+
+def praw(s, *args):
+    """A verb on the PHONE's socket (s.raw speaks to the Mac's); a refusal is a note, the reads after it judge."""
+    try:
+        phone(s).send(*args)
+    except Unreadable as e:
+        s.j.notes.append("%s iPhone %s refused: %s" % (s.id, args, e))
+
+
+EMBLEM_NOTE = ("P4 row 10 (Order, name, emblem; screens 53, 54: tap the emblem, the library of emblems or a photo) not driven: the phone's account page "
+               "serves colours only (`iphone-settings.account.colour.<hex>`, rows `colours`); no emblem library door exists on the phone (Sources/Features/SettingsPhone)")
+
+
+def settings_back_home(s):
+    """Back on Settings until its home list shows (depth 0); a refusal is a note, the reads after it judge."""
+    for _ in range(4):
+        try:
+            if phone(s).rows(IS + ".nav")[0].get("depth") == 0:
+                return
+        except (Unreadable, IndexError):
+            return
+        pclick(s, IS + ".back")
+
+
+def failing_rows(s):
+    """The rows of Settings, Accounts that carry the failing account (a check compares the list, so a missing row reads as a wrong one)."""
+    return [r for r in phone(s).rows(IS + ".accounts") if r.get("id") == FAILING_ACCOUNT]
+
+
+def failing_row(s):
+    rows = [r for r in failing_rows(s) if (r.get("ax") or "").startswith(IS + ".accounts.row.")]
+    if not rows:
+        raise Unreadable("Settings, Accounts lists no row for %s" % FAILING_ACCOUNT)
+    return rows[0]
+
+
+def drive_p4_repair(j):
+    """P4 row 9, Repair an account, by the drawn path (board iphone-screens-s1, the lead's ruling of 22 Nov): Settings, Accounts (frame 53: the failing
+    account's row with its amber dot and "Needs sign-in"), its row opens the account's page (frame 54), "Sign in again" clears the failure, and the row
+    loses "Needs sign-in". The inbox draws no sign-in line (lane/inbox aea8bf074, the lead's ruling of 20 Nov), so the journey never looks for one there."""
+    s = j.step("p4-repair", "P4 Repair an account: Settings, Accounts, the account's page (53, 54)")
+    settings_back_home(s)                         # J4.11 left Settings on its Sync page
+    pclick(s, IS + ".row.accounts")
+    s.expect("failing-row-says-so", lambda: [(r.get("failing"), r.get("state"), r.get("mark_attention")) for r in failing_rows(s)], [(True, "Needs sign-in", True)])
+    s._act(lambda: phone(s).click(failing_row(s)["ax"]))
+    s.expect("row-opens-its-page", lambda: ([r.get("page") for r in phone(s).rows(IS + ".nav")], [r.get("id") for r in phone(s).rows(IS + ".account")]),
+             (["account"], [FAILING_ACCOUNT]))
+    pclick(s, IS + ".account.sign-in")
+    s.expect("sign-in-again-clears", lambda: [r.get("failing") for r in phone(s).rows(IS + ".account")], [False])
+    pclick(s, IS + ".back")                       # back on Accounts: the row's own words
+    s.expect("row-loses-needs-sign-in", lambda: [(r.get("failing"), r.get("state")) for r in failing_rows(s)], [(False, "Connected")])
+    j.notes.append(EMBLEM_NOTE)
+
+
+def drive_p4_skip(j):
+    """P4, the second pass (lead's ruling of 22 Nov, path a): a phone with no account starts again; Skip on step 1 reaches 6, Skip on 6 ends the quick
+    start on the empty inbox with "Add account" (8c), and that key opens the add-account screen."""
+    s = j.step("p4-8c", "P4 Skip at 6 ends on the empty inbox with Add account (8c)")
+    praw(s, "fixture", "reset")
+    praw(s, "fixture", "accounts", "none")
+    pclick(s, WK + "test-restart")
+    s.expect("starts-at-step-one", lambda: welcome_row(s).get("step"), "first")
+    pclick(s, WK + "skip")
+    s.expect("skip-reaches-six", lambda: welcome_row(s).get("screen"), "6")
+    pclick(s, WK + "skip")
+    s.expect("skip-at-six-opens-the-inbox", lambda: phone(s).uistate().get("surface"), II)
+    s.expect("the-inbox-says-no-account", lambda: phone(s).rows(II + ".state")[0].get("empty"), "no-account")
+    pclick(s, II + ".add-account")
+    s.expect("add-account-opens-its-screen", lambda: (lambda u: "iphone-add-account" in (u.get("surface"), u.get("overlay")))(phone(s).uistate()), True)
+    praw(s, "fixture", "accounts", "all")
+
+
 AA = "mac-add-account"
 SW = "mac-settings-window"
 MENU = "mac-main.sidebar.accounts-menu"
@@ -547,13 +643,26 @@ def drive(j):
              first.setdefault("qr", qr()[0]["payload"]) is not None, True)
     s.raw("clock", "advance", const("QR_EXPIRY_S") + 1)
     s.expect("expired-qr-replaced", lambda: qr()[0]["payload"] not in (None, first.get("qr")), True)
-    s = j.step("J4.10", "iPhone scans the code")
-    # the welcome's own flow (docs/JOURNEYS.md J9; a test copy lands the accounts at once): scan and the typed code reach the arrival step, Continue and Not now leave for the inbox
+    # P4 steps 1 to 6 (re-pointed 22 Nov): the quick start walked by Continue from step 1, as a person meets it, each step judged on its own
+    s = j.step("p4-1", "P4.1 Welcome")
+    pclick(s, WK + "test-restart")       # a test copy starts its first launch again (WelcomePhoneFeature): step 1 whatever the phone did before
+    pclick(s, WK + "test-transfer-on")   # round 9: the scan row is "Coming soon" until the Mac to iPhone transfer exists; a test copy opens 6a by this door
+    on_step(s, *P4_WALK[0])
+    for i, walk in enumerate(P4_WALK[1:], 2):
+        s = j.step("p4-%d" % i, "P4.%d %s" % (i, walk[0]))
+        pclick(s, WK + "continue")
+        on_step(s, *walk)
+    s = j.step("J4.10", "iPhone scans the code (P4.6 From the Mac, 6a: it stops where the engine stops, SPEC A185)")
+    s10 = s
     pclick(s, "iphone-welcome.scan")     # the control id is `iphone-welcome.scan` (WelcomeControls.scan), not the surface id `iphone-welcome-accounts` + ".scan": that id is no control, the click was skipped and the step stayed `first` (main phone4)
     s._act(lambda: phone(s).type("fixture:valid"))     # the code as if the camera read it: a test copy takes `fixture:` words (WelcomeMacSide.testWord)
     s.expect("arrives-by-control", lambda: (phone(s).rows("iphone-welcome.step")[0]["step"], len(phone(s).rows("iphone-welcome.accounts"))), ("arriving", ACCOUNT_COUNT))
-    pclick(s, "iphone-welcome.continue")
-    pclick(s, "iphone-welcome.not-now")
+    for i, walk in enumerate(P4_LATER, 7):
+        s = j.step("p4-%d" % i, "P4.%d %s" % (i, walk[0]))
+        pclick(s, WK + "continue")       # the arrival to 7, 7 to 8, 8 to 8a
+        on_step(s, *walk)
+    s = s10
+    pclick(s, "iphone-welcome.not-now")  # P4.10: the inbox, the veil lifts (8b)
     s.expect("welcome-leaves-for-the-inbox", lambda: phone(s).uistate().get("surface"), II)
     s.raw("fixture", "device-link", "scan")        # the phone's scan reaches THIS copy only through the verb (two processes): the Mac's token is used
     s.expect("same-thirty", lambda: len(phone(s).rows(II + ".accounts")), ACCOUNT_COUNT)
@@ -581,6 +690,8 @@ def drive(j):
     pclick(s, "iphone-settings.row.sync")
     s.expect("names-the-mac", lambda: phone(s).rows(IS + ".sync")[0]["device"], "Mac")
     s.expect("recent-time", lambda: phone(s).rows(IS + ".sync")[0]["age_s"] < 300, True)
+    drive_p4_repair(j)
+    drive_p4_skip(j)
 
     s = j.step("J4.12", "Account icon and colour")
     open_a4_thread(s)                                # the reader must show a thread of A4 before the pick, so its meta line can be read after it
@@ -740,6 +851,33 @@ def drive(j):
 # J4.10/same-names-colours-order | names, colours or order differ on the iPhone
 # J4.10/no-password-asked | the iPhone asks for passwords
 # J4.10/link-token-cleared | the token stays valid after use (the engine does not clear it on the first scan, or `fixture device-link scan` does nothing)
+# p4-1/on-its-step | the quick start does not open on step 1 of 10 with the Mac's words
+# p4-1/its-keys | step 1 lacks Skip or Continue
+# p4-2/on-its-step | Continue on step 1 does not reach step 2 (Search)
+# p4-2/its-keys | step 2 lacks its field, Back, Skip or Continue
+# p4-3/on-its-step | Continue on step 2 does not reach step 3 (Swipes)
+# p4-3/its-keys | step 3 lacks Back, Skip or Continue
+# p4-4/on-its-step | Continue on step 3 does not reach step 4 (Labels)
+# p4-4/its-keys | step 4 lacks Back, Skip or Continue
+# p4-5/on-its-step | Continue on step 4 does not reach step 5 (Privacy)
+# p4-5/its-keys | step 5 lacks Back, Skip or Continue
+# p4-6/on-its-step | Continue on step 5 does not reach screen 6 (Your account)
+# p4-6/its-keys | screen 6 lacks the address, the password, Continue, Manual setup, the scan, Back or Skip
+# p4-7/on-its-step | Continue after the arrival does not reach step 7 (AI)
+# p4-7/its-keys | step 7 lacks Back, Skip or Continue
+# p4-8/on-its-step | Continue on step 7 does not reach step 8 (Replies)
+# p4-8/its-keys | step 8 lacks Back, Skip or Continue
+# p4-9/on-its-step | Continue on step 8 does not reach 8a (Notifications)
+# p4-9/its-keys | 8a lacks Back, Skip or Allow notifications
+# p4-repair/failing-row-says-so | Settings, Accounts draws the failing account with no amber dot or no "Needs sign-in"
+# p4-repair/row-opens-its-page | the failing account's row opens nothing, or another account's page
+# p4-repair/sign-in-again-clears | Sign in again leaves the account failing
+# p4-repair/row-loses-needs-sign-in | back on Accounts the row still says "Needs sign-in"
+# p4-8c/starts-at-step-one | the test restart does not start the quick start again
+# p4-8c/skip-reaches-six | Skip on step 1 does not jump to step 6
+# p4-8c/skip-at-six-opens-the-inbox | Skip at 6 does not end the quick start
+# p4-8c/the-inbox-says-no-account | Skip at 6 opens 9 with no "Add account"
+# p4-8c/add-account-opens-its-screen | "Add account" on the empty inbox opens nothing
 # J4.11/arrives-by-control | the sync row is unreachable
 # J4.11/names-the-mac | the device is not named
 # J4.11/recent-time | the time is stale or missing
@@ -1239,17 +1377,112 @@ class App4(Sim):
         return {"ok": True}
 
 
-NOT_JUDGED_4 = {
-    "J4.10/arrives-by-control": "no iPhone rig", "J4.10/welcome-leaves-for-the-inbox": "no iPhone rig", "J4.10/same-thirty": "no iPhone rig", "J4.10/same-names-colours-order": "no iPhone rig", "J4.10/no-password-asked": "no iPhone rig",
-    "J4.10/link-token-cleared": "no iPhone rig", "J4.11/arrives-by-control": "no iPhone rig", "J4.11/names-the-mac": "no iPhone rig", "J4.11/recent-time": "no iPhone rig"}
+class Phone4(Sim):
+    """The phone half's stand-in (22 Nov, iphone-seams): the quick start's steps and keys (WelcomePhoneSteps.swift), the 6a arrival by `fixture:valid`, the
+    inbox's accounts and its empty state, the add-account door on it, Mailboxes, Settings and its Sync row. Its mutant and the check being read are the
+    Mac stand-in's (one mutant per run): a reply of this copy is bent while a check of the phone half reads it."""
+    NEXT = {"first": "search", "search": "swipes", "swipes": "labels", "labels": "privacy", "privacy": "account", "arriving": "ai", "ai": "replies", "replies": "notify"}
+    BACK = {"search": "first", "swipes": "search", "labels": "swipes", "privacy": "labels", "account": "privacy", "replies": "ai", "notify": "replies"}
+    WALK = {w[0]: w for w in P4_WALK + P4_LATER + [("scanning", 6, "6a", [WK + "cancel", WK + "no-mac"]), ("arriving", 6, "6a", [WK + "continue"]), ("done", 10, "8b", [])]}
+
+    def __init__(self, mac, mutant=None, inert=False):
+        self.mac = mac
+        Sim.__init__(self, mutant, inert)
+
+    def setup(self):
+        self.step, self.accounts, self.transfer, self.page, self.failing, self.picked = "first", [], False, "", True, ""
+        self.state = {"surface": IW, "overlay": None}
+        r, on = self.rows, self.on
+        r[WK + "step"] = lambda sim: [{"step": sim.step, "n": sim.WALK[sim.step][1], "screen": sim.WALK[sim.step][2], "of": 10, "step_of": "Step %d of 10" % sim.WALK[sim.step][1]}]
+        r[WK + "controls"] = lambda sim: [{"ax": k} for k in sim.WALK[sim.step][3]]
+        r[WK + "accounts"] = lambda sim: [{"id": a["id"]} for a in sim.accounts] if sim.step == "arriving" else []
+        r[II + ".accounts"] = lambda sim: [{"id": a["id"], "name": a["name"], "colour": a["colour"]} for a in sim.accounts]
+        r[II + ".state"] = lambda sim: [{"empty": "" if sim.accounts else "no-account"}]
+        r[IS + ".sync"] = lambda sim: [{"device": "Mac", "age_s": 12}] if sim.page == "sync" else []
+        self.core["iphone/password_prompts"] = 0
+        go = lambda st: lambda sim, a: sim.walk(st)
+        on[("click", WK + "test-restart")] = lambda sim, a: sim.walk("first", IW)
+        on[("click", WK + "test-transfer-on")] = lambda sim, a: setattr(sim, "transfer", True)
+        on[("click", WK + "continue")] = lambda sim, a: sim.walk(sim.NEXT[sim.step])
+        on[("click", WK + "back")] = lambda sim, a: sim.walk(sim.BACK[sim.step])
+        on[("click", WK + "skip")] = lambda sim, a: sim.skip()
+        on[("click", WK + "scan")] = lambda sim, a: sim.walk("scanning") if sim.transfer and sim.step == "account" else None
+        on[("click", WK + "not-now")] = lambda sim, a: sim.walk("done", II) if sim.step == "notify" else None
+        on[("type",)] = lambda sim, a: sim.arrive() if a[:1] == ["fixture:valid"] and sim.step == "scanning" else None
+        on[("click", II + ".back")] = lambda sim, a: sim.state.update(surface="iphone-mailboxes")
+        on[("click", "iphone-mailboxes.settings")] = lambda sim, a: sim.state.update(surface=IS)
+        on[("click", "iphone-settings.row.sync")] = lambda sim, a: setattr(sim, "page", "sync")
+        on[("click", IS + ".back")] = lambda sim, a: setattr(sim, "page", {"account": "accounts"}.get(sim.page, ""))
+        on[("click", IS + ".row.accounts")] = lambda sim, a: setattr(sim, "page", "accounts") if sim.page == "" else None
+        for i, acc in enumerate(FX["accounts"]):
+            on[("click", "%s.accounts.row.%d" % (IS, i))] = (lambda aid: lambda sim, a: (setattr(sim, "page", "account"), setattr(sim, "picked", aid)) if sim.page == "accounts" else None)(acc["id"])
+        on[("click", IS + ".account.sign-in")] = lambda sim, a: setattr(sim, "failing", False) if sim.page == "account" and sim.picked == FAILING_ACCOUNT else None
+        r[IS + ".nav"] = lambda sim: [{"page": sim.page, "depth": {"": 0, "account": 2}.get(sim.page, 1)}]
+        r[IS + ".accounts"] = lambda sim: [{"ax": "%s.accounts.row.%d" % (IS, i), "id": acc["id"], "failing": sim.failing and acc["id"] == FAILING_ACCOUNT,
+                                            "mark_attention": sim.failing and acc["id"] == FAILING_ACCOUNT,
+                                            "state": "Needs sign-in" if sim.failing and acc["id"] == FAILING_ACCOUNT else "Connected"}
+                                           for i, acc in enumerate(FX["accounts"])] if sim.page == "accounts" else []
+        r[IS + ".account"] = lambda sim: [{"id": sim.picked, "failing": sim.failing and sim.picked == FAILING_ACCOUNT}] if sim.page == "account" else []
+        on[("click", II + ".add-account")] = lambda sim, a: sim.state.update(overlay="iphone-add-account") if not sim.accounts else None
+        on[("fixture", "reset")] = lambda sim, a: None
+        on[("fixture", "accounts")] = lambda sim, a: setattr(sim, "accounts", [] if a[:1] == ["none"] else list(FX["accounts"]))
+
+    def walk(self, step, surface=None):
+        self.step = step
+        if surface:
+            self.state.update(surface=surface)
+
+    def skip(self):
+        if self.step in ("first", "search", "swipes", "labels", "privacy"):
+            return self.walk("account")
+        if self.step == "account":                     # a first run ends on the inbox (8c with no account); a replay would go on to 7
+            return self.walk("done", II)
+        return self.walk(self.NEXT.get(self.step, self.step))
+
+    def arrive(self):
+        self.accounts = list(FX["accounts"])
+        self.walk("arriving")
+
+    def handle(self, verb, args):
+        self.current = self.mac.current
+        return Sim.handle(self, verb, args)
+
+
+PHONE4 = {}        # the phone stand-in of the run being driven (one socket serves whichever copy the run made)
+
+
+def make4(mutant, inert):
+    mac = App4(mutant, inert)
+    PHONE4["sim"] = Phone4(mac, mutant, inert)
+    return mac
 
 
 def selftest():
-    saved = os.environ.pop("WHOOSH_IPHONE_SOCKET_DIR", None)
+    import shutil
+    import socketserver
+    import tempfile
+    import threading
+
+    class H(socketserver.StreamRequestHandler):
+        def handle(self):
+            for line in self.rfile:
+                q = json.loads(line.decode())
+                self.wfile.write((json.dumps(PHONE4["sim"].handle(q["verb"], q["args"])) + "\n").encode())
+    d = tempfile.mkdtemp(prefix="journey-phone4-")
+    srv = socketserver.ThreadingUnixStreamServer(os.path.join(d, "whoosh.sock"), H)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    saved = os.environ.get("WHOOSH_IPHONE_SOCKET_DIR")
+    os.environ["WHOOSH_IPHONE_SOCKET_DIR"] = d      # the phone half is judged on its stand-in (it was NOT JUDGED "no iPhone rig" before 22 Nov)
     try:
-        return run_selftest(sys.modules[__name__], os.path.abspath(__file__), lambda mutant, inert: App4(mutant, inert), NOT_JUDGED_4)
+        return run_selftest(sys.modules[__name__], os.path.abspath(__file__), make4, {})
     finally:
-        if saved is not None:
+        srv.shutdown()
+        srv.server_close()
+        shutil.rmtree(d, ignore_errors=True)
+        if saved is None:
+            os.environ.pop("WHOOSH_IPHONE_SOCKET_DIR", None)
+        else:
             os.environ["WHOOSH_IPHONE_SOCKET_DIR"] = saved
 
 

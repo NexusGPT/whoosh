@@ -45,6 +45,9 @@ extension ReaderWords {
     /// "Today 09:12", "Mon 14:02", else "4 Nov 09:12", in the app's language: "Today" from the catalogue, the weekday
     /// and month names from the language's own calendar words (Words.current), 24-hour like the fixture.
     static func when(_ ms: Int64, now: Date = Date(), calendar: Calendar = .current) -> String {
+        #if os(iOS)
+        if Thread.isMainThread { return MainActor.assumeIsolated { ReaderWhenKept.when(ms, now: now, calendar: calendar) } }
+        #endif
         let d = Date(timeIntervalSince1970: Double(ms) / 1000)
         let f = DateFormatter()
         f.calendar = calendar; f.locale = Locale(identifier: Words.current); f.timeZone = calendar.timeZone
@@ -81,3 +84,40 @@ extension ReaderWords {
     }
     static func codeLine(_ code: String) -> String { Words.text("Sign-in code") + " " + code }
 }
+
+#if os(iOS)
+/// Unit O2.4 (the lead's order of 27 Nov 2026, the written grant for this phone-only path; the reading O1: `when` made two new DateFormatters for
+/// every message of an opened mail, on the main thread): on the phone, the main actor's calls use formatters KEPT per (locale identifier, time
+/// zone identifier, calendar identifier), each set up exactly as `when` and `clock` set theirs, so the words are the same, character for
+/// character. A call from another thread makes its own, as before (above). The Mac's lines are untouched.
+@MainActor
+enum ReaderWhenKept {
+    private static var formatters: [String: DateFormatter] = [:]
+
+    /// The formatter for `template` ("EEE", "dMMM") or `format` ("HH:mm" in en_GB, the clock), made once per key.
+    private static func kept(_ calendar: Calendar, locale: String, template: String?, format: String?) -> DateFormatter {
+        let key = [locale, calendar.timeZone.identifier, "\(calendar.identifier)", template ?? "", format ?? ""].joined(separator: "|")
+        if let f = formatters[key] { return f }
+        let f = DateFormatter()
+        f.calendar = calendar; f.locale = Locale(identifier: locale); f.timeZone = calendar.timeZone
+        if let template { f.setLocalizedDateFormatFromTemplate(template) }
+        if let format { f.dateFormat = format }
+        formatters[key] = f
+        return f
+    }
+
+    /// `ReaderWords.when`, with the kept formatters: the same tests in the same order.
+    static func when(_ ms: Int64, now: Date, calendar: Calendar) -> String {
+        let d = Date(timeIntervalSince1970: Double(ms) / 1000)
+        let time = kept(calendar, locale: "en_GB", template: nil, format: "HH:mm").string(from: d)
+        if calendar.isDate(d, inSameDayAs: now) { return Words.text("Today %@", default: "Today %@", time) }
+        let template: String
+        if let days = calendar.dateComponents([.day], from: d, to: now).day, days >= 0, days < 7 {
+            template = "EEE"
+        } else {
+            template = "dMMM"
+        }
+        return kept(calendar, locale: Words.current, template: template, format: nil).string(from: d) + " " + time
+    }
+}
+#endif

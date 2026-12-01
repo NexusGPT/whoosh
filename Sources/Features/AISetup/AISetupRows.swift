@@ -23,14 +23,16 @@ enum AISetupRows {
         }
     }
 
-    /// The places that carry a mark, and whether each shows now (they follow the needs): the Settings sidebar rows, the reader's summary card, the foot's ⌘J entry, the search list.
+    /// The places that carry a mark, and whether each shows now (they follow the needs): the Settings sidebar rows, the reader's summary card, the foot's ⌘J entry, the search list,
+    /// the Replies pages (RepliesSetupMarks: one line per missing need of that pane).
     static func places() -> [ControlRow] {
         s.refresh()
         func unmet(_ n: [AINeed]) -> Bool { n.contains { !s.status($0).usable } }
         let panes: [ControlRow] = [SettingsPane.decisions, .ai, .replies].map { ["ax": "\(P).place.settings-sidebar.\($0.id)", "place": "settings-sidebar.\($0.id)", "shown": unmet($0.aiNeeds)] }
         return panes + [["ax": "\(P).place.reader-summary", "place": "reader-summary", "shown": unmet([.writing])],
                         ["ax": "\(P).place.foot-reply-with-ai", "place": "foot-reply-with-ai", "shown": unmet([.writing]), "words": AISetupWords.replyWithAI],
-                        ["ax": "\(P).place.search-meaning", "place": "search-meaning", "shown": unmet([.meaning])]]
+                        ["ax": "\(P).place.search-meaning", "place": "search-meaning", "shown": unmet([.meaning])],
+                        ["ax": "\(P).place.replies-pages", "place": "replies-pages", "shown": unmet(SettingsPane.replies.aiNeeds)]]
     }
 
     /// What every line says, in both sentences, as the view draws it: `need`, `sentence` (status|consequence), `words`, `button`, `shown`.
@@ -41,7 +43,7 @@ enum AISetupRows {
             return [("status", MissingSetupSentence.status), ("consequence", .consequence)].map { name, kind in
                 ["ax": "\(P).mark.\(n.rawValue).\(name)", "need": n.rawValue, "sentence": name, "shown": !x.usable, "working": x.state == .working,
                  "words": x.usable ? "" : AISetupMarkText.words(n, kind, x), "button": x.usable || x.state == .working ? "" : AISetupMarkText.button(n, kind, x),
-                 "progress_words": x.state == .working ? x.words : "", "cancel": x.state == .working && n == .decision ? AISetupWords.cancel : ""]
+                 "progress_words": x.state == .working ? x.words : "", "cancel": x.state == .working && n != .writing ? AISetupWords.cancel : ""]
             }
         }
     }
@@ -72,7 +74,7 @@ enum AISetupRows {
             for st in ["missing", "working", "ready", "clear"] { t["\(P).preview.\(n.rawValue).\(st)"] = { _ in s.setPreview(n, st) } }   // fixture core only: a drawing's state for the hidden rig
         }
         for n in AINeed.allCases { t["\(P).skip.\(n.rawValue)"] = { _ in step.skip(n); return true } }
-        // The mark's own buttons (welcome sweep F-m): drawn while the need is unmet and not working (Fix) or while the decision model downloads (Cancel); each runs what the
+        // The mark's own buttons (welcome sweep F-m): drawn while the need is unmet and not working (Fix) or while a model downloads (Cancel: decision, meaning); each runs what the
         // button runs (AISetupDoors) and says what it did in `mark.last`.
         for n in AINeed.allCases {
             t["\(P).mark.\(n.rawValue).fix"] = { _ in
@@ -88,10 +90,12 @@ enum AISetupRows {
                 AISetupDoors.fix(n); return true
             }
         }
-        t["\(P).mark.decision.cancel"] = { _ in
-            guard s.status(.decision).state == .working else { return false }
-            last = ["ax": "\(P).mark.last", "need": "decision", "action": "cancel", "result": "cancel-requested"]
-            AISetupDoors.cancel(.decision); return true
+        for n in [AINeed.decision, .meaning] {
+            t["\(P).mark.\(n.rawValue).cancel"] = { _ in
+                guard s.status(n).state == .working else { return false }
+                last = ["ax": "\(P).mark.last", "need": n.rawValue, "action": "cancel", "result": "cancel-requested"]
+                AISetupDoors.cancel(n); return true
+            }
         }
         for id in ["anthropic", "openai", "gemini", "openrouter"] {
             t["\(P).paste-key.\(id)"] = { _ in guard CoreHost.shared.kind == .fixture else { return false }; step.saveKey(provider: id, fixtureKey); return true }

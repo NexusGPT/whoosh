@@ -1,0 +1,2 @@
+# The closed Duo's side column (IP-duocolumn-1, -src): the phone launch with the Duo's space and edge (RIG_SPACE=466x678 RIG_BAR_EDGE=trailing), the welcome left.
+duocolumn|p|python3 checks/duocolumn-check.py

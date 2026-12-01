@@ -1,0 +1,2 @@
+inboxphone|p|python3 checks/inboxphone-check.py
+par-inboxphone|p|python3 checks/parity/par-inboxphone.py

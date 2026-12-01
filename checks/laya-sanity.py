@@ -374,7 +374,7 @@ def memory_cases(memory, limit_mb, growth_mb=None):
 
 
 MUTANT_SAMPLE_S = 0.25   # round 10: the mutant run reads the footprint four times a second, so one sample past the bound is caught early
-MUTANT_HARD_FACTOR = 2   # the copy is never let past 2 x RSS_MODEL_MAX_MB (the owner's "beware of ram"; the Mac's memory guard kills above 8 GB)
+MUTANT_HARD_FACTOR = 2   # the copy is never let past 2 x RSS_MODEL_MAX_MB (the owner's words; the Mac's memory guard kills above 8 GB)
 
 
 def app_pids(run):

@@ -1,6 +1,7 @@
 import QuartzCore
 #if os(macOS)
 import AppKit
+#endif
 
 /// What one wave costs, measured while it runs: the display link's frame intervals (a dropped frame is an
 /// interval over 1.5 nominal frames) and every main run-loop turn's busy time (a turn at FRAME_MS or longer is
@@ -27,12 +28,28 @@ final class SendWaveMeter: NSObject {
     /// The wave's clock starts when its first picture is on screen.
     func begin(at t: CFTimeInterval) { started = t; SendWaveTurns.start() }
 
+    /// The travel's clock starts over (the wave was shown held while the send's work ran): the end is `duration` from now, and the long interval the held wait made is not a frame of the travel.
+    private var skipInterval = false
+    /// True while a primed wave stands on its first frame: the run does not end by time then (only `restart`, or the stage's own end, ends it).
+    var holding = false
+    func restart() { started = CACurrentMediaTime(); skipInterval = true; holding = false; SendWaveTurns.start() }
+
+    #if os(macOS)
     func start(in window: NSWindow) {
         let l = window.displayLink(target: self, selector: #selector(tick(_:)))
         l.add(to: .main, forMode: .common)
         link = l
         SendWaveTurns.install()
     }
+    #else
+    /// The iPhone's display link (the Duo's too): the screen's own.
+    func start() {
+        let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        l.add(to: .main, forMode: .common)
+        link = l
+        SendWaveTurns.install()
+    }
+    #endif
 
     func stop() {
         link?.invalidate(); link = nil
@@ -48,23 +65,28 @@ final class SendWaveMeter: NSObject {
 
     @objc private func tick(_ l: CADisplayLink) {
         let nominal = (l.targetTimestamp - l.timestamp) * 1000
-        let interval = lastTick > 0 && started != nil ? (l.timestamp - lastTick) * 1000 : 0
+        var interval = lastTick > 0 && started != nil ? (l.timestamp - lastTick) * 1000 : 0
         lastTick = l.timestamp
         onTick()
+        if skipInterval { skipInterval = false; interval = 0 }
         guard let started else { return }
         SendWaveCenter.shared.update(pane, id: id) { r in
             r.frames += 1
             r.nominalFrameMs = nominal
-            if r.firstFrameMs == nil { r.firstFrameMs = (l.targetTimestamp - triggered) * 1000 }
+            if r.firstFrameMs == nil {
+                // The link's first callback can carry a vsync that PREDATES the call (it ran after a stall, with an older target): the raw value is served as first_tick_target_ms, the frame itself cannot come before the press.
+                let raw = (l.targetTimestamp - triggered) * 1000
+                r.firstTickTargetMs = raw
+                r.firstFrameMs = max(raw, 0)
+            }
             if interval > 0 {
                 r.maxFrameMs = max(r.maxFrameMs, interval)
                 if interval > nominal * 1.5 { r.dropped += 1 }
             }
         }
-        if l.timestamp - started >= duration { stop(); onEnd() }
+        if !holding, l.timestamp - started >= duration { stop(); onEnd() }
     }
 }
-#endif
 
 /// Main run-loop turn lengths while a wave runs (the recorder of Sources/Features/InboxList/ListPerf.swift, one
 /// observer installed once, recording only between start and stop).
@@ -88,6 +110,12 @@ enum SendWaveTurns {
         }
         observer = o
         CFRunLoopAddObserver(CFRunLoopGetMain(), o, .commonModes)
+    }
+
+    /// The longest turn so far and when it ended (ms into the wave), WITHOUT stopping: read before a restart clears the turns, so the held wait's turns are not lost.
+    static func peek() -> (Double, Double) {
+        guard let i = turns.indices.max(by: { turns[$0] < turns[$1] }) else { return (0, 0) }
+        return (turns[i], (ends[i] - startedAt) * 1000)
     }
 
     static func start() { turns = []; ends = []; startedAt = CFAbsoluteTimeGetCurrent(); recording = true }

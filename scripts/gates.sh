@@ -79,7 +79,7 @@ echo "cargo check: clean"
 STUB="$LOGS/BundleModuleStub.swift"
 echo 'import Foundation
 extension Bundle { static let module = Bundle.main }' > "$STUB"
-# Steps 2 and 3 are off by default since 2026-11-12 (owner: "I'm expecting you to move much faster"; measured: 20 minutes at low priority
+# Steps 2 and 3 are off by default since 2026-11-12 (owner; measured: 20 minutes at low priority
 # before every build, and the build's own compile reports the same errors). GATES_SWIFT=1 runs them (a check before a long unattended build).
 # Package modules the Sources import outside `#if canImport` (16 Nov: KeyboardShortcuts, the notch's key, since 14 Nov). They exist only in a build's
 # products folder, so GATES_PKG_MODULES names one (build/Whoosh-<label>/Build/Products/Release). Only the modules of GATES_PKG_NAMES are linked into
@@ -121,7 +121,7 @@ else
 fi
 
 # 4. Tests/** type-checked against the Sources module (scripts/gate-tests.sh: what it does and what it cannot see). Exit 4 on a test error.
-# Off by default since 2026-11-12 (owner: "stop with the 700+ swift tests"): the step added 13 minutes to every build. GATES_SWIFT_TESTS=1 runs it.
+# Off by default since 2026-11-12 (owner): the step added 13 minutes to every build. GATES_SWIFT_TESTS=1 runs it.
 if [ "${GATES_SWIFT_TESTS:-0}" = 1 ]; then sh scripts/gate-tests.sh "$LOGS" "$STUB" || exit 4; else echo "swift tests type-check: not run (GATES_SWIFT_TESTS=1 runs it)"; fi
 
 if [ "$(git rev-parse HEAD)" != "$HEAD_BEFORE" ] ||

@@ -1,5 +1,30 @@
 import SwiftUI
 
+/// Which colours a send wave draws: the scheme's own four hues, or the app's blue (owner, 21 Nov, the opened Duo).
+/// The three lines below are the ONE switch: the phone, the Duo and the Mac each name theirs.
+public enum SendWaveHue: Sendable, Equatable {
+    case scheme, blue
+    public static let phone: SendWaveHue = .scheme
+    public static let duo: SendWaveHue = .blue
+    public static let mac: SendWaveHue = .scheme
+
+    /// The four rings, leading edge first. Blue: the palette's accent for the leading ring, then the same blue lightened towards white in steps
+    /// (SendWaveTuning.blueSteps), in light and in dark; nothing typed by hand.
+    public var rings: [ThemeColor] {
+        switch self {
+        case .scheme: return SendWaveScheme.current.rings
+        case .blue: return SendWaveTuning.blueSteps.map { SendWaveHue.lighter(WhooshPalette.accent, by: $0) }
+        }
+    }
+
+    /// `base` mixed with white by `share` (0 keeps it), in each mode's own value.
+    static func lighter(_ base: ThemeColor, by share: Double) -> ThemeColor {
+        func ch(_ v: Double) -> Int { Int(((v + (1 - v) * share) * 255).rounded()) }
+        func mix(_ c: RGBA) -> RGBA { RGBA(ch(c.red), ch(c.green), ch(c.blue), c.opacity) }
+        return ThemeColor(light: mix(base.light), dark: mix(base.dark))
+    }
+}
+
 /// The four colour schemes of the send shockwave (docs/PRD.md "## Send shockwave"). The rings run leading edge
 /// first; a scheme with fewer than four colours repeats them. Default: SENDWAVE_SCHEME (docs/CONSTANTS.md, aurora).
 public enum SendWaveScheme: String, CaseIterable, Sendable {
@@ -9,8 +34,12 @@ public enum SendWaveScheme: String, CaseIterable, Sendable {
     /// goes red when they differ).
     public static let ledgerDefault: SendWaveScheme = .aurora
     /// The scheme in use: the ledger's, or WHOOSH_SENDWAVE_SCHEME for the owner's preview strips.
+    #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
     public static let current: SendWaveScheme =
         ProcessInfo.processInfo.environment["WHOOSH_SENDWAVE_SCHEME"].flatMap(SendWaveScheme.init(rawValue:)) ?? ledgerDefault
+    #else
+    public static let current: SendWaveScheme = ledgerDefault
+    #endif
 
     /// Ring colours, leading edge first. Aurora: blue, purple, pink, peach; Halo: orange into yellow; Frost: mint,
     /// from a cool aqua-mint lead to a pale ice-mint tail; Spark: purple into gold. Each hue has a light-mode value

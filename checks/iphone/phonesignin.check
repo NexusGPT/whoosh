@@ -1,0 +1,5 @@
+# The phone signs in on the provider's own page (A208, part phonesignin): the test engine, the welcome LEFT (the round sets RIG_LEAVE_WELCOME=1).
+phonesignin|p|python3 checks/phonesignin-check.py
+# The account a relaunch keeps and the inbox after a phone add (IP-phonesignin-9, -10a, -10): the REAL engine against the rig's loopback mail server;
+# the relaunch cases need WHOOSH_CORE_DEVICE_KEYCHAIN=1 exported before the rig starts, else they are NOT JUDGED with that cause.
+phonesignin-keychain|s|python3 checks/phonesignin-check.py --keychain-relaunch

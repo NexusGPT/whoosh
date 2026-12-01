@@ -5,6 +5,9 @@ import Foundation
 ///   fixture deliver <arrival> <fixture-file> [source] an arrival from the file's `arrivals` table
 ///   fixture device-link scan                         the paired iPhone's first request reaches this copy: the Move-accounts token is used (J4.10)
 ///   fixture fail-next <op> <reason words...>          the next run of <op> fails once with the reason
+///   fixture send-refuse-field <field> <engine words...>   the next send command is refused once: CoreError.Invalid(field, words) from the test engine's run
+///   fixture fail-account <account id>               the account fails as acc-18 does at start-up ("needs you to sign in again"); reset puts acc-18 back
+///   fixture send-retry-at <ms>                       the next refused send is one the engine tries again: send_state "retrying", next_try_ms <ms>
 ///   fixture default-client set|clear                 SPEC A88: Whoosh's default Microsoft client ID present (a stand-in) or absent
 ///   fixture refuse <cause>                            the next sign-in check fails with that cause (SPEC A87: basic_auth_disabled,
 ///                                                     bad_password, host_unreachable, tls_failed, smtp_refused, unknown;
@@ -51,6 +54,7 @@ enum FixtureVerbs {
     /// `fixture sync broken|ok` (gap-phone-wire): the state a core that serves `settings_sync/error` reads. The fixture core keeps its own copy (`fixtureSyncBroken`), which `settings_sync/error` reads; this mirror is what a test reads back.
     static var syncBroken = false
 
+    #if os(macOS) || DEBUG   // root round 15e: the fixture verbs run only where the socket does; the notification names above stay for the features
     static func run(_ m: AppModel, _ a: [String]) throws -> [String: Any] {
         guard let f = m.host.fixture else { throw ControlFailure("fixture verbs need --fixture-core") }
         NotchEvents.start()   // the notch listens for the rig inputs below from the first fixture verb on, not from its first click
@@ -59,10 +63,25 @@ enum FixtureVerbs {
             guard f.reauth(accountId: a[1]) else { throw ControlFailure("\(a[1]) is not the failing account") }
             m.refresh()
             return [:]
+        case ("fail-account", 2):   // root round 16o: the other direction of reauth (FixtureCoreFailAccount.swift); `fixture reset` puts acc-18 back
+            guard f.failAccount(accountId: a[1]) else { throw ControlFailure("no account \(a[1]) in the test engine") }
+            m.refresh()
+            return ["failing": a[1]]
+        case ("fail-account", _):
+            throw ControlFailure("usage: fixture fail-account <account id>")
+        #if os(iOS)
+        case ("tab-empty", 2):   // root round 16ad: one inbox tab holds no mail and no count (frame 14, FixtureCoreTabEmpty.swift); `fixture reset` restores it
+            guard f.emptyTab(a[1]) else { throw ControlFailure("no tab \(a[1]) in the test engine") }
+            m.refresh()
+            return ["emptied": a[1]]
+        case ("tab-empty", _):
+            throw ControlFailure("usage: fixture tab-empty <tab id>")
+        #endif
         case ("device-link", 2) where a[1] == "scan":
             f.simulateDeviceLinkScan()   // the phone's scan of this copy's Move-accounts code: the token is used and `device_link/token` reads nil
             return [:]
         case ("deliver", 3...4):
+            PushClientRig.noteDelivery()   // the test copy's notice time, for `measure iphone-lock.notifications`
             let reply = try deliver(name: a[1], file: a[2], source: a.count == 4 ? a[3] : "fixture", core: f)
             m.refresh()
             return reply
@@ -170,6 +189,18 @@ enum FixtureVerbs {
             let reason = a[2...].joined(separator: " ")
             FixtureFaults.arm(a[1], reason: reason)
             return ["armed": a[1], "reason": reason]
+        case ("send-refuse-field", 3...):   // root round 12: the reply screen's Details case (reply part, round 2 (b)); `fixture reset` clears it
+            let words = a[2...].joined(separator: " ")
+            f.fixtureSendRefuseField(a[1], words: words)
+            return ["armed": "send-refuse-field", "field": a[1], "words": words]
+        case ("send-refuse-field", _):
+            throw ControlFailure("usage: fixture send-refuse-field <field> <engine words...>")
+        case ("send-retry-at", 2):   // root round 16g: the next refused send is one the engine tries again at <ms> (FixtureCoreSendRetry.swift); `fixture reset` clears it
+            guard let ms = Int64(a[1]), ms > 0 else { throw ControlFailure("usage: fixture send-retry-at <ms since 1970>") }
+            f.fixtureSendRetryAt(ms)
+            return ["armed": "send-retry-at", "next_try_ms": ms]
+        case ("send-retry-at", _):
+            throw ControlFailure("usage: fixture send-retry-at <ms since 1970>")
         case ("corpus", 2):
             guard let url = FixtureCorpus.locate(a[1]) else { throw ControlFailure("no corpus \(a[1]): give a path, or a name in $WHOOSH_FIXTURES_DIR") }
             guard let loader = f as AnyObject as? CorpusLoading else {
@@ -178,7 +209,11 @@ enum FixtureVerbs {
             do { try loader.loadCorpus(from: url) }
             catch CoreError.Invalid(_, let words) { throw ControlFailure(words) }
             m.focusIndex = 0
+            #if os(iOS)
+            m.refreshNow()   // unit A2.1: the reply counts the rows
+            #else
             m.refresh()
+            #endif
             return ["corpus": url.path, "rows": m.rows.count]
         case ("load", 2):   // contracts delta 13: `fixture load full-history-<n>`, the memory budget's fixture (perf/memory-mac.py)
             guard a[1].hasPrefix("full-history-"), let n = Int(a[1].dropFirst("full-history-".count)) else {
@@ -290,16 +325,21 @@ enum FixtureVerbs {
             throw ControlFailure("provider-endpoint on a test copy takes only an address on this Mac (127.0.0.1, ::1 or localhost); \(a[2]) is not")
         // gap-phone-wire: the verbs the iPhone screens' notes ask for (docs/lanes/gap-phone-wire.md), served here so no other file changes.
         case ("speech-model", 2):   // composerphone: `missing|ready` puts the dictation model where the check needs it (PhoneSpeech listens for the notification)
-            guard ["missing", "ready"].contains(a[1]) else { throw ControlFailure("usage: fixture speech-model missing|ready") }
+            guard ["missing", "ready", "failed"].contains(a[1]) else { throw ControlFailure("usage: fixture speech-model missing|ready|failed") }
             NotificationCenter.default.post(name: FixtureEvents.name("speech-model"), object: nil, userInfo: ["verb": "speech-model", "args": [a[1]], "text": a[1]])
             return ["posted": "speech-model", "args": [a[1]]]
         case ("sync", 2):           // settingsphone: `broken|ok` the sync line's failure. The core's `settings_sync/error` reads `syncBroken` once FixtureCore serves it (the note's finding 1)
-            guard ["broken", "ok"].contains(a[1]) else { throw ControlFailure("usage: fixture sync broken|ok") }
-            syncBroken = a[1] == "broken"
-            f.fixtureSyncBroken(syncBroken)   // the fixture core's `settings_sync/error` answers its reason while broken
+            // root round 16e: `none` is a phone that never paired with a Mac (owner rule A205), `paired` puts the Mac back; `fixture reset` does too
+            guard ["broken", "ok", "none", "paired"].contains(a[1]) else { throw ControlFailure("usage: fixture sync broken|ok|none|paired") }
+            if a[1] == "none" || a[1] == "paired" {
+                f.fixtureSyncPaired(a[1] == "paired")
+            } else {
+                syncBroken = a[1] == "broken"
+                f.fixtureSyncBroken(syncBroken)   // the fixture core's `settings_sync/error` answers its reason while broken
+            }
             NotificationCenter.default.post(name: FixtureEvents.name("sync"), object: nil, userInfo: ["verb": "sync", "args": [a[1]], "text": a[1]])
             m.refresh()
-            return ["posted": "sync", "args": [a[1]], "broken": syncBroken]
+            return ["posted": "sync", "args": [a[1]], "broken": syncBroken, "paired": f.fixtureSyncIsPaired()]
         case ("notification-tap", 2):   // a notification's tap on a mail: the thread opens over the inbox (PhoneRouter.notificationTapped)
             guard PhoneRouter.shared.notificationTapped(messageId: a[1]) else { throw ControlFailure("fixture notification-tap: \(a[1]) is not a mail the inbox can show") }
             return ["opened": a[1], "overlay": m.overlay ?? ""]
@@ -311,6 +351,7 @@ enum FixtureVerbs {
             throw ControlFailure("fixture \(a.first ?? "") is not served; served: reauth, deliver, fail-next, theme, corpus, load, mcp-request, front-app, pointer-rest, drop-file, mute-account, notch-geometry, format, reload-draft, paste-html, power, embedder, \(FixtureEvents.served.keys.sorted().joined(separator: ", "))")
         }
     }
+    #endif
 
     /// `fixture provider-endpoint <provider> <url>`: true when a test copy must refuse the url (its host is not this Mac, `RigNet`).
     /// An empty url (clear the endpoint) is never refused; the owner's copy refuses nothing. `env` nil is this process.
@@ -319,6 +360,7 @@ enum FixtureVerbs {
         return !RigNet.allows(URL(string: url), env: env)
     }
 
+    #if os(macOS) || DEBUG
     private static func deliver(name: String, file: String, source: String, core: FixtureCore) throws -> [String: Any] {
         guard let data = FileManager.default.contents(atPath: file) else { throw ControlFailure("no fixture file at \(file)") }
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -345,4 +387,5 @@ enum FixtureVerbs {
         NotificationCenter.default.post(name: arrival, object: nil, userInfo: fields)
         return ["delivered": name, "id": id, "in_inbox": true, "labels": labels]
     }
+    #endif
 }

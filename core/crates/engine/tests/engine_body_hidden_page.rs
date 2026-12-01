@@ -1,4 +1,4 @@
-//! Owner's picture 215 (14 Nov 2026): "some mails don't display tet properly". A support mail drew as a white card with one small picture
+//! Owner's picture 215 (14 Nov 2026): [words not kept]. A support mail drew as a white card with one small picture
 //! and no word. On the owner's store (counts only): its page puts 26 of its 27 words directly inside a column block set to `font-size:0`
 //! (the sender's template lost the cell that sets the size again), while its text part holds 118 words. Of 291 stored mails two have a
 //! page that shows under half the words of the text part: this one, and a mail built of 19 pictures 600 wide whose words are all under
@@ -109,7 +109,7 @@ fn a_short_text_part_never_switches_a_page_that_shows_its_words() {
     assert_eq!(b.display_html.as_deref(), Some(p.display_html.as_str()));
 }
 
-// ---- owner's picture 216 (14 Nov 2026): "well now it's off". The same mail, served by its text part, drew as a wall of page code: the
+// ---- owner's picture 216 (14 Nov 2026): [words not kept]. The same mail, served by its text part, drew as a wall of page code: the
 // sender's system writes the page's code into the text part too, and one tag of that code stops in the middle of a word, the sentence
 // written straight after it. Rules: a text part of page code is read as its words (`parse::text_is_page_code`); a cut tag is ended where
 // its code stops (`parse::close_cut_tags`); a page that hides its words is served by its own words in the app's type, its links kept,

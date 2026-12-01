@@ -1,0 +1,539 @@
+[
+ {
+  "screen": "iphone-thread",
+  "state": "open-chip",
+  "caption": "23 / C2 The open mail of a labelled mail: the label chip before Why here? (msg-01 is filed under Suppliers at every seed, FixtureCore 053fd5db6)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Suppliers",
+   "Why here?",
+   "Summary"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Primary",
+   "Select"
+  ],
+  "drawing": "23"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "header-open",
+  "caption": "24 The open mail, header opened",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.sender"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "From",
+   "Date",
+   "Copy the address"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "label-sheet",
+  "caption": "29 More, Label",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.label"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Labels"
+  ],
+  "absent": [
+   "Snooze until",
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "snooze-sheet",
+  "caption": "30 More, Snooze",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.snooze"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Snooze until",
+   "Tomorrow morning",
+   "This weekend",
+   "Next week",
+   "Pick a date"
+  ],
+  "absent": [
+   "Labels",
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "why-sheet",
+  "caption": "31 More, Why here?",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.1"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.why"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Why here?",
+   "This mail is in",
+   "steps put it there",
+   "One step"
+  ],
+  "absent": [
+   "Mac",
+   "iPhone",
+   "device",
+   "Select"
+  ],
+  "note": "\"This mail is in Primary.\" is a word of the sheet for a mail of the Primary tab: Primary is not an absent word here"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "note-sheet",
+  "caption": "32 More, Note",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.note"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Note",
+   "Save"
+  ],
+  "absent": [
+   "Snooze until",
+   "Labels",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "block-confirm",
+  "caption": "28 More, Block sender: the confirm",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.block"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Block",
+   "goes to Junk"
+  ],
+  "absent": [
+   "Snooze until",
+   "Labels",
+   "Primary"
+  ],
+  "drawing": "none"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "more-new-message",
+  "caption": "28 More, New message: the composer rises",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.new"
+   ]
+  ],
+  "want": "iphone-composer",
+  "must": [
+   "New message",
+   "Subject",
+   "Write a draft"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "designed-mail",
+  "drawing": "25",
+  "caption": "Screen 25 · A designed mail on its paper (the design fixture's designed mail, through the fixture-only door iphone-thread.body.sample.designed: the test engine serves paragraphs, no designed HTML)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.body.sample.designed"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Why here?"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "files-page",
+  "drawing": "26",
+  "caption": "Screen 26 · The files of a mail (the first row's mail, one file)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.files"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Files",
+   "1 file"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Why here?",
+   "Primary"
+  ],
+  "all": [
+   "Files",
+   "1 file"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "file-preview",
+  "drawing": "27",
+  "caption": "Screen 27 · A file previewed (Done and its place, 1 of 1; the page itself shows only when the file is on the phone)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.files"
+   ],
+   [
+    "click",
+    "iphone-thread.files.row.0"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "No preview for this file yet."
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Other files",
+   "Primary"
+  ],
+  "all": [
+   "No preview for this file yet."
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "more-menu",
+  "drawing": "28",
+  "caption": "Screen 28 · The open mail's More menu (replaces the built-in state: \"Original colours\" leaves the absent words, the drawing draws it; the build's \"Full mail\" is a must word)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Mark unread",
+   "Snooze",
+   "Note",
+   "Pin",
+   "Unpin",
+   "Reply all",
+   "Forward",
+   "Junk",
+   "Block sender",
+   "Full mail"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "label-chip",
+  "drawing": "24",
+  "caption": "Screen 24 · the label chip beside Why here?: msg-02 (row 1) put in the first label of the sheet, then shown",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.1"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.label"
+   ],
+   [
+    "click",
+    "iphone-thread.label.row.0"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Why here?"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Labels",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "label-sheet-typed",
+  "drawing": "29",
+  "caption": "Screen 29 · the label sheet with \"sup\" typed: the Create line with the typed word",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.label"
+   ],
+   [
+    "type",
+    "sup"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Create"
+  ],
+  "absent": [
+   "Snooze until",
+   "Mailboxes",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "why-three-steps",
+  "drawing": "31",
+  "caption": "Screen 31 · Why here? on a Needs Reply flow thread (filed by the entry rule, the AI and the exit filter): three steps and Open the label. Assumes the Needs Reply tab is tab 2 (the round-19 pictures' order: Primary, All, Needs Reply) and a flow-kept thread is its first row; the driven case IP-openmail-why3 finds both by id",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.tabs.2"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.why"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Three steps",
+   "Open the label"
+  ],
+  "absent": [
+   "Mac",
+   "iPhone",
+   "device",
+   "no record",
+   "Select"
+  ],
+  "note": "\"This mail is in Primary.\" is a word of the sheet for a mail of the Primary tab: Primary is not an absent word here"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "note-typed",
+  "drawing": "32",
+  "caption": "Screen 32 · the Note sheet with a note typed (the box about three lines tall, Save; no cross: the grabber closes it)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.note"
+   ],
+   [
+    "type",
+    "Check the paper weight with Nina before I confirm."
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Note",
+   "Save",
+   "paper weight"
+  ],
+  "absent": [
+   "Snooze until",
+   "Labels",
+   "Only you see it.",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "open-labelled",
+  "drawing": "23",
+  "caption": "Screen 23 · the open mail with its label chip beside Why here?: row 0 put in Suppliers from the label sheet (so the picture does not rest on a label the sample may not carry), the sheet closed",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.key.field-key"
+   ],
+   [
+    "click",
+    "iphone-thread.more.label"
+   ],
+   [
+    "type",
+    "Suppliers"
+   ],
+   [
+    "click",
+    "iphone-thread.label.row.0"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Suppliers",
+   "Why here?"
+  ],
+  "absent": [
+   "Mailboxes",
+   "Compose",
+   "Labels",
+   "Create",
+   "Select"
+  ]
+ }
+]

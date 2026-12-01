@@ -27,7 +27,9 @@ struct ReaderPane: View {
         let thread = ReaderThread.make(model, messageId: focus.target(model), resting: model.surface != ReaderState.surface, withBody: false)
         ZStack {
             if let thread {
-                ConversationView(thread: thread, account: RowAccount.of(thread.accountId, in: model),
+                // the cached directory, as the list reads it: `RowAccount.of(_:in: model)` read every account from the core on each update of
+                // the pane (30 accounts on the owner's Mac), the read RowFacts' own comment says the reader pane does not make
+                ConversationView(thread: thread, account: RowAccount.of(thread.accountId, in: RowAccount.cachedDirectory(model)),
                                  earlierOpen: reader.earlierShown(thread), note: reader.deletedNote, copied: reader.copiedFor == thread.messageId,
                                  passage: focus.passage.flatMap { $0.isFor(thread) ? $0 : nil },
                                  quickOpen: quick.showsBox && quick.threadId == thread.threadId,

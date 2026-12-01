@@ -1,6 +1,6 @@
 //! Delete a saved draft (`Command::DeleteDraft`), and Z brings it back whole.
 //!
-//! Lead, 13 Nov (owner pictures 199 "impossible to delete", 205, 207 "commands dn't work when amessage in draft"): the contract has had the
+//! Lead, 13 Nov (owner pictures 199 [words not kept], 205, 207 [words not kept]): the contract has had the
 //! command since delta 11 and no crate of the real core ran it. The app's every draft delete (the draft card's Delete, Discard in the reply,
 //! the draft that leaves when its words are sent, the pop-out) answered "another part of the core handles this command" and the draft stayed:
 //! a card nobody could remove, a draft still shown after it was sent, one more draft in Drafts at every try. The test engine deleted drafts,

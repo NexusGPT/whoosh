@@ -619,7 +619,9 @@ def titles_driven(ctl):
 #   the foot's reply-with-AI entry: MacFootHints.swift:152 `MissingSetupDot(needs: [.writing], id: "mac-main.foot.mark")` (gap-findings, db1e78f3).
 MARK_PLACES = [("settings-sidebar.decisions", "mac-settings-window.dot.decisions"), ("settings-sidebar.ai", "mac-settings-window.dot.ai"),
                ("settings-sidebar.replies", "mac-settings-window.dot.replies"), ("reader-summary", "mac-main.reader.summary.dot"),
-               ("foot-reply-with-ai", "mac-main.foot.mark"), ("search-meaning", "ai-setup.mark.meaning.fix")]
+               ("foot-reply-with-ai", "mac-main.foot.mark"), ("search-meaning", "ai-setup.mark.meaning.fix"),
+               # 17 Nov 2026, the seventh place: the Replies pages (RepliesScaffold.swift `RepliesSetupMarks`, id `mac-settings-replies.setup`): one line per missing need
+               ("replies-pages", "mac-settings-replies.setup")]
 
 
 def marks_drawn(listed, measure):
@@ -654,7 +656,7 @@ def marks_driven(ctl):
     for need in ("decision", "writing", "meaning"):
         ctl.click("ai-setup.preview.%s.missing" % need)
     try:
-        ctl.send("shot", "mac-settings-general")
+        ctl.send("shot", "mac-settings-replies")             # the Settings window on Replies: its sidebar carries the three dots and its page the Replies mark
         ctl.send("key", "/")                             # the search key opens the field: a click on `mac-search.bar` does nothing while the search is not active (SearchMacFeature.swift:54)
         for _ in range(30):
             if ctl.rows("mac-search.bar")[0].get("active"):
@@ -899,7 +901,7 @@ def selftest():
     report(foot_uncut([{"ax": "mac-main.foot.cap.open", "text": "Open", "need_w": 30.0, "box_w": 30.0}])[0] == "NOT JUDGED", "a strip that draws no AI entry is NOT JUDGED on foot-strip-ai-entry-is-whole, never a pass")
     names_ = [m[0] for m in MARK_PLACES]
     on_screen = {m[1] for m in MARK_PLACES if m[1]}
-    report(len(MARK_PLACES) == 6, "the table holds six places (%d)" % len(MARK_PLACES))
+    report(len(MARK_PLACES) == 7, "the table holds seven places (%d)" % len(MARK_PLACES))
     all_ = marks_drawn(names_, lambda ax: {"x": 0} if ax in on_screen else None)
     report(all_[0] == "ok" and "foot-reply-with-ai" in all_[1], "the foot's mark (mac-main.foot.mark) is judged with the other five on ai-setup-marks-are-drawn-in-their-six-places (%s)" % all_[1])
     saved = list(MARK_PLACES)

@@ -139,6 +139,8 @@ final class AISetupStatus {
 
     /// The meaning model: the door lane bg-hooks built (`MeaningModelStore.startInBackground`, one download at a time).
     func downloadMeaning() { _ = MeaningModelStore.shared.startInBackground(); refresh() }
+    /// Cancel on the search model's running download (`MeaningModelStore.cancel`): the store says "not downloaded" on the call.
+    func cancelMeaning() { _ = MeaningModelStore.shared.cancel(); refresh() }
 
     /// Jev: the key (SaveProviderKey for `jev`), then the consent (GiveDecisionConsent), then the choice of Jev as the decision model.
     func connectJev(key: String) { AISettingsStore.shared.connectJev(key); refresh() }

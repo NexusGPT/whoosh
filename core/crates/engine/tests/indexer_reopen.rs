@@ -23,8 +23,8 @@ const REOPENINGS: usize = 30;
 const NEW_PER_OPENING: usize = 400;
 /// Of those, the ones queued to the indexer while the comparison runs.
 const QUEUED_PER_OPENING: usize = 16;
-/// A ceiling on the indexer's settling, never a budget (the indexer runs at the OS background priority).
-const SETTLE: Duration = Duration::from_secs(30);
+/// A ceiling on the indexer's settling, never a budget (the indexer runs at a low OS priority).
+const SETTLE: Duration = Duration::from_secs(120);
 /// A ceiling on opening the word index (the previous core's writer can outlive its core for a moment: its last owner may be a
 /// thread the core's drop does not join, see docs/lanes/indexer-race.md).
 const OPEN: Duration = Duration::from_secs(10);
@@ -83,7 +83,15 @@ fn a_core_reopened_on_one_folder_settles_its_indexer_every_time() {
         // work queued while the comparison runs
         bg.reindex(&ids[..QUEUED_PER_OPENING]);
         let settled_at = Instant::now();
-        assert!(bg.settle_index(SETTLE), "opening {opening}: the indexer settled (waited {:?})", settled_at.elapsed());
+        if !bg.settle_index(SETTLE) {
+            // 17 Nov 2026: a settle that ran out says what it waited on, and (INDEXER_REOPEN_MORE_S=<seconds>) whether more time ends it:
+            // a slow indexer settles later, a stuck one never does.
+            let (waited, then) = (settled_at.elapsed(), bg.settle_state());
+            let more_s = std::env::var("INDEXER_REOPEN_MORE_S").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+            let again = Instant::now();
+            let later = more_s > 0 && bg.settle_index(Duration::from_secs(more_s));
+            panic!("opening {opening}: the indexer settled (waited {waited:?}); state then: {then}; {more_s} s more: settled {later} after {:?}; state now: {}", again.elapsed(), bg.settle_state());
+        }
         let found = bg.search_words(&word, NEW_PER_OPENING * 2).len();
         assert_eq!(found, NEW_PER_OPENING, "opening {opening}: the word index holds every mail of this opening");
         drop(core);

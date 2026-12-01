@@ -806,8 +806,7 @@ def acted(s):
 
 
 def drive_r6(j):
-    """Round 6 (lane doors-compose, owner 2026-11-08: "the email sender account selector button isn't working btw, you haven't properly
-    tested every button/feature"): one click on every control of the composer that the rounds before did not click, each with its visible
+    """Round 6 (lane doors-compose, owner 2026-11-08): one click on every control of the composer that the rounds before did not click, each with its visible
     outcome read back from the header row, the body, or the region the control changes. docs/lanes/doors-compose.md holds the control table."""
     s = j.step("par-composermac-r6", "Mac composer: every control clicked once, with its visible outcome")
     mem = {}
@@ -1338,7 +1337,7 @@ def drive_r7(j):
         s.raw("fixture", "forward-refuse", "off")
     discard_now(s)
 
-    # ⌘V of a copied FILE in the text (owner 2026-11-12: "copy-paste of file should add attachment"): a real key press (`keyevent`) reaches
+    # ⌘V of a copied FILE in the text (owner 2026-11-12): a real key press (`keyevent`) reaches
     # the text view's paste (WhooshTextView.paste); the file is on the rig's PRIVATE pasteboard as the Finder's Copy puts it (its URL and
     # its name as text: `mac-main.attachments.dev.stage-file`), never on the owner's. The file becomes a tile; its name never enters the text.
     shift_r(s)
@@ -1358,7 +1357,7 @@ def drive_r7(j):
     expect_files(s, "pasted-picture-lives-in-the-app-data-folder", lambda: pasted_picture_home(s), True)
     discard_now(s)
 
-    # Round 20 (owner 2026-11-13 07:27, "hitting enter actually sends", "not cmd+enter"): in the composer's body a REAL plain Return (`keyevent`)
+    # Round 20 (owner 2026-11-13 07:27): in the composer's body a REAL plain Return (`keyevent`)
     # adds a line and nothing else: the composer stays open, no undo bar, no outbox entry; a real ⌘Return sends.
     shift_r(s)
     wait_composer(s)

@@ -37,10 +37,11 @@
   "mutants": [
     {
       "file": "core/crates/store/src/counts.rs",
-      "find": "tally.insert(VIPS_KEY.to_string(), (vips_unread(conn, None)?, 0));",
+      "find": "tally.insert(VIPS_KEY.to_string(), (vips_unread(conn)?, 0));",
       "replace": "tally.insert(VIPS_KEY.to_string(), (0, 0));",
       "proof": 0,
-      "red": "FAILED"
+      "red": "FAILED",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was core/crates/store/src/counts.rs | 'tally.insert(VIPS_KEY.to_string(), (vips_unread(conn, None)?, 0));' -> 'tally.insert(VIPS_KEY.to_string(), (0, 0));'"
     },
     {
       "file": "core/crates/store/src/counts.rs",

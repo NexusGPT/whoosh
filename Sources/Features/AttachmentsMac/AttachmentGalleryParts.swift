@@ -6,7 +6,7 @@ struct AttachmentGalleryHeader: View {
     let set: AttachmentSet
     @Bindable private var store = AttachmentStore.shared
 
-    /// ONE line at every width (owner 23:04, "should be in one line"): the widest rung that fits, never a broken word.
+    /// ONE line at every width (owner 23:04): the widest rung that fits, never a broken word.
     /// (1) count · Quick Look · [Space] · Save all; (2) count · Quick Look · Save all, the key in Quick Look's tooltip;
     /// (3) count · an eye · a tray, words and key in the tooltips. Each label keeps its natural width on one line.
     var body: some View {

@@ -9,12 +9,33 @@ enum SearchPhoneWords {
         r.passage.hasPrefix(r.row.subject) || r.passage.isEmpty ? r.row.preview : r.passage
     }
 
+    /// The sentence under "No match": the typed words are named, and "search every account" is said only while one account is picked (the button
+    /// under it, `iphone-search.everywhere`, takes the account off).
+    @MainActor static func noMatchLine(_ m: SearchPhoneModel) -> String {
+        let typed = m.text.trimmingCharacters(in: .whitespaces)
+        let base: String
+        if typed.isEmpty { base = Words.text("No mail holds these words, and none is close to them.") }
+        else { base = m.filters.accountId != nil ? Words.text("No mail holds “%@”. Check the words, or search every account.", typed) : Words.text("No mail holds “%@”. Check the words.", typed) }
+        return m.meaningNotRun.map { base + " " + $0 } ?? base   // unit M1.5: the meaning search did not run: the sentence says why
+    }
+
     /// The words to mark, lower case, in the order typed.
     static func terms(_ q: SearchQuery) -> [String] {
         var seen = Set<String>()
         let all = (q.words + (q.phrase?.split(whereSeparator: \.isWhitespace).map(String.init) ?? []))
             .map { $0.lowercased() }
             .filter { $0.rangeOfCharacter(from: .alphanumerics) != nil && seen.insert($0).inserted }
+        let content = all.filter { !SearchEngine.stopWords.contains($0.trimmingCharacters(in: .punctuationCharacters)) }
+        return content.isEmpty ? all : content
+    }
+
+    /// The terms handed to the open mail: the query's free words stay single, a quoted phrase stays WHOLE as one term with its words in order and a space inside
+    /// ("0.84 eur"); a term with a space inside it is a phrase, to be marked only where its words stand in order.
+    static func handOverTerms(_ q: SearchQuery) -> [String] {
+        var seen = Set<String>()
+        let words = q.words.map { $0.lowercased() }
+        let phrase = (q.phrase?.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()).map { [$0] } ?? []
+        let all = (words + phrase).filter { $0.rangeOfCharacter(from: .alphanumerics) != nil && seen.insert($0).inserted }
         let content = all.filter { !SearchEngine.stopWords.contains($0.trimmingCharacters(in: .punctuationCharacters)) }
         return content.isEmpty ? all : content
     }

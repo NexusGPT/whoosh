@@ -15,7 +15,11 @@ import AppKit
 enum NotchTwitch {
     /// Under the rig's own folder, so one run's recording is never read as another's.
     static var path: String {
-        (ProcessInfo.processInfo.environment[ControlServer.socketEnv] ?? NSTemporaryDirectory()) + "/notch-twitch.log"
+        #if os(macOS) || DEBUG   // a Release iPhone build reads no test name (the lead's device check, round 16i)
+        return (ProcessInfo.processInfo.environment[ControlServer.socketEnv] ?? NSTemporaryDirectory()) + "/notch-twitch.log"
+        #else
+        return NSTemporaryDirectory() + "/notch-twitch.log"
+        #endif
     }
     private(set) static var armed = false
     private static var last: [String: String] = [:]

@@ -13,7 +13,7 @@ use engine::RustCore;
 use store::NewMessage;
 
 const USER: &str = "owner@example.test";
-/// A ceiling on waits for background work, never a budget (the indexer runs at the OS background priority).
+/// A ceiling on waits for background work, never a budget (the indexer runs at a low OS priority).
 const WAIT: Duration = Duration::from_secs(120);
 /// The list of a model run: how long a test waits to see that no further list came.
 const QUIET: Duration = Duration::from_millis(600);

@@ -416,6 +416,22 @@ fileprivate struct FfiConverterUInt8: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
+    typealias FfiType = UInt64
+    typealias SwiftType = UInt64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterBool : FfiConverter {
     typealias FfiType = Int8
     typealias SwiftType = Bool
@@ -573,6 +589,30 @@ fileprivate struct FfiConverterOptionTypeEmbedder: FfiConverterRustBuffer {
         }
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeLocalModel: FfiConverterRustBuffer {
+    typealias SwiftType = LocalModel?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeLocalModel.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeLocalModel.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
 /**
  * The shell, at launch, before it looks for the model's files: the answer (`set_background_embedder`, Some or None) will follow. Until
  * it does, a search says nothing about a missing model; it sends the word list and ranks again when the model is handed over.
@@ -581,6 +621,39 @@ public func expectBackgroundEmbedder()  {try! rustCall() {
     uniffi_engine_fn_func_expect_background_embedder($0
     )
 }
+}
+/**
+ * UNIT LM1 S3b: the phone's shell, at the start (true) and the end (false) of an answer of its downloaded language model (PhoneMlxBackend):
+ * every core's index holds for the answer's time, counted apart from the app's hold. The crawl is not paused (mail download goes on).
+ * Generated Swift name: `holdIndexForAnswer(on:)`.
+ */
+public func holdIndexForAnswer(on: Bool)  {try! rustCall() {
+    uniffi_engine_fn_func_hold_index_for_answer(
+        FfiConverterBool.lower(on),$0
+    )
+}
+}
+/**
+ * The phone's shell: the app leaves the screen (true) or comes back (false). A hold stops the indexer at its next mail; a release never
+ * lifts a hold by heat or Low Power Mode. Generated Swift name: `holdIndexForApp(held:)`.
+ */
+public func holdIndexForApp(held: Bool)  {try! rustCall() {
+    uniffi_engine_fn_func_hold_index_for_app(
+        FfiConverterBool.lower(held),$0
+    )
+}
+}
+/**
+ * The phone's shell, at the move to the background (inside its background task): every core's indexer held, the mail in hand ended within
+ * `within_ms`, the meaning index written and its chunks marked (indexer.rs `commit_now`). True when every core did so in time. Generated
+ * Swift name: `indexCommitNow(withinMs:)`.
+ */
+public func indexCommitNow(withinMs: UInt64) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_engine_fn_func_index_commit_now(
+        FfiConverterUInt64.lower(withinMs),$0
+    )
+})
 }
 /**
  * The shell: the owner pressed a key or clicked in the app. The crawl makes no new server call for CRAWL_QUIET_MS.
@@ -648,6 +721,36 @@ public func setEmbeddingModelFolder(path: String?)  {try! rustCall() {
     )
 }
 }
+/**
+ * The phone's shell, at launch: no rest after an index step unless the owner acted within CRAWL_QUIET_MS. Generated Swift name:
+ * `setIndexRestAfterActsOnly(on:)`.
+ */
+public func setIndexRestAfterActsOnly(on: Bool)  {try! rustCall() {
+    uniffi_engine_fn_func_set_index_rest_after_acts_only(
+        FfiConverterBool.lower(on),$0
+    )
+}
+}
+/**
+ * The phone's shell, at launch and at each `NSProcessInfoPowerStateDidChange`: Low Power Mode on or off. Generated Swift name:
+ * `setLowPowerMode(on:)`.
+ */
+public func setLowPowerMode(on: Bool)  {try! rustCall() {
+    uniffi_engine_fn_func_set_low_power_mode(
+        FfiConverterBool.lower(on),$0
+    )
+}
+}
+/**
+ * The shell: the model that writes on this device when the Writer has no connected provider (Some: one can answer now; None: none can).
+ * Generated Swift name: `setWriterLocalModel(model:)`.
+ */
+public func setWriterLocalModel(model: LocalModel?)  {try! rustCall() {
+    uniffi_engine_fn_func_set_writer_local_model(
+        FfiConverterOptionTypeLocalModel.lower(model),$0
+    )
+}
+}
 
 private enum InitializationResult {
     case ok
@@ -667,6 +770,15 @@ private let initializationResult: InitializationResult = {
     if (uniffi_engine_checksum_func_expect_background_embedder() != 10009) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_engine_checksum_func_hold_index_for_answer() != 26487) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_engine_checksum_func_hold_index_for_app() != 63728) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_engine_checksum_func_index_commit_now() != 46727) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_engine_checksum_func_note_owner_activity() != 5022) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -683,6 +795,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_engine_checksum_func_set_embedding_model_folder() != 35098) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_engine_checksum_func_set_index_rest_after_acts_only() != 26485) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_engine_checksum_func_set_low_power_mode() != 53581) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_engine_checksum_func_set_writer_local_model() != 64406) {
         return InitializationResult.apiChecksumMismatch
     }
 

@@ -2,7 +2,7 @@
 
 Objective: an admin who has never seen Entra registers a Whoosh app in their own tenant and pastes its client ID into the add-account sheet, without leaving the app's words (PRD A90, 15:28; J9 does not include it: the guide opens from "How to get one" on the add-account sheet and returns to it with the ID filled).
 
-picked-layout: E1 Screenshot stage — owner: "Screenshot stage is fine but you should have a bit more step (e.g., micosoroft graph clicking)" (card 2026-11-09 16:14; boards docs/design/boards/entra-guide-r1/, informed lane; blind E3 and informed E2 declined)
+picked-layout: E1 Screenshot stage — owner (card 2026-11-09 16:14; boards docs/design/boards/entra-guide-r1/, informed lane; blind E3 and informed E2 declined)
 picked-style: E1 Screenshot stage (the same board carries layout and look, as the round was run) — owner: same words, 16:14
 
 ## The owner's amendment (binding)

@@ -815,7 +815,7 @@ def drive(j):
         return bad if seen > 100 else bad + ["only %d rows read" % seen]
     s.expect("no-label-is-narrower-than-its-longest-word-and-no-title-wraps", fits, [])
 
-    # ---- 6c the toolbar row is below the title bar band, and the pane starts below the toolbar (owner, main65: "top is not viewable") ------------
+    # ---- 6c the toolbar row is below the title bar band, and the pane starts below the toolbar (owner, main65) ------------
     s = j.step(ID, "The toolbar row clears the title bar and the pane clears the toolbar: every pane and every part of Replies, 940x680 and 700x480")
 
     def toolbar_clears_the_band():

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Mailboxes control the owner asked for: "a button (drop down like to be able to select one or many inboxes)".
+/// The Mailboxes control the owner asked for: [words not kept].
 /// A popover of tick boxes, one per inbox, grouped as the accounts are; each tick applies to the list at once.
 struct MailboxPicker: View {
     let accounts: [SidebarAccount]

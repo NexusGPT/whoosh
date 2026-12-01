@@ -1,0 +1,55 @@
+{
+ "item": "ix1holds",
+ "full_id": null,
+ "title": "The index's holds (the crawl's, the app's, an answer's) stop a step at its next mail, and no release lifts another hold",
+ "state": "prove",
+ "proofs": [
+  {
+   "kind": "cargo",
+   "run": "-p engine --release --test engine_index_answer_hold",
+   "pass": "test result: ok\\. 6 passed; 0 failed",
+   "fail": "FAILED|panicked",
+   "timeout_s": 1800
+  },
+  {
+   "kind": "cargo",
+   "run": "-p engine --release --test engine_index_hold_release",
+   "pass": "test result: ok\\. 1 passed; 0 failed",
+   "fail": "FAILED|panicked",
+   "timeout_s": 1800
+  }
+ ],
+ "mutants": [
+  {
+   "file": "core/crates/engine/src/indexer.rs",
+   "find": " || self.answer_holds.load(Ordering::SeqCst) > 0 }   // LM1 S3b: an answer's hold too",
+   "replace": " }   // LM1 S3b: an answer's hold too",
+   "proof": 0,
+   "red": "a_step_in_flight_stops_at_its_next_mail_under_an_answers_hold_and_its_other_mails_wait \\.\\.\\. FAILED|thread 'a_step_in_flight_stops_at_its_next_mail_under_an_answers_hold_and_its_other_mails_wait' panicked"
+  },
+  {
+   "file": "core/crates/engine/src/indexer.rs",
+   "find": "            self.inner.answer_holds.store(now, Ordering::SeqCst);\n",
+   "replace": "            self.inner.app_held.store(now > 0, Ordering::SeqCst);\n",
+   "proof": 0,
+   "red": "the_apps_hold_and_an_answers_hold_overlap_and_neither_release_lifts_the_other \\.\\.\\. FAILED|thread 'the_apps_hold_and_an_answers_hold_overlap_and_neither_release_lifts_the_other' panicked"
+  },
+  {
+   "file": "core/crates/engine/src/indexer.rs",
+   "find": "let now = if on { was + 1 } else { was.saturating_sub(1) };",
+   "replace": "let now = if on { 1 } else { 0 };",
+   "proof": 0,
+   "red": "two_answers_holds_the_first_release_does_not_lift_the_second \\.\\.\\. FAILED|thread 'two_answers_holds_the_first_release_does_not_lift_the_second' panicked"
+  },
+  {
+   "file": "core/crates/engine/src/indexer.rs",
+   "find": "            if self.holding() { self.requeue(std::iter::once(b.rowid).chain(left.map(|r| r.rowid)).collect()); return Ok(()); }\n",
+   "replace": "",
+   "proof": 1,
+   "red": "a_hold_stops_the_step_at_the_next_mail_and_its_other_mails_are_embedded_once_after_the_release \\.\\.\\. FAILED|thread 'a_hold_stops_the_step_at_the_next_mail_and_its_other_mails_are_embedded_once_after_the_release' panicked"
+  }
+ ],
+ "gap": null,
+ "owner": null,
+ "notes": "join-al (the lead's JN4 item 2): the four broken copies named above their tests in core/crates/engine/tests/engine_index_answer_hold.rs (lines 109, 122, 140) and engine_index_hold_release.rs (line 79), each one find and one replace in core/crates/engine/src/indexer.rs: `holding` (line 575) without the answer's count; `hold_for_answer` storing a bool in `app_held` in place of its count; `hold_for_answer` counting as a yes or no; the per-mail hold check (line 887) taken out of `step`. The tests wait by the count's stillness (07603f657). No task-board item: the file's name ix1holds is a local name, full_id null; the lead may give it the board's id."
+}

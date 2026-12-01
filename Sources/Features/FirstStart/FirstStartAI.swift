@@ -59,6 +59,7 @@ struct FirstStartAILines: View {
             row("meaning", icon: "magnifyingglass", title: AISetupWords.searchByMeaning, small: AISetupWords.meaningLine, need: .meaning) { x in
                 if x.state == .ready { ok(AISetupWords.ready) }
                 else if x.state != .working { AISetupButton(title: x.state == .failed ? AISetupWords.retry : AISetupWords.doorDownload, primary: true) { AISetupDoors.fix(.meaning) }.whooshAx("\(P).meaning.download") }
+                else { AISetupButton(title: AISetupWords.cancel, amber: false) { AISetupDoors.cancel(.meaning) }.whooshAx("\(P).meaning.cancel") }
             }
             .overlay(alignment: .top) { Rectangle().fill(WhooshPalette.separator).frame(height: 0.5) }
             writing

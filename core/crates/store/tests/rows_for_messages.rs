@@ -9,7 +9,7 @@ use std::time::Instant;
 use store::read::ROWS_FOR_MESSAGES_CHUNK;
 use store::{Store, INBOX_PAGE_ROWS};
 
-/// The owner's rule: "The objective is <50ms for any operation".
+/// The owner's rule: [words not kept].
 const READ_BUDGET_MS: f64 = 50.0;
 
 fn ids_of(rows: &[InboxRow]) -> Vec<String> { rows.iter().map(|r| r.message_id.clone()).collect() }

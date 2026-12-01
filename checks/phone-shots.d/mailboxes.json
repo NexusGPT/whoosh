@@ -1,0 +1,262 @@
+[
+ {
+  "screen": "iphone-mailboxes",
+  "state": "accounts",
+  "caption": "17 Accounts, opened by the +27 chip",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.chip.more"
+   ]
+  ],
+  "want": "iphone-mailboxes",
+  "must": [
+   "Accounts",
+   "30 of 30 shown",
+   "All accounts",
+   "Find an account"
+  ],
+  "absent": [
+   "Edit",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-mailboxes",
+  "state": "edit-on",
+  "caption": "16 Mailboxes, Edit on (Done at the top right)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.edit"
+   ]
+  ],
+  "want": "iphone-mailboxes",
+  "must": [
+   "Work"
+  ],
+  "absent": [
+   "Show 2 selected",
+   "Unified",
+   "Primary"
+  ],
+  "drawing": "none",
+  "note": "the 4th chip (Investing) is cut at 402 wide; Done (the Edit key turned Done) is the edit state's own word and must be read; Work is a chip on the first screen",
+  "all": [
+   "Done"
+  ]
+ },
+ {
+  "screen": "iphone-mailboxes",
+  "state": "accounts-ticked",
+  "drawing": 17,
+  "caption": "Screen 17 · Several accounts at once: three ticked, 3 of 30 shown and Show selected",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.chip.more"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.account.acc-01.tick"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.account.acc-04.tick"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.account.acc-07.tick"
+   ]
+  ],
+  "want": "iphone-mailboxes",
+  "must": [
+   "Accounts",
+   "3 of 30 shown",
+   "All accounts",
+   "Show selected",
+   "Find an account"
+  ],
+  "absent": [
+   "Edit",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "shown-three",
+  "caption": "Inbox after Show selected: titled 3 of 30 shown",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.chip.more"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.account.acc-01.tick"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.account.acc-04.tick"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.account.acc-07.tick"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.show-selected"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "3 of 30 shown"
+  ],
+  "absent": [
+   "Show selected",
+   "Edit"
+  ]
+ },
+ {
+  "screen": "iphone-mailboxes",
+  "state": "home",
+  "drawing": 16,
+  "caption": "Screen 16 · Mailboxes, reached by the inbox Back door (no Outbox line at rest: it is drawn only while a mail waits to leave)",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ]
+  ],
+  "want": "iphone-mailboxes",
+  "must": [
+   "Smart folders",
+   "Labels"
+  ],
+  "absent": [
+   "Unified",
+   "Appearance",
+   "Show 2 selected",
+   "Outbox",
+   "Primary"
+  ],
+  "duo": {
+   "must": [
+    "Mailboxes"
+   ],
+   "all": [
+    "Mailboxes"
+   ],
+   "note": "on the closed Duo the short screen puts Smart folders and Labels under the fold"
+  }
+ },
+ {
+  "screen": "iphone-mailboxes",
+  "state": "accounts-one-ticked",
+  "drawing": 17,
+  "caption": "Screen 17 · 30 accounts, one ticked: Show selected pinned above the foot, the list scrolling under it",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.back"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.chip.more"
+   ],
+   [
+    "click",
+    "iphone-mailboxes.account.acc-01.tick"
+   ]
+  ],
+  "want": "iphone-mailboxes",
+  "must": [
+   "Accounts",
+   "1 of 30 shown",
+   "Show selected",
+   "Find an account"
+  ],
+  "absent": [
+   "Edit",
+   "Primary"
+  ]
+ },
+ {
+  "screen": "iphone-mailboxes",
+  "state": "outbox-waiting",
+  "drawing": 16,
+  "caption": "Screen 16 · Mailboxes with a send waiting: the Outbox line first, with its count (a quick reply sent while the network is off)",
+  "steps": [
+   [
+    "fixture",
+    "offline",
+    "on"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "wait",
+    "iphone-reply.dictate"
+   ],
+   [
+    "type",
+    "Thanks"
+   ],
+   [
+    "click",
+    "iphone-reply.key.act"
+   ],
+   [
+    "click",
+    "iphone-reply.test-hold-undo"
+   ],
+   [
+    "click",
+    "iphone-thread.back"
+   ],
+   [
+    "click",
+    "iphone-inbox.back"
+   ]
+  ],
+  "want": "iphone-mailboxes",
+  "must": [
+   "Outbox",
+   "Sending to",
+   "Undo"
+  ],
+  "absent": [
+   "Unified",
+   "Show 2 selected",
+   "Primary"
+  ],
+  "note": "no wait on iphone-thread.reply (a click door with no row: a wait on it would never answer); the runner waits for the stack to settle after every click. fixture reset puts offline off (FixtureVerbs.swift). The frame's capsule 'Sending to <name> · Undo' stands above the foot during the send's undo window, and the picture is the one that shows it: Outbox, Sending to and Undo must ALL be read, so a picture without the capsule fails. No clock advance (it ends the window and the capsule leaves) and no 'first' rule (the screen must stand still by the normal rule). The composer's hold door (iphone-composer.test-hold-done) does not hold this reply capsule; the reply's own door does The hold click (iphone-reply.test-hold-undo, lane/reply a63daf5af, test copies only) comes right after Send, while the send is counting: the capsule's window then starts a day ahead, so its ring stays full and the picture stands still. The old note's 'held by nothing yet' no longer holds.",
+  "all": [
+   "Outbox",
+   "Sending to",
+   "Undo"
+  ]
+ }
+]

@@ -1,0 +1,200 @@
+[
+ {
+  "screen": "iphone-inbox",
+  "state": "swipe-right-short",
+  "drawing": 10,
+  "caption": "Screen 10 (right side) · A row swiped right, short: Done under the shifted row",
+  "steps": [
+   [
+    "click",
+    "iphone-swipe-row.coach.reset"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.1.swipe.right-short.peek"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Done",
+   "Pull further for"
+  ],
+  "absent": [
+   "Archive",
+   "Archived"
+  ],
+  "note": "the pose draws \"Done\" (16 pt white on blue: small for the text reader) and the coach line \"Pull further for Mark read\"; either proves the pose, neither is on the plain inbox"
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "swipe-right-long",
+  "drawing": 64,
+  "caption": "Screen 64 (Right, long) · The long right swipe shows the second act",
+  "steps": [
+   [
+    "click",
+    "iphone-swipe-row.coach.reset"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.1.swipe.right-long.peek"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Mark unread"
+  ],
+  "absent": [
+   "Pin",
+   "Done"
+  ]
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "swipe-left-short",
+  "drawing": 10,
+  "caption": "Screen 10 · A row, swiped to Snooze (the second row, as drawn)",
+  "steps": [
+   [
+    "click",
+    "iphone-swipe-row.coach.reset"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.1.swipe.left-short.peek"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Snooze",
+   "Pull further for"
+  ],
+  "absent": [
+   "Archive",
+   "Archived"
+  ]
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "swipe-left-long",
+  "drawing": 64,
+  "caption": "Screen 64 (Left, long) · The long left swipe shows Label",
+  "steps": [
+   [
+    "click",
+    "iphone-swipe-row.coach.reset"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.1.swipe.left-long.peek"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Label"
+  ],
+  "absent": [
+   "Archive",
+   "Archived"
+  ]
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "swipe-done-capsule",
+  "drawing": 15,
+  "caption": "Screen 15 · After an act: Marked done with Undo",
+  "steps": [
+   [
+    "click",
+    "iphone-swipe-row.coach.reset"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0.swipe.right-short"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Marked done",
+   "Undo"
+  ],
+  "absent": [
+   "Archived"
+  ],
+  "first": true,
+  "note": "the capsule counts down: judged on the first picture"
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "swipe-snooze-sheet",
+  "drawing": 30,
+  "caption": "Screen 30 · The Snooze sheet, opened by the short left swipe",
+  "steps": [
+   [
+    "click",
+    "iphone-swipe-row.coach.reset"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0.swipe.left-short"
+   ],
+   [
+    "wait",
+    "iphone-swipe-row.snooze"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Snooze until",
+   "Later today",
+   "This weekend",
+   "Next week",
+   "Pick a date"
+  ],
+  "absent": [
+   "Marked done",
+   "Snoozed"
+  ]
+ },
+ {
+  "screen": "iphone-inbox",
+  "state": "swipe-pick-date",
+  "drawing": 30,
+  "caption": "Screen 30 · The Snooze sheet, Pick a date opened",
+  "steps": [
+   [
+    "click",
+    "iphone-swipe-row.coach.reset"
+   ],
+   [
+    "click",
+    "iphone-inbox.list.row.0.swipe.left-short"
+   ],
+   [
+    "wait",
+    "iphone-swipe-row.snooze"
+   ],
+   [
+    "click",
+    "iphone-swipe-row.snooze.pick"
+   ],
+   [
+    "wait",
+    "iphone-swipe-row.snooze"
+   ]
+  ],
+  "want": "iphone-inbox",
+  "must": [
+   "Snooze",
+   "Pick a date"
+  ],
+  "absent": [
+   "Marked done",
+   "Snoozed"
+  ],
+  "all": [
+   "Snooze until",
+   "Pick a date"
+  ]
+ }
+]

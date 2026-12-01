@@ -1,5 +1,5 @@
 -- 0023 (lane reply-headers, SPEC A144): each mail's threading headers kept on this Mac, so a reply is threaded from the store and never
--- waits on the mail server (owner: "Also it should store locally"; "<50ms for any operation").
+-- waits on the mail server (owner).
 --   message.rfc_message_id: the mail's own Message-ID with its angle brackets. NULL = not known yet (a row stored before 0023, or a fetch that
 --     could not read the header); the fill-in pass after a folder sync asks the server for it. '' (empty) = the server was asked and gave no
 --     Message-ID for the mail's UID (gone from the folder, or a mail with no Message-ID): the pass does not ask again; a reply never picks it.

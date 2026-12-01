@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 
-/// The rig's HIDDEN mode (owner 2026-11-08 16:30: "on all tests, EVER, i want you to stop the preview opening EVER").
+/// The rig's HIDDEN mode (owner 2026-11-08 16:30).
 /// `scripts/launch-one.sh` sets `WHOOSH_RIG_HIDDEN=1` for every run (there is no visible mode); `--rig-hidden` does the
 /// same. Then, from the app's init (accessory policy first), for the whole life of
 /// the process, no window of this app reaches the owner's screen and the app never takes the keyboard:
@@ -23,6 +23,8 @@ public enum HiddenRig {
     /// window server draws nothing at that alpha, yet lists it as 0.0039: the proof (alpha == 0 exactly) must go red.
     static let mutant = ProcessInfo.processInfo.environment["WHOOSH_RIG_HIDDEN_MUTANT"] ?? ""
     private static var installed = false
+    /// Held for the copy's life when WHOOSH_RIG_AWAKE=1 (see `install`).
+    private static var awake: NSObjectProtocol?
     /// Calls the hooks refused (activation, a Dock tile), for `uistate.hidden`.
     public private(set) static var refused: [String] = []
     /// True only while `drag` runs: AppKit and SwiftUI treat the app as active and its window as key for the gesture
@@ -38,6 +40,15 @@ public enum HiddenRig {
         guard !installed else { return }
         installed = true
         RigCrashReason.install()   // hid-search round 18: an exception AppKit ends the app on names itself in the run folder (crash-reason.txt)
+        // A hidden copy never shows a window and never becomes the active app, so the system may treat it as an app nobody uses (App Nap: its
+        // timers are coalesced and its threads run after everyone else's). A driven check then reads the wait for the main thread to be woken,
+        // not the app's work (17 Nov 2026: the main thread idle in 12,381 of 12,382 samples while a typed letter waited 11 to 32 ms for it).
+        // WHOOSH_RIG_AWAKE=1 holds a user-initiated, latency-critical activity for the copy's life, as an app in use has; without it the copy
+        // runs as before, which is the comparison's control. The Mac's own idle sleep is not held off.
+        if ProcessInfo.processInfo.environment["WHOOSH_RIG_AWAKE"] == "1" {
+            awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+                                                          reason: "a driven check measures this test copy")
+        }
         let app = NSApplication.shared   // AppKit's own start (launch-r1 phase 3): the owner's copy pays it too, inside NSApplicationMain
         LaunchClock.mark("nsapp-made")   // perf-archive r4: the split point between AppKit's start and the hidden copy's own set-up
         _ = app.setActivationPolicy(.accessory)   // no Dock tile, no ⌘-Tab entry, before anything shows

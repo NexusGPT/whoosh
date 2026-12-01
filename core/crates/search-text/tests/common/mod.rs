@@ -7,9 +7,15 @@ use std::time::{Duration, Instant};
 use store::{NewMessage, Store};
 
 pub struct TempDir(pub PathBuf);
+
+/// SR7h: the folders this test program made so far: with the process id, a name no two tests of one program share (the clock alone
+/// steps by the microsecond on macOS: two threads drew the same name under load, the lead's run of a117df452).
+static NEXT_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 impl TempDir {
     pub fn new(tag: &str) -> TempDir {
-        let dir = std::env::temp_dir().join(format!("whoosh-text-{tag}-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let n = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("whoosh-text-{tag}-{}-{n}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&dir).unwrap();
         TempDir(dir)
     }

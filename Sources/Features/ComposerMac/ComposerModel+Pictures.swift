@@ -88,8 +88,12 @@ extension ComposerModel {
 
     /// RIG ONLY (`mac-composer.dev.rich-signature`, `.plain-signature`): the From account's signature becomes a fixed one with marks, or a plain one.
     func rigSignature(rich: Bool) -> Bool {
+        #if os(macOS) || DEBUG   // root round 15e: no test name in a Release iPhone build
         guard isOpen, !fromId.isEmpty else { return false }
         let text = rich ? FixtureCore.rigRichSignature : FixtureCore.rigPlainSignature
         return (try? AppModel.shared.core.run(command: .setSignature(accountId: fromId, text: text))) != nil
+        #else
+        return false
+        #endif
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""par-escape: Esc walks one step back toward the list (owner, 13 Nov 07:28: "impossible to go back to list with esc (you need to fix it and add shortcut)").
+"""par-escape: Esc walks one step back toward the list (owner, 13 Nov 07:28).
 
 REAL key events (`keyevent`, the monitor and the window as the keyboard sends them), on the hidden copy, one PASS / FAIL / NOT JUDGED line per case:
   esc-from-the-reader-gives-the-keys-to-the-list   a mail open in the reader (pane focus on the reader): Esc puts the keyboard on the list (shell focused_pane

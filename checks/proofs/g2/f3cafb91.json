@@ -64,10 +64,11 @@
     },
     {
       "file": "journeys/lib/sharedserver.py",
-      "find": "phone.click(\"iphone-inbox.list.row.0.swipe-archive\")",
-      "replace": "phone.click(\"iphone-inbox.list.row.0.archive\")",
+      "find": "ARCHIVE_DOOR = \"iphone-inbox.list.row.0.swipe.right-short\"",
+      "replace": "ARCHIVE_DOOR = \"iphone-inbox.list.row.0.archive\"",
       "proof": 1,
-      "red": "FAIL +archive-gone-on-mac"
+      "red": "FAIL +archive-gone-on-mac",
+      "repointed": "PR1 (30 Nov 2026, lane/proofs-repoint from c63270497): re-pointed; was journeys/lib/sharedserver.py | 'phone.click(\"iphone-inbox.list.row.0.swipe-archive\")' -> 'phone.click(\"iphone-inbox.list.row.0.archive\")'"
     },
     {
       "file": "checks/seams/seamlib.py",

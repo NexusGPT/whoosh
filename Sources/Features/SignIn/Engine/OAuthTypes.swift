@@ -22,7 +22,9 @@ public struct OAuthEndpoints: Sendable, Equatable {
         self.authorize = authorize; self.token = token; self.clientId = clientId
         self.redirectScheme = redirectScheme; self.scopes = scopes; self.extraAuthorizeParams = extraAuthorizeParams
     }
-    public var redirectURI: String { "\(redirectScheme):/oauth/callback" }
+    /// The app's return address (ruling E2): `<scheme>://oauth/callback`, the form Microsoft's page registers ("customScheme://");
+    /// the core's twin is OAUTH_APP_REDIRECT_URI (core/crates/contracts/src/oauth.rs). Nonisolated: a value of a Sendable struct.
+    public var redirectURI: String { "\(redirectScheme)://oauth/callback" }
 }
 
 public enum OAuthPresets {

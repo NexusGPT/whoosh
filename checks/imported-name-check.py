@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """imported-name check: the catch-all account for imported mail ("imported@whoosh.local", stored name "Imported") is drawn
-with the catalogue's "Imported" wherever an account is named (the owner's rule: "don't mix languages").
+with the catalogue's "Imported" wherever an account is named (the owner's rule).
 
 Static (default and --dry): 1) Sources/App/AccountNames.swift holds the one rule and the address constant; 2) every render site
 below calls AccountNames; 3) every other Swift file that reads the core's account list is on the id/address-only list, so a new

@@ -15,6 +15,7 @@ enum FixtureEvents {
     static let served: [String: ClosedRange<Int>] = [
         "speak-file": 2...Int.max, "mic-refuse": 0...0, "cloud-no-key": 0...0, "caret": 1...1,   // dictation round 2: speak-file <path> <words...>; caret <offset>
         "reset": 0...0,
+        "intent": 1...Int.max,             // iphone-intents: <search-mail words...|new-message address|focus account-id,...|off>: the phone runs its real intent (IntentsPhoneRig.swift)
         "paste": 1...Int.max,              // text the owner pastes into the focused field (an API key, an account list)
         "paste-accounts": 1...Int.max,     // account lines, or a fixture name, pasted into Welcome
         "speech-fail": 0...Int.max,        // the speech engine fails (optional reason words)

@@ -182,7 +182,7 @@ extension QuickReplyModel {
 
     static func aiWords(_ error: Error) -> String {
         switch error {
-        case CoreError.Action(let failure): return failure.reasonWords
+        case CoreError.Action(let failure): return SAIPhoneModelWords.replyRefusal(failure)   // UNIT LM1: on the phone, where to download
         case CoreError.Invalid(_, let words): return words
         default: return QuickReplyCopy.aiFailed
         }

@@ -1,0 +1,171 @@
+[
+ {
+  "screen": "iphone-inbox",
+  "state": "duo-c1",
+  "caption": "Duo C1 · inbox, closed: the keys in one column",
+  "steps": [],
+  "want": "iphone-inbox",
+  "must": [
+   "Mailboxes",
+   "Compose"
+  ],
+  "absent": [
+   "Undo",
+   "Next message"
+  ],
+  "drawing": "C1"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "duo-c2",
+  "caption": "Duo C2 · open mail, closed: the wheel pair in the column",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Back",
+   "Snooze",
+   "1 of"
+  ],
+  "absent": [
+   "Undo",
+   "Compose"
+  ],
+  "drawing": "C2"
+ },
+ {
+  "screen": "iphone-reply",
+  "state": "duo-c3",
+  "caption": "Duo C3 · reply, closed: Send in the act's place",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ]
+  ],
+  "want": "iphone-reply",
+  "must": [
+   "Send",
+   "Cancel"
+  ],
+  "absent": [
+   "Undo"
+  ],
+  "drawing": "C3"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "duo-c3-undo",
+  "caption": "Duo A3 · after Send the reply leaves: the open mail shows the sending card (Sending in 10 seconds, Undo send), and the key you pressed reads Undo with its ring",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-thread.reply"
+   ],
+   [
+    "click",
+    "iphone-reply.body"
+   ],
+   [
+    "type",
+    "Thanks, confirmed."
+   ],
+   [
+    "click",
+    "iphone-reply.key.act"
+   ],
+   [
+    "click",
+    "iphone-reply.test-hold-undo"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Undo",
+   "Undo send"
+  ],
+  "absent": [
+   "Not sent",
+   "Discard draft"
+  ],
+  "drawing": "A3",
+  "note": "the screen is the open mail, not the reply (the reply leaves on Send). 'Send' is no absent word: the judge matches whole words, so a column key 'Send' cannot be told from the 'send' in 'Undo send'. The absent words are the not-sent card's (the failure this state is not) The hold click (iphone-reply.test-hold-undo, lane/reply a63daf5af, test copies only) comes right after Send, while the send is counting: the capsule's window then starts a day ahead, so its ring stays full and the picture stands still."
+ },
+ {
+  "screen": "iphone-search",
+  "state": "duo-c4",
+  "caption": "Duo C4 · search, closed",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.field"
+   ]
+  ],
+  "want": "iphone-search",
+  "must": [
+   "Cancel"
+  ],
+  "absent": [
+   "Undo",
+   "Compose"
+  ],
+  "drawing": "C4"
+ },
+ {
+  "screen": "iphone-mailboxes",
+  "state": "duo-c5",
+  "caption": "Duo C5 · Mailboxes, closed",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.key.way-out"
+   ]
+  ],
+  "want": "iphone-mailboxes",
+  "must": [
+   "Settings"
+  ],
+  "absent": [
+   "Undo",
+   "Compose"
+  ],
+  "drawing": "C5"
+ },
+ {
+  "screen": "iphone-thread",
+  "state": "duo-m8-card",
+  "caption": "Duo M8 · the wheel slides two mails: the card names the mail under the thumb, nothing opened yet",
+  "steps": [
+   [
+    "click",
+    "iphone-inbox.list.row.0"
+   ],
+   [
+    "click",
+    "iphone-duo.slide.hold-down2"
+   ]
+  ],
+  "want": "iphone-thread",
+  "must": [
+   "Back",
+   "1 of",
+   "3 of"
+  ],
+  "absent": [
+   "Undo"
+  ],
+  "drawing": "M8"
+ }
+]

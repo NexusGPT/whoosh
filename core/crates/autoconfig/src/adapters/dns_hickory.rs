@@ -9,7 +9,7 @@ use hickory_resolver::TokioResolver;
 
 use crate::ports::{DnsAnswer, DnsPort, DnsQuery, MxRecord, NetError, SrvRecord};
 
-const RESOLV_CONF: &str = "/etc/resolv.conf";
+pub(crate) const RESOLV_CONF: &str = "/etc/resolv.conf";
 
 /// The `nameserver` lines whose address parses; a scoped IPv6 address (`fe80::…%en0`) does not and is skipped.
 pub(crate) fn usable_nameservers(conf: &str) -> Vec<IpAddr> {

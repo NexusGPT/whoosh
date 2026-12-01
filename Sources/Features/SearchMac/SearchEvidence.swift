@@ -38,14 +38,37 @@ enum SearchLetters {
 
     static func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
 
+    /// unit SA1 (the engine's rule, search-text small_words.rs): the typed words that decide, the small words out while a content word is
+    /// typed; every word when all are small (a query of small words alone works as before)
+    static func content(_ typed: [String]) -> [String] {
+        let kept = typed.filter { !small($0) }
+        return kept.isEmpty ? typed : kept
+    }
+
+    /// a small word: under SUBSTRING_MIN_CHARS letters, or one of SearchEngine.stopWords (the engine's English list, word for word: FL522)
+    static func small(_ w: String) -> Bool {
+        let f = fold(w.trimmingCharacters(in: .whitespacesAndNewlines))
+        return f.count < WhooshConstants.SUBSTRING_MIN_CHARS || SearchEngine.stopWords.contains(f)
+    }
+
+    /// `r` stands whole in `text`: no letter or digit just before it or just after it
+    static func standsWhole(_ r: Range<String.Index>, in text: String) -> Bool {
+        let before = r.lowerBound == text.startIndex ? nil : text[text.index(before: r.lowerBound)]
+        let after = r.upperBound == text.endIndex ? nil : text[r.upperBound]
+        return [before, after].allSatisfy { c in c.map { !$0.isLetter && !$0.isNumber } ?? true }
+    }
+
     /// Every occurrence of every word in `text` ("consultant" in "brightconsultants.example", "e" in "é"), in text order, overlaps joined.
+    /// unit SA1: a word under SUBSTRING_MIN_CHARS letters only where it stands whole (the engine's rule: "in" never inside "printing").
     static func ranges(_ words: [String], in text: String) -> [Range<String.Index>] {
         guard !text.isEmpty else { return [] }
         var found: [Range<String.Index>] = []
         for w in words where !w.isEmpty {
+            let whole = w.count < WhooshConstants.SUBSTRING_MIN_CHARS
             var from = text.startIndex
             while from < text.endIndex, let r = text.range(of: w, options: [.caseInsensitive, .diacriticInsensitive], range: from..<text.endIndex), !r.isEmpty {
-                found.append(r); from = r.upperBound
+                if !whole || standsWhole(r, in: text) { found.append(r) }
+                from = r.upperBound
             }
         }
         return merge(found)
@@ -75,6 +98,23 @@ enum SearchLetters {
         let hi = max(flat.index(first.lowerBound, offsetBy: after, limitedBy: flat.endIndex) ?? flat.endIndex, first.upperBound)
         let line = (lo > flat.startIndex ? "…" : "") + String(flat[lo..<hi]) + (hi < flat.endIndex ? "…" : "")
         return (line, ranges(words, in: line))
+    }
+
+    /// unit SA1 (ruling 1): one line of `text` (the engine's passage, already one line) around its first mark, cut as `passage` cuts, with
+    /// the engine's marks moved into the line (a mark outside it dropped); no letters are looked for again.
+    static func cut(_ text: String, marks: [Range<String.Index>], before: Int = 20, after: Int = 90) -> (line: String, marks: [Range<String.Index>])? {
+        guard let first = marks.min(by: { $0.lowerBound < $1.lowerBound }) else { return nil }
+        let lo = text.index(first.lowerBound, offsetBy: -before, limitedBy: text.startIndex) ?? text.startIndex
+        let hi = max(text.index(first.lowerBound, offsetBy: after, limitedBy: text.endIndex) ?? text.endIndex, first.upperBound)
+        let lead = lo > text.startIndex ? "…" : ""
+        let line = lead + String(text[lo..<hi]) + (hi < text.endIndex ? "…" : "")
+        let shift = lead.count - text.distance(from: text.startIndex, to: lo)
+        let moved: [Range<String.Index>] = marks.compactMap { m in
+            guard m.lowerBound >= lo, m.upperBound <= hi else { return nil }
+            let a = line.index(line.startIndex, offsetBy: text.distance(from: text.startIndex, to: m.lowerBound) + shift)
+            return a..<line.index(a, offsetBy: text.distance(from: m.lowerBound, to: m.upperBound))
+        }
+        return (line, merge(moved))
     }
 
     /// Why this row matched, in the order of SPEC A149: the subject, else the sender's name, else the sender's address (only when the row shows it; the

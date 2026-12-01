@@ -1,4 +1,4 @@
-//! Delta 23 addition: the on-device model's hand-over and the stored consent for a hosted decision model (owner's report "doesnt work for laya";
+//! Delta 23 addition: the on-device model's hand-over and the stored consent for a hosted decision model (owner's report [words not kept];
 //! docs/lanes/labels-r5.md 15.4 rows 2 and 4). Pure rules; the command is `GiveDecisionConsent`, the read `WhooshCore::decision_consent`,
 //! the state path `decision_consent/<jev|local|rules>` (JSON `{"needed":bool,"given":bool}`).
 //!

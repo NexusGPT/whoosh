@@ -1,0 +1,5 @@
+threadphone|p|python3 checks/threadphone-check.py
+# The open mail on the OPENED Duo (O1, O2): its cases need two panes and the system's column at the trailing edge, a launch of their own:
+# RIG_SPACE=951x669 RIG_BAR_EDGE=trailing RIG_SYSTEM_COLUMN=84 (not the closed 466x678: there the arrangement is not two panes). A `.check`
+# line carries no launch, so in the phone's space every case reads NOT JUDGED with the arrangement it read, as duopanes.check's line does.
+threadphone-duo|p|python3 checks/threadphone-duo-check.py

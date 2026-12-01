@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """sweep-mcpnotes: the control sweep of the MCP notes screen `mac-mcp-notes` (the window) and its twin in Settings (`mac-settings-mcp`).
 
-Owner, 2026-11-11: "the email sender account selector button isn't working btw, you haven't properly tested every button/feature".
+Owner, 2026-11-11: [words not kept].
 Every control of the screen, clicked ONCE through the door the app registers, its visible outcome read through the control socket.
 The table of controls is docs/COVERAGE.md "Control sweep: MCP notes"; the notes are docs/lanes/gap-sweep-a.md.
 

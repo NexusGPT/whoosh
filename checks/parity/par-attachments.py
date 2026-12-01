@@ -546,7 +546,7 @@ def sheet_wait(s):
 
 
 def sweep_round(j):
-    """The sweep (owner 2026-11-11: "the email sender account selector button isn't working, you haven't properly tested every button"):
+    """The sweep (owner 2026-11-11):
     every control of the attachments screen that no round above clicked, clicked once with its visible outcome: the right-click menu of a
     photo TILE (each item), every app of Open With, and the composer's pending file (its click, hover, right-click menu, each menu item,
     drag). Each case puts the screen back: the Quick Look closed, the saved file removed from the test copy's own folder, the pending
@@ -1423,7 +1423,7 @@ RUNGS = {}                                                           # width lab
 
 
 def header_round(j):
-    """Owner 23:04 and 23:07 ("should be in one line"): the gallery header is ONE line at every reader width: every frame
+    """Owner 23:04 and 23:07: the gallery header is ONE line at every reader width: every frame
     shares one midY, no label is narrower than its text; the rung in use (1 words and cap, 2 words, 3 icons) is reported."""
     s = j.step("par-attachments-header", "The gallery header stays one line at three reader widths, light and dark")
     os.makedirs(os.path.join(CAP, "r3"), exist_ok=True)

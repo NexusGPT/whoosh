@@ -5,7 +5,7 @@ Nothing here is a live capture: the documents are the repository's own hand-writ
 answers are written from the public record formats (MX, SRV, SOA), and the Microsoft answers from Microsoft's published Autodiscover documents.
 
 WHY (lane perf-realcore-r1, round 3): checks/realcore-check.py slice 1 detected assem@nexus-example.com through PUBLIC DNS and HTTPS from a hidden test copy. That broke
-the owner's rule "nothing leaves this Mac except the relay". The process-wide guard (core/crates/netguard) now refuses it, rightly. The detector's LOGIC is
+the owner's rule [words not kept]. The process-wide guard (core/crates/netguard) now refuses it, rightly. The detector's LOGIC is
 judged here on recorded answers, on this Mac only.
 
 THE SEAM THE BUILD MUST CARRY (named, not built here; owner: lane engine-act-r6, which owns netguard and the autoconfig adapters, with the rust_core.rs wiring line):

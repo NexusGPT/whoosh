@@ -1,4 +1,4 @@
-//! Migration 0032 (owner's picture 212, 13 Nov 2026: "fantom attachment"): the calendar data of a meeting invitation stored before the parser's
+//! Migration 0032 (owner's picture 212, 13 Nov 2026): the calendar data of a meeting invitation stored before the parser's
 //! rule (a calendar part the engine named attachment-N) is marked as a part shown with the text, so it stops reading as a file. No row leaves.
 //! MUTANTS: M1 the UPDATE marks every calendar part -> a_stored_invitation_is_marked_and_a_named_ics_is_not
 //!          M2 the reversal marks nothing back       -> the_reversal_reads_them_as_files_again

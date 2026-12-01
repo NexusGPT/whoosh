@@ -1,0 +1,6 @@
+/* Whoosh's page in the iPhone's Settings (nb); the key is the English text (docs/lanes/systemsettings.md) */
+"Whoosh" = "Whoosh";
+"Reset the first start" = "Tilbakestill første oppstart";
+"Version" = "Versjon";
+"Everything else lives in the app’s own Settings." = "Alt annet finner du i appens egne innstillinger.";
+"Notifications" = "Varsler";

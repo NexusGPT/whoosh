@@ -3,6 +3,7 @@ import Foundation
 import AppKit
 #endif
 
+#if os(macOS) || DEBUG   // root round 15e: a socket verb (see Verbs.swift)
 /// The `shot` and `capture shot` verbs: the PNG path, which path drew it, and the frame-to-pixel mapping.
 @MainActor
 extension ControlVerbs {
@@ -112,3 +113,4 @@ extension ControlVerbs {
         ["path": path, "source": s.source, "window": s.window, "title": s.title, "mapping": ["x": s.contentX, "y": s.contentY, "scale": s.scale]]
     }
 }
+#endif

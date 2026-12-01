@@ -1,4 +1,4 @@
-//! Lane labels-r5, round 6: the built-in labels are no longer empty shells (owner on main65: "need reply is seems like empty and not configured").
+//! Lane labels-r5, round 6: the built-in labels are no longer empty shells (owner on main65).
 //! Migration 0004 created Needs Reply, Updates, Promotions and Social with no description and no rule, so on a new installation nothing sorted mail.
 //! `Store::seed_builtin_labels` (run when the core opens) fills each shell once and never touches what the owner wrote. Real core, real store, no
 //! provider, no model: the entry rules and the exit filter of the seeded labels run with no AI, and the AI card says why it cannot.

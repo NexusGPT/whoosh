@@ -24,9 +24,9 @@ struct SearchPhoneMenuCard: View {
     }
 
     private func line(_ o: SearchPhoneOption) -> some View {
-        Button { pick(o) } label: {
+        Button { guard PhoneLinePress.allowed() else { return }; pick(o) } label: {
             HStack(spacing: WhooshSpacing.s12) {
-                if let id = o.accountId { PhoneTile(account: PhoneAccounts.of(id, in: AppModel.shared), small: true) }
+                if let id = o.accountId { PhoneAccountMark(account: PhoneAccounts.of(id, in: AppModel.shared)) }
                 Text(o.title).phoneText(PhoneType.body, emphasized: o.on).foregroundStyle(WhooshPalette.label).lineLimit(1)
                 Spacer(minLength: 0)
                 if o.on { Image(systemName: "checkmark").font(.system(size: PhoneType.headline.size, weight: .semibold)).foregroundStyle(WhooshPalette.selection) }
@@ -47,64 +47,66 @@ struct SearchPhoneMenuCard: View {
     }
 }
 
-/// "Name the smart folder": the field, Save and Cancel, and the refusal in words beside them. Save is the keyboard's Return too.
-struct SearchPhoneNameCard: View {
-    @Bindable var model: SearchPhoneModel
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: WhooshSpacing.s4) {
-            HStack(spacing: WhooshSpacing.s8) {
-                Image(systemName: "folder.badge.plus").foregroundStyle(WhooshPalette.accent)
-                TextField(Words.text("Name the smart folder"), text: $model.name)
-                    .focused($focused).phoneText(PhoneType.body).submitLabel(.done)
-                    .onSubmit { _ = model.confirmName() }
-                    .accessibilityIdentifier("iphone-search.save.field")
-                Button(Words.text("Cancel")) { _ = model.cancelNaming() }
-                    .buttonStyle(PressStyle()).phoneText(PhoneType.subhead).foregroundStyle(WhooshPalette.secondaryLabel)
-                    .frame(minWidth: PhoneMetrics.roundButton, minHeight: PhoneMetrics.roundButton).contentShape(Rectangle())
-                    .accessibilityIdentifier("iphone-search.save.cancel")
-                Button(Words.text("Save")) { _ = model.confirmName() }
-                    .buttonStyle(PressStyle()).phoneText(PhoneType.subhead, emphasized: true).foregroundStyle(WhooshPalette.selection)
-                    .frame(minWidth: PhoneMetrics.roundButton, minHeight: PhoneMetrics.roundButton).contentShape(Rectangle())
-                    .accessibilityIdentifier("iphone-search.save.confirm")
-            }
-            if !model.fieldSays.isEmpty {
-                Text(model.fieldSays).phoneText(PhoneType.footnote).foregroundStyle(WhooshPalette.warning).lineLimit(2)
-                    .accessibilityIdentifier("iphone-search.save.says")
-            }
-        }
-        .padding(.leading, PhoneMetrics.gutter).padding(.trailing, WhooshSpacing.s4).padding(.vertical, WhooshSpacing.s4)
-        .whooshGlass(in: RoundedRectangle(cornerRadius: PhoneMetrics.cardRadius, style: .continuous))
-        .padding(.horizontal, PhoneMetrics.gutter)
-        .onAppear { focused = true }
-    }
-}
-
 /// The meaning model is not on the phone: one amber dot, one plain line, the door (the AI setup's own fix, the Mac's line made 44 pt).
 /// While the model downloads the line becomes the AI setup's progress words and the door rests.
 struct SearchPhoneMeaningCard: View {
     let model: SearchPhoneModel
+    /// The notice's place in the list's scroll (the reveal's target, `SearchPhoneModel.revealNotice`).
+    static let scrollId = "iphone-search.meaning"
 
     var body: some View {
-        let working = model.meaning.state == .working
-        HStack(spacing: WhooshSpacing.s8) {
-            Circle().fill(WhooshPalette.warning).frame(width: WhooshMetrics.unreadDot, height: WhooshMetrics.unreadDot)
-            Text(model.meaningWords).phoneText(PhoneType.subhead).foregroundStyle(WhooshPalette.label).lineLimit(3)
-                .accessibilityIdentifier("iphone-search.meaning.text")
-            Spacer(minLength: 0)
-            if !working {
-                Button { _ = model.pressDoor() } label: {
-                    Text(model.meaningButton).phoneText(PhoneType.subhead, emphasized: true).foregroundStyle(WhooshPalette.selection)
-                        .padding(.horizontal, WhooshSpacing.s8).frame(minHeight: PhoneMetrics.roundButton).contentShape(Rectangle())
+        // ONE line of at most 44 points while the model is missing: the whole short sentence and its key. The sentence is never cut: when it and the key's word do not
+        // fit the width, the key is its download sign alone (a round 44 key, the word kept for VoiceOver); decided by the widths (ViewThatFits), never per frame. Another
+        // state keeps the AI setup's own words, every line shown.
+        Group {
+            if model.meaningOneLine {
+                ViewThatFits(in: .horizontal) {
+                    row(sentence: line, key: wordKey)
+                    row(sentence: line, key: signKey)
                 }
-                .buttonStyle(PressStyle()).accessibilityIdentifier("iphone-search.meaning.download")
+            } else {
+                row(sentence: Text(model.meaningWords).phoneText(PhoneType.subhead).foregroundStyle(WhooshPalette.label).fixedSize(horizontal: false, vertical: true), key: wordKey)
             }
         }
-        .padding(.leading, PhoneMetrics.gutter).padding(.trailing, WhooshSpacing.s6).padding(.vertical, WhooshSpacing.s4)
+        .padding(.leading, PhoneMetrics.gutter).padding(.trailing, WhooshSpacing.s6).padding(.vertical, model.meaningOneLine ? 0 : WhooshSpacing.s4)
         .whooshGlass(in: RoundedRectangle(cornerRadius: PhoneMetrics.cardRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: PhoneMetrics.cardRadius, style: .continuous))
+        .onTapGesture { PhoneTouchRecord.acted(); _ = model.revealNotice() }      // a tap beside the key brings the whole line into view (the key keeps its own tap)
         .padding(.horizontal, PhoneMetrics.gutter)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("iphone-search.meaning")
+        .background { Color.clear.whooshAx("iphone-search.meaning.box") }
+        .id(Self.scrollId)      // the list's reveal finds the notice by this id (SearchPhoneModel.revealNotice)
+    }
+
+    private var line: some View {
+        Text(model.meaningShortWords).phoneText(PhoneType.subhead).foregroundStyle(WhooshPalette.label).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            .accessibilityHint(model.meaningWords).accessibilityIdentifier("iphone-search.meaning.text")
+    }
+
+    private func row<S: View, K: View>(sentence: S, key: K) -> some View {
+        HStack(spacing: WhooshSpacing.s8) {
+            Circle().fill(WhooshPalette.warning).frame(width: WhooshMetrics.unreadDot, height: WhooshMetrics.unreadDot)
+            sentence
+            Spacer(minLength: 0)
+            if model.meaning.state != .working { key }
+        }
+    }
+
+    private var wordKey: some View {
+        Button { _ = model.pressDoor() } label: {
+            Text(model.meaningButton).phoneText(PhoneType.subhead, emphasized: true).foregroundStyle(WhooshPalette.selection)
+                .padding(.horizontal, WhooshSpacing.s8).frame(minHeight: PhoneMetrics.roundButton).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).accessibilityIdentifier("iphone-search.meaning.download")
+    }
+
+    /// The same key as its sign alone: the download sign in a 44 point target, its catalogue word read by VoiceOver.
+    private var signKey: some View {
+        Button { _ = model.pressDoor() } label: {
+            Image(systemName: "arrow.down.circle").font(.system(size: PhoneMetrics.tileGlyphSmall)).foregroundStyle(WhooshPalette.selection)
+                .frame(width: PhoneMetrics.roundButton, height: PhoneMetrics.roundButton).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).accessibilityLabel(model.meaningButton).accessibilityIdentifier("iphone-search.meaning.download")
     }
 }
